@@ -65,8 +65,10 @@ Catalog commands require `--environment <handle>` (for example `production`, nev
 `--live`, or `--release <id>`. Creates accept only `--draft` and do not launch.
 Links additionally require `--provider-instance <Clerk-instance-id>`; identity
 links have no Playbook selector. Keys are your application IDs or stable catalog
-handles, never version-row IDs. Catalog reads use the selected environment's
-draft or frozen release and return 404 if that version is absent.
+handles, never version-row IDs. Catalog list/get currently accepts only
+`--environment production` and reads the selected draft or frozen release.
+Other names are refused before the request; successful named catalog reads are
+not yet available. Missing versions return 404.
 Operators can disable this endpoint family with the `customer-provisioning`
 feature flag in the admin UI; disabled endpoints return 503. It defaults to enabled.
 
@@ -90,6 +92,55 @@ list the selected draft and reconcile the returned handles before another
 create. Links survive catalog version changes, but reads revalidate the selected
 target: missing/discarded targets return 404 and incompatible prices return 409.
 
+## Environments and price links
+
+```bash
+revturbine environments list --json
+revturbine environments create sandbox --label Sandbox
+revturbine environments price-links get sandbox --json
+revturbine environments price-links set sandbox ./price-links.json
+revturbine download --live --environment sandbox --save ./sandbox.playbook.json
+```
+
+`environments list` follows all pages and shows each name, label and status.
+`create <name>` uses the name as the label unless `--label` is supplied. These
+commands accept `--url`, `--tenant-id` and `--json`; the server authorizes each
+operation and validates names.
+
+`price-links set <name> <file>` **replaces the entire grouped settings object
+immediately**, without a draft or launch. Omitted links are removed. For example:
+
+```json
+{
+  "price_links": {
+    "plan_variations": [{ "handle": "pro_monthly", "stripe_price_id": "price_test" }],
+    "addon_variations": []
+  }
+}
+```
+
+Use `get <name>` to inspect settings before replacing them. Unknown, archived,
+production, unauthorized or disabled settings operations report the server's
+refusal. A failed write is never retried automatically; read the settings before
+deciding whether to retry an uncertain outcome.
+
+Playbooks and their draft/release lifecycle are shared. `download --environment
+<name>` still requires `--live`, `--draft` or `--release <id>`. A named
+non-production download must confirm exactly that name in its transient
+`environments` section before anything is printed or saved. Older or malformed
+responses fail and leave destination files untouched. Production downloads stay
+plain. Upload forwards the complete file, including transient settings, for the
+server to apply or refuse; the bundled offline schema may advise that new fields
+are unknown. Server warnings remain visible.
+
+Named ingest-key minting (including explicit `production`) is unavailable and
+fails before creating a key. Omit `--environment` to retain tenant-wide minting.
+`ingest-keys list` displays `environmentId` when the server supplies it.
+Analytics and customer record reads do not accept an environment option.
+Catalog list/get requires `--environment production` and an explicit version.
+Upload, validate, diff and launch do not gain an environment option; credentials
+remain tenant-wide.
+
 ## Version selectors
 
 Commands that read a config name the version explicitly — there is no default:
@@ -111,7 +162,7 @@ Commands that read a config name the version explicitly — there is no default:
 | `whoami` | Authentication state first: not logged in, credentials accepted, credentials rejected for the selected instance/tenant, or verification unavailable. Then shows instance, tenant, and credentials source; configured tenant information alone does not prove login. Verification and subsequent telemetry each time out after 3 seconds. Status reports exit 0. `--json` retains its seven fields: `instance`, `tenant` (`null` when `REVTURBINE_TOKEN` is set without `-t`: the server resolves the token user's own tenant, and `tenant_source` names the variable), `tenant_source`, `credentials_dir`, `credentials_source`, `token_present` (boolean), and `token_valid` (`true` for 2xx, `false` for 401/403, `null` when absent or unverified, including redirects, other HTTP errors, timeouts and network failures). |
 | `schema` | Emit the bundled `RevTurbineConfig` JSON schema (for agents to author against). |
 | `docs` | Print the canonical documentation URL. |
-| `download` | Fetch a config version (`--live` / `--draft` / `--release <id>`); `--save`. |
+| `download` | Fetch a config version (`--live` / `--draft` / `--release <id>`); optional `--environment <name>` includes confirmed transient price settings; `--save`. |
 | `validate` | Offline schema validation of a `<file>`, or the full server catalog against the open draft (`--draft`). Offline mode also warns on unknown fields at any depth, naming the full path (`cli/unknown-field`). |
 | `diff` | Compare any two versions (dry-run, no writes). A file vs `--draft`/`--live`/`--release` previews the launch — the server side is the base, so `+`/`-` read as created/pruned on launch. `--exit-code` makes the status machine-readable: `0` no differences, `1` differences, anything else an error (an unexpected internal error exits `70` so `1` always means "differences"). Every top-level Playbook collection is compared, per `unique_handle`/`handle`, **semantically**: key order does not matter; `null`, `[]` and `{}` equal an absent property; server-owned fields (`created_at`/`updated_at`, item `id`, `segments[].dimension_id`, `entitlement_rules[].unit`, `entitlements[].tier_description`), the built-in `rt.*` segments, the Playbook header and `entitlements[].kind` `feature` vs `capability_tier` are ignored, so an uploaded-then-downloaded file reads as unchanged. A real change lists the changed fields, e.g. `~ pro (name)`; top-level objects and scalars are compared too. |
 | `show <kind>` | Summary tables: `plans` · `entitlements` · `segments` · `placements` · `trials` for any version. |
@@ -126,6 +177,8 @@ Commands that read a config name the version explicitly — there is no default:
 | `generate types` | Generate a TypeScript module of typed Playbook handles from any config version — `Entitlements` (namespaced by type, with the `EntitlementHandle` union for type-safe `can()`/`gate()`/`checkEntitlement()` call sites), plus `Plans`, `Segments`, `SurfaceTemplates`, and `UiPathActionTypes`. Const objects + literal-union types (erasable — no enums). `--out <path>` writes the file; the generated header records the exact command to regenerate it. `--json` for the raw handle map. |
 | `analytics catalog\|templates\|views\|view\|create\|preview\|query` | Work with the hosted Semantic Catalog and canonical analytics-view documents. Create and preview pass the document through unchanged to the same server contract used by the web editor and MCP tools; preview remains subject to the server's query limits. |
 | `ingest-keys create` (alias `mint`) | Mint a tenant-bound public ingest token for browser SDK use. Requires one or more `--origin` values; optional `--ip` restrictions. The full token is returned once. `ingest-keys list` shows ids/previews and `ingest-keys revoke <id>` invalidates one. |
+| `environments list\|create <name>` | List all names, labels and status, or create an environment with optional `--label`. |
+| `environments price-links get <name>\|set <name> <file>` | Read grouped price settings or replace them immediately, without draft or launch. |
 | `events track` | Send analytics events to the ingest pipeline with your own login — no ingest key and no browser origin required. Takes `--file <path>` (JSON array, `{ "events": [...] }` envelope, or NDJSON) or `--event <json>`. Batches over 500 events are chunked automatically. Reports accepted, quarantined, rejected and dropped counts separately. |
 
 `init` preserves declared SDK/CLI versions and application code. It skips a new root

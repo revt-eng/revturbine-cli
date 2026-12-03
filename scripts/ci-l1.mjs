@@ -82,6 +82,7 @@ function packageSmoke() {
     ['latest SDK guidance preserves projects and bounds registry failures', 'tests/sdk-version-process.test.ts'],
     ['CI mode (env token, extra headers, diff --exit-code) never prints secrets', 'tests/ci-mode-process.test.ts'],
     ['customer provisioning preserves scope, selectors and safe retry behavior', 'tests/customer-provisioning-http.test.ts'],
+    ['environment commands confirm scope and refuse unavailable named operations', 'tests/environments-http.test.ts'],
   ]) step(label, npm(['test', '--', file]), { env });
 
   step('validate a valid config (expect exit 0)', cli(['validate', 'tests/fixtures/valid.export-config.json']), { env, ...windowsBin });

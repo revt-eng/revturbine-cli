@@ -77,6 +77,15 @@ describe('createIngestKey', () => {
 });
 
 describe('listIngestKeys', () => {
+  it('preserves optional environment metadata without inventing scope for legacy keys', async () => {
+    const result = await listIngestKeys('http://stub', headers, stubFetch(200, {
+      keys: [{ id: 'scoped', environmentId: 'sandbox' }, { id: 'legacy' }],
+    }));
+    expect(result.keys[0].environmentId).toBe('sandbox');
+    expect(formatIngestKeyLine(result.keys[0])).toContain('environment: sandbox');
+    expect(result.keys[1]).not.toHaveProperty('environmentId');
+    expect(formatIngestKeyLine(result.keys[1])).not.toContain('environment:');
+  });
   it('GETs and returns key summaries (never a full token)', async () => {
     const calls: Call[] = [];
     const result = await listIngestKeys(

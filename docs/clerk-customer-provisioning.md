@@ -12,6 +12,10 @@ with the Clerk CLI's `api` command (see `clerk api --help`). Capture the actual
 user/organization, Billing plan, and Billing price IDs. Do not substitute Stripe
 product or price IDs. Stripe CLI is unnecessary for this setup.
 
+Catalog list/get currently requires `--environment production`; other names
+are refused before a request. For this complete walkthrough, use production
+within a development tenant.
+
 Supply these values from your own Clerk instance and RevTurbine environment:
 
 ```powershell

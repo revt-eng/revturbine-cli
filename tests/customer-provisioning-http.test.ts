@@ -91,7 +91,7 @@ describe('built customer CLI HTTP boundary', () => {
     expect(seen.at(-1)?.body).toMatchObject({ resource_type: 'plan_variation', resource_key: 'var_a', state: 'draft', provider_instance_id: 'ins_a', environment_id: 'env_a' });
   });
   it('carries the exact catalog environment and release', async () => {
-    const read = await run(['plan-variations', 'get', 'var_a', '--release', 'rel_a', '--environment', 'env_a']);
+    const read = await run(['plan-variations', 'get', 'var_a', '--release', 'rel_a', '--environment', 'production']);
     expect(read.code, read.stderr).toBe(0);
     expect(seen.at(-1)?.url).toContain('state=release&release_id=rel_a&handle=var_a');
   });
@@ -107,7 +107,7 @@ describe('built customer CLI HTTP boundary', () => {
       expect(result.code).toBe(6); expect(result.stderr).toContain('reconcile');
       expect(seen).toHaveLength(1); expect(seen[0].url).toBe('/app/api/plan-variations?environment_id=env_a');
     } finally { disconnect = false; }
-    const recovery = await run(['plan-variations', 'list', '--draft', '--environment', 'env_a']);
+    const recovery = await run(['plan-variations', 'list', '--draft', '--environment', 'production']);
     expect(recovery.code, recovery.stderr).toBe(0);
     expect(JSON.parse(recovery.stdout).items[0].handle).toBe('var_a');
   });

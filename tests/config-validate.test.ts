@@ -150,6 +150,13 @@ describe('fetchValidation against a stubbed /validate (AC-8)', () => {
     expect(result.findings).toEqual([]);
     expect(hasBlockingFindings(result.findings)).toBe(false);
   });
+  it('preserves a server unbound-price warning without turning it into a blocker', async () => {
+    const warning = finding('warning', { code: 'VAL-ENV-01', message: 'The sandbox price is unbound.' });
+    const result = await fetchValidation('http://stub', 'cs_1', headers, stubFetch(200, { findings: [warning] }));
+    expect(result.findings).toEqual([warning]);
+    expect(hasBlockingFindings(result.findings)).toBe(false);
+    expect(formatFindings(result.findings)).toContain('VAL-ENV-01: The sandbox price is unbound.');
+  });
 
   it('surfaces a non-OK response without throwing', async () => {
     const result = await fetchValidation(
