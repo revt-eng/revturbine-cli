@@ -65,10 +65,19 @@ Catalog commands require `--environment <handle>` (for example `production`, nev
 `--live`, or `--release <id>`. Creates accept only `--draft` and do not launch.
 Links additionally require `--provider-instance <Clerk-instance-id>`; identity
 links have no Playbook selector. Keys are your application IDs or stable catalog
-handles, never version-row IDs. Catalog list/get currently accepts only
-`--environment production` and reads the selected draft or frozen release.
-Other names are refused before the request; successful named catalog reads are
-not yet available. Missing versions return 404.
+handles, never version-row IDs.
+
+Playbooks share one draft and release history across environments. Catalog reads
+select the shared active draft, frozen live release, or exact requested release.
+A missing selection returns 404 without falling back to another version or
+creating a draft. On servers that support named catalog reads, the environment
+selects the current price-link settings applied to that shared Playbook; it does
+not select a separate draft or release. Unverified sandbox Stripe prices remain
+unbound.
+
+This CLI currently accepts only `--environment production` for catalog list/get.
+Other names are refused locally before a request, even if the server supports
+named catalog reads. This restriction does not change the shared Playbook model.
 Operators can disable this endpoint family with the `customer-provisioning`
 feature flag in the admin UI; disabled endpoints return 503. It defaults to enabled.
 
