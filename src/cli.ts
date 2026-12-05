@@ -61,6 +61,7 @@ import {
 import { DELEGATION_ENV, NO_LOCAL_FLAG, planDelegation, skewNotice } from './lib/delegate';
 import { schemaForConfig } from './lib/offline-schema';
 import { CUSTOMER_RESOURCES, CUSTOMER_RESOURCE_TYPES, linkInput, listItems, objectInput, positivePage, provisioningPath, type CustomerResource } from './lib/customer-provisioning';
+import { confirmDownloadEnvironment, environmentItem, environmentPriceLinksPath, environmentRefusal, environmentSummary, exportPath, priceLinksItem } from './lib/environments';
 import { checkOfflineConfig, offlineAdvisories } from './lib/offline-config-check';
 import { declaredSdk, detectPackageManager, detectStack, installArgs, integrationFileReason, newProjectManifest, planInstall, planStarter } from './lib/init';
 import { STARTER_PLAYBOOK, STARTER_PLAYBOOK_FILENAME, validatePlaybook } from './lib/starter-playbook';
@@ -397,11 +398,13 @@ async function warnIfSchemaBehind(config: unknown): Promise<void> {
 }
 
 /** Download a config version's JSON; `playbookVersionId` scopes a draft/Release. */
-async function downloadConfig(conn: Connection, playbookVersionId?: string): Promise<unknown> {
-  const qs = playbookVersionId ? `?playbookVersionId=${encodeURIComponent(playbookVersionId)}` : '';
-  const res = await request(conn, `/api/config/export${qs}`);
+async function downloadConfig(conn: Connection, playbookVersionId?: string, environment?: string): Promise<unknown> {
+  const res = await request(conn, exportPath(playbookVersionId, environment));
+  if (!res.ok && environment !== undefined) await environmentFailure(conn, 'download', res);
   if (!res.ok) await httpFailResponse(conn, 'download', res);
   const config = await res.json().catch(() => ({}));
+  try { confirmDownloadEnvironment(config, environment); }
+  catch { fail(EXIT.SERVER, 'Download did not confirm exactly the requested environment; no artifact was saved.'); }
   await warnIfSchemaBehind(config);
   return config;
 }
@@ -595,6 +598,7 @@ Command groups:
   Codegen       generate types
   Analytics     analytics catalog|templates|views|view|create|preview|query
   Keys          ingest-keys create (alias: mint)|list|revoke
+  Environments  environments list|create; environments price-links get|set
   Events        events track
   Customers     customer-accounts, customer-users create|list|get|link|links
   Catalog       plans, plan-variations create|list|get|link|links
@@ -638,6 +642,16 @@ Common workflows:
   revturbine events track --file ./events.ndjson
   revturbine ingest-keys list
   revturbine ingest-keys revoke <ingest-key-id> --yes
+
+  revturbine environments list
+  revturbine environments create sandbox --label Sandbox
+  revturbine download --live --environment sandbox --save ./sandbox.playbook.json
+  revturbine environments price-links get sandbox
+  revturbine environments price-links set sandbox ./price-links.json
+
+Environment price-links set replaces all grouped settings immediately, without a draft
+or launch. Named ingest-key minting and named analytics/customer reads are unavailable.
+Catalog list/get currently supports only --environment production.
 
 Exit-code classes: 0 ok · 1 unexpected · 2 usage · 3 auth · 4 validation
 blocked · 5 conflict/stale · 6 network · 7 server error.
@@ -1134,13 +1148,14 @@ program
 
 program
   .command('download')
-  .description('Fetch a config version from the server. Requires --live, --draft, or --release <id>.')
+  .description('Fetch a config version; optionally include named environment price settings. Requires --live, --draft, or --release <id>.')
   .option('-u, --url <url>', 'RevTurbine instance URL', DEFAULT_URL)
   .option('-t, --tenant-id <id>', 'x-tenant-id (defaults to the stored token tenant)')
   .option('--draft', "The tenant's open draft (rendered on demand)")
   .option('--live', 'The current live Release')
   .option('--release <id>', 'A specific playbook version / Release')
   .option('--save <file>', 'Write to <file> instead of stdout')
+  .option('--environment <name>', 'Include this environment’s price settings; confirm scope before saving')
   .action(
     async (opts: {
       url: string;
@@ -1149,13 +1164,14 @@ program
       live?: boolean;
       release?: string;
       save?: string;
+      environment?: string;
     }) => {
       const [sel] = requireSelectors(opts, [], { count: 1, allowed: ['draft', 'live', 'release'], command: 'download' });
       const conn = connect(opts.url, opts.tenantId);
       const playbookVersionId =
         sel.kind === 'release' ? sel.id : sel.kind === 'draft' ? await requireOpenDraft(conn) : undefined;
 
-      const config = await downloadConfig(conn, playbookVersionId);
+      const config = await downloadConfig(conn, playbookVersionId, opts.environment);
       diag(`Downloaded: ${describePlaybookHeader(readPlaybookHeader(config))}`);
       const out = `${JSON.stringify(config, null, 2)}\n`;
       if (opts.save) {
@@ -1980,6 +1996,59 @@ async function provisioningRequest(conn: Connection, pathname: string, body?: un
   return result;
 }
 
+async function environmentFailure(conn: Connection, what: string, response: Response): Promise<never> {
+  const detail = environmentRefusal(await response.json().catch(() => undefined));
+  return httpFail(conn, what, response.status, detail, response.headers.get('x-vercel-mitigated'));
+}
+
+async function environmentRequest(conn: Connection, pathname: string, method = 'GET', body?: unknown): Promise<unknown> {
+  const response = await request(conn, pathname, { method, redirect: 'error', signal: AbortSignal.timeout(30_000), ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  if (!response.ok) await environmentFailure(conn, 'environments', response);
+  try { return await response.json(); }
+  catch { fail(EXIT.SERVER, 'Malformed environment response.'); }
+}
+
+function environmentResponse<T>(parse: () => T): T {
+  try { return parse(); }
+  catch { fail(EXIT.SERVER, 'Malformed environment response.'); }
+}
+
+const environments = program.command('environments').description('List and create named environments; manage immediate price-link settings.');
+provisioningOptions(environments.command('list').description('List environment names, labels and status; follows all pages.'))
+  .action(async (opts: ProvisioningOptions) => {
+    const conn = connect(opts.url, opts.tenantId);
+    const items: ReturnType<typeof environmentSummary>[] = [];
+    for (let page = 1; ; page++) {
+      const response = await environmentRequest(conn, provisioningPath('environments', { page, per_page: 100 }));
+      const batch = environmentResponse(() => listItems(response).map(environmentSummary));
+      items.push(...batch);
+      if (batch.length < 100) break;
+    }
+    emit({ items }, Boolean(opts.json), items.map(item => `${item.handle}  ${item.name}  ${item.status}`).join('\n'));
+  });
+provisioningOptions(environments.command('create').description('Create an environment by name, with an optional display label.').argument('<name>'))
+  .option('--label <label>', 'Display label (defaults to the supplied name)')
+  .action(async (name: string, opts: ProvisioningOptions & { label?: string }) => {
+    const conn = connect(opts.url, opts.tenantId);
+    const response = await environmentRequest(conn, '/api/environments', 'POST', { handle: name, name: opts.label ?? name });
+    const item = environmentResponse(() => environmentSummary(environmentItem(response)));
+    emit(item, Boolean(opts.json), `${item.handle}  ${item.name}  ${item.status}`);
+  });
+const priceLinks = environments.command('price-links').description('Read or replace an environment’s immediate grouped price settings.');
+provisioningOptions(priceLinks.command('get').description('Read grouped price-link settings.').argument('<name>'))
+  .action(async (name: string, opts: ProvisioningOptions) => {
+    const pathname = provisioningInput(() => environmentPriceLinksPath(name));
+    const response = await environmentRequest(connect(opts.url, opts.tenantId), pathname);
+    emit(environmentResponse(() => priceLinksItem(response)), Boolean(opts.json));
+  });
+provisioningOptions(priceLinks.command('set').description('Replace ALL grouped price-link settings immediately; no draft or launch.').argument('<name>').argument('<file>', 'JSON settings object, including price_links'))
+  .action(async (name: string, file: string, opts: ProvisioningOptions) => {
+    const pathname = provisioningInput(() => environmentPriceLinksPath(name));
+    const body = provisioningInput(() => objectInput(loadConfig(file)));
+    const response = await environmentRequest(connect(opts.url, opts.tenantId), pathname, 'PUT', body);
+    emit(environmentResponse(() => priceLinksItem(response)), Boolean(opts.json));
+  });
+
 for (const resource of CUSTOMER_RESOURCES) {
   const catalog = resource === 'plans' || resource === 'plan-variations';
   const group = program.command(resource).description(catalog ? `Author and inspect ${resource} in an explicit Playbook version; link Clerk Billing IDs.` : `Provision ${resource} in your application; never creates RevTurbine operators.`);
@@ -2003,6 +2072,7 @@ for (const resource of CUSTOMER_RESOURCES) {
     provisioningSelector(get).requiredOption('--environment <handle>', 'RevTurbine environment handle (for example production)');
   }
   const read = async (opts: ProvisioningOptions, key?: string) => {
+    if (catalog && opts.environment !== 'production') fail(EXIT.USAGE, 'Catalog list/get does not yet support this environment; use --environment production.');
     const conn = connect(opts.url, opts.tenantId);
     const selector = catalog ? selectedLinkState(resource, opts) : {};
     if (key !== undefined && !catalog) { emit(await provisioningRequest(conn, provisioningInput(() => provisioningPath(resource, {}, key))), Boolean(opts.json)); return; }
@@ -2057,6 +2127,7 @@ ingestKeys
   .description('Mint a public ingest key. The full token is printed ONCE and cannot be retrieved again.')
   .requiredOption('--origin <url...>', 'Allowed browser origin(s), e.g. https://app.example.com (repeatable; at least one required)')
   .option('--ip <cidr...>', 'Optional IP / CIDR allowlist (empty = no IP restriction)')
+  .option('--environment <name>', 'Named minting is unavailable; refuses before creating any key')
   .option('-u, --url <url>', 'RevTurbine instance URL', DEFAULT_URL)
   .option('-t, --tenant-id <id>', 'x-tenant-id (defaults to the stored token tenant)')
   .option('--json', 'Machine-readable output (token on stdout for scripted capture)')
@@ -2072,7 +2143,8 @@ ingestKeys
       'capture --json output, and revoke it by id when the integration or test ends.',
     ].join('\n'),
   )
-  .action(async (opts: { origin: string[]; ip?: string[]; url: string; tenantId?: string; json?: boolean }) => {
+  .action(async (opts: { origin: string[]; ip?: string[]; url: string; tenantId?: string; json?: boolean; environment?: string }) => {
+    if (opts.environment !== undefined) fail(EXIT.USAGE, 'Named ingest-key minting is unavailable; no key was created. Omit --environment for a tenant-wide key.');
     const conn = connect(opts.url, opts.tenantId);
     const result = await createIngestKey(conn.url, conn.headers, { originAllowlist: opts.origin, ipAllowlist: opts.ip });
     if (!result.ok || !result.key) httpFail(conn, 'ingest-keys create', result.status, result.error);

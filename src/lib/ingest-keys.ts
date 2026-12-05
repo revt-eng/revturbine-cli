@@ -12,6 +12,7 @@
 export interface IngestKeySummary {
   id: string;
   tokenPreview: string;
+  environmentId?: string;
   originAllowlist: string[];
   ipAllowlist: string[];
   createdAt?: string;
@@ -84,6 +85,7 @@ export async function listIngestKeys(
     return {
       id: typeof row.id === 'string' ? row.id : '',
       tokenPreview: typeof row.tokenPreview === 'string' ? row.tokenPreview : '',
+      ...(typeof row.environmentId === 'string' ? { environmentId: row.environmentId } : {}),
       originAllowlist: asStringArray(row.originAllowlist),
       ipAllowlist: asStringArray(row.ipAllowlist),
       createdAt: typeof row.createdAt === 'string' ? row.createdAt : undefined,
@@ -112,5 +114,6 @@ export function formatIngestKeyLine(key: IngestKeySummary): string {
   const origins = key.originAllowlist.length ? key.originAllowlist.join(', ') : '(none)';
   const ips = key.ipAllowlist.length ? `  ips: ${key.ipAllowlist.join(', ')}` : '';
   const last = key.lastUsedAt ? `  last used ${key.lastUsedAt}` : '';
-  return `${key.id}  ${key.tokenPreview}  origins: ${origins}${ips}${last}`;
+  const scope = key.environmentId === undefined ? '' : `  environment: ${key.environmentId}`;
+  return `${key.id}  ${key.tokenPreview}  origins: ${origins}${ips}${last}${scope}`;
 }
