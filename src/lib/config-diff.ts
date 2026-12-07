@@ -19,9 +19,14 @@
  *     depth, `id` on a collection item (ids re-mint on import; identity is the
  *     handle), `segments[].dimension_id`, `entitlement_rules[].unit` /
  *     `kind` / `tier_name` / `tier_description` (derived; ignored on import),
- *     `entitlements[].tier_description` / `kind` (Playbook field is `type`);
+ *     `entitlements[].tier_description`;
  *   - the built-in `rt.*` segments the export adds are ignored;
- *   - `entitlements[].kind: "feature"` equals `"capability_tier"`;
+ *   - `entitlements[].kind` is compared, with the legacy `"feature"` equal to
+ *     `"capability_tier"`; it is dropped only when the item also carries the
+ *     Playbook field `type` and the two agree (a disagreement is reported);
+ *   - an inline payload and a `placement_payloads` entry that share a
+ *     `payload_id` but differ are both kept (the inline one under
+ *     `<payload_id>#inline`), so the conflict shows as a difference;
  *   - the Playbook header (`version`, `format_version`, `artifact_type`,
  *     `playbook_handle`, `playbook_version_id`, `change_set_id`, `tenant_id`,
  *     `environment_id`, `schema_version`, `exported_at`) is ignored.
@@ -77,7 +82,7 @@ const TIMESTAMPS: ReadonlySet<string> = new Set(['created_at', 'updated_at']);
 const ITEM_IGNORED: Record<string, ReadonlySet<string>> = {
   segments: new Set(['dimension_id']),
   entitlement_rules: new Set(['unit', 'kind', 'tier_name', 'tier_description']),
-  entitlements: new Set(['tier_description', 'kind']),
+  entitlements: new Set(['tier_description']),
 };
 
 type Json = unknown;
@@ -120,48 +125,80 @@ function canonical(value: Json): Json {
   return value;
 }
 
-function unwrapItemSchema(schema: ZodSchema | undefined): ZodSchema | undefined {
-  let current = schema;
-  for (let i = 0; i < 6 && current?.def; i += 1) {
-    const t = current.def.type ?? current.type;
-    if (t === 'optional' || t === 'nullable' || t === 'default') {
-      current = current.def.innerType;
-      continue;
-    }
-    if (t === 'array') {
-      current = current.def.element;
-      continue;
-    }
-    break;
+/**
+ * The item-schema helpers read the vendored Zod snapshot's runtime shape
+ * (`def.type`, `def.innerType`, `def.element`, `def.defaultValue`). A Zod
+ * upgrade can change that shape; when it does these throw instead of silently
+ * skipping defaults, which would turn every omitted default into a diff.
+ */
+export class ItemSchemaShapeError extends Error {
+  constructor(where: string) {
+    super(`config diff: unrecognised Playbook schema shape (${where}); regenerate the schema snapshot or update config-diff.ts`);
+    this.name = 'ItemSchemaShapeError';
   }
-  return current;
 }
 
-function defaultValue(schema: ZodSchema | undefined): Json | undefined {
-  let current = schema;
-  for (let i = 0; i < 6 && current?.def; i += 1) {
-    const t = current.def.type ?? current.type;
-    if (t === 'default') return current.def.defaultValue as Json;
-    if (t === 'optional' || t === 'nullable') {
-      current = current.def.innerType;
-      continue;
-    }
-    break;
-  }
-  return undefined;
+function schemaType(schema: ZodSchema, where: string): string {
+  const t = schema.def?.type ?? schema.type;
+  if (typeof t !== 'string') throw new ItemSchemaShapeError(`${where}: no def.type`);
+  return t;
 }
 
-function itemSchema(coll: string): ZodSchema | undefined {
-  const body = (exportedConfigSnapshot as { PlaybookBodySchema?: ZodSchema }).PlaybookBodySchema;
-  const field = body?.shape?.[coll] ?? body?.def?.shape?.[coll];
-  return unwrapItemSchema(field);
+function unwrapItemSchema(schema: ZodSchema, where: string): ZodSchema {
+  let current = schema;
+  for (let i = 0; i < 6; i += 1) {
+    const t = schemaType(current, where);
+    if (t === 'object') {
+      if (typeof current.safeParse !== 'function' || !(current.def?.shape ?? current.shape)) {
+        throw new ItemSchemaShapeError(`${where}: object without safeParse/shape`);
+      }
+      return current;
+    }
+    const next = t === 'optional' || t === 'nullable' || t === 'default' ? current.def?.innerType : t === 'array' ? current.def?.element : undefined;
+    if (!next) throw new ItemSchemaShapeError(`${where}: cannot unwrap '${t}' to an item object`);
+    current = next;
+  }
+  throw new ItemSchemaShapeError(`${where}: wrapped too deeply`);
+}
+
+function defaultValue(schema: ZodSchema, where: string): Json | undefined {
+  let current = schema;
+  for (let i = 0; i < 6; i += 1) {
+    const t = schemaType(current, where);
+    if (t === 'default') {
+      if (!current.def || !('defaultValue' in current.def)) throw new ItemSchemaShapeError(`${where}: default without defaultValue`);
+      return current.def.defaultValue as Json;
+    }
+    if (t !== 'optional' && t !== 'nullable') return undefined;
+    const inner = current.def?.innerType;
+    if (!inner) throw new ItemSchemaShapeError(`${where}: '${t}' without innerType`);
+    current = inner;
+  }
+  throw new ItemSchemaShapeError(`${where}: wrapped too deeply`);
+}
+
+/**
+ * The item schema of one Playbook collection, or `undefined` when the
+ * Playbook body has no such collection (export-only collections such as
+ * `placement_payloads`). Throws `ItemSchemaShapeError` when the body or the
+ * field is present but its shape is not recognised. Exported for tests.
+ */
+export function resolveItemSchema(
+  coll: string,
+  body: ZodSchema | undefined = (exportedConfigSnapshot as { PlaybookBodySchema?: ZodSchema }).PlaybookBodySchema,
+): ZodSchema | undefined {
+  const shape = body?.def?.shape ?? body?.shape;
+  if (!body || !shape) throw new ItemSchemaShapeError('PlaybookBodySchema has no shape');
+  const field = shape[coll];
+  if (!field) return undefined;
+  return unwrapItemSchema(field, `PlaybookBodySchema.${coll}`);
 }
 
 /** Fill Playbook item-schema defaults without dropping unknown authored keys. */
 function applyItemSchema(coll: string, item: Json): Json {
   const rec = isRecord(item) ? item : null;
   if (!rec) return item;
-  const schema = itemSchema(coll);
+  const schema = resolveItemSchema(coll);
   if (!schema) return item;
   const parsed = schema.safeParse?.(item);
   if (parsed?.success && isRecord(parsed.data)) {
@@ -176,10 +213,23 @@ function applyItemSchema(coll: string, item: Json): Json {
   const out: Record<string, Json> = { ...rec };
   for (const [k, field] of Object.entries(shape)) {
     if (k in out) continue;
-    const d = defaultValue(field);
+    const d = defaultValue(field, `PlaybookBodySchema.${coll}.${k}`);
     if (d !== undefined) out[k] = d;
   }
   return out;
+}
+
+const legacyKind = (v: Json): Json => (v === 'feature' ? 'capability_tier' : v);
+
+/**
+ * `entitlements[].kind` is the export's name for the Playbook's `type`. Compare
+ * it (legacy `feature` equals `capability_tier`); drop it only when the item
+ * also has `type` and they agree, so a real `kind` change is still reported.
+ */
+function normaliseEntitlementKind(copy: Record<string, Json>): void {
+  if (copy.kind === undefined) return;
+  copy.kind = legacyKind(copy.kind);
+  if (copy.type !== undefined && legacyKind(copy.type) === copy.kind) delete copy.kind;
 }
 
 /** The canonical body of one collection item (what is compared). */
@@ -192,6 +242,7 @@ function itemBody(coll: string, item: Json): Record<string, Json> | Json {
     if (k === 'id' || ignored?.has(k)) continue;
     copy[k] = v;
   }
+  if (coll === 'entitlements') normaliseEntitlementKind(copy);
   if (coll === 'placement_payloads' && copy.payload_id === undefined && prepared.id !== undefined) {
     copy.payload_id = prepared.id;
   }
@@ -216,7 +267,7 @@ function collectionsOf(current: Record<string, Json> | null, next: Record<string
 }
 
 // Handle-first: under the anchor+ledger identity model, `handle` is the sole
-// identity that is stable across databases — row ids are re-mint on import,
+// identity that is stable across databases — row ids are re-minted on import,
 // so keying by id reads a re-imported entity as add+remove instead of a change.
 function keyOf(item: Json): string {
   if (!isRecord(item)) return JSON.stringify(item);
@@ -267,9 +318,21 @@ function liftInlinePayloads(config: Json): Json {
   if (lifted.length === 0 && existing.length === 0) {
     return placementsIn ? { ...rec, placements } : rec;
   }
+  // A standalone entry wins a shared payload_id only when it is the same
+  // payload; a differing inline twin is kept as `<payload_id>#inline` so the
+  // conflict is a visible difference instead of a silent collapse.
   const map = new Map<string, Json>();
-  for (const p of lifted) map.set(keyOf(p), p);
   for (const p of existing) map.set(keyOf(p), p);
+  for (const p of lifted) {
+    const key = keyOf(p);
+    const twin = map.get(key);
+    if (twin === undefined) {
+      map.set(key, p);
+    } else if (JSON.stringify(itemBody('placement_payloads', twin)) !== JSON.stringify(itemBody('placement_payloads', p))) {
+      const renamed = `${key}#inline`;
+      map.set(renamed, { ...p, payload_id: renamed });
+    }
+  }
   return {
     ...rec,
     ...(placementsIn ? { placements } : {}),

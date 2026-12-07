@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { diffExportedConfig, formatDiff } from '../src/lib/config-diff';
+import { diffExportedConfig, formatDiff, ItemSchemaShapeError, resolveItemSchema } from '../src/lib/config-diff';
 import { DIFF_EXIT, diffExitCode } from '../src/lib/output';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -258,4 +258,65 @@ describe('diffExportedConfig is semantic (BL-0425)', () => {
     expect(diffExitCode(diffExportedConfig(authored, exported))).toBe(DIFF_EXIT.NO_DIFFERENCES);
   });
 
+  it('reports a real entitlements kind change (legacy feature still equals capability_tier)', () => {
+    const before = { entitlements: [{ unique_handle: 'seats', name: 'Seats', kind: 'feature' }] };
+    const same = { entitlements: [{ unique_handle: 'seats', name: 'Seats', kind: 'capability_tier' }] };
+    const changed = { entitlements: [{ unique_handle: 'seats', name: 'Seats', kind: 'usage_limit' }] };
+    expect(diffExportedConfig(before, same)).toEqual({});
+    expect(diffExportedConfig(before, changed).entitlements).toEqual({
+      added: [],
+      changed: ['seats'],
+      removed: [],
+      fields: { seats: ['kind'] },
+    });
+  });
+
+  it('drops entitlements kind only when it agrees with the Playbook type', () => {
+    const typed = { entitlements: [{ unique_handle: 'calls', name: 'Calls', type: 'usage_limit' }] };
+    const agrees = { entitlements: [{ unique_handle: 'calls', name: 'Calls', type: 'usage_limit', kind: 'usage_limit' }] };
+    const disagrees = { entitlements: [{ unique_handle: 'calls', name: 'Calls', type: 'usage_limit', kind: 'seat' }] };
+    expect(diffExportedConfig(typed, agrees)).toEqual({});
+    expect(diffExportedConfig(typed, disagrees).entitlements?.fields).toEqual({ calls: ['kind'] });
+  });
+
+  it('keeps a differing inline payload that shares a payload_id with a placement_payloads entry', () => {
+    const placement = { id: 'nudge', name: 'Nudge', category: 'fixed', order: 0, trigger: { type: 'trial_ended' } };
+    const standalone = {
+      payload_id: 'p0',
+      placement_id: 'nudge',
+      target: { plan_ids: [] },
+      surfaces: [{ template_id: 'banner_inline', fields: { header: 'B' } }],
+    };
+    const conflicted = {
+      placements: [
+        { ...placement, payloads: [{ id: 'p0', target: { plan_ids: [] }, surfaces: [{ template_id: 'banner_inline', fields: { header: 'A' } }] }] },
+      ],
+      placement_payloads: [standalone],
+    };
+    const clean = { placements: [{ ...placement, payloads: [] }], placement_payloads: [standalone] };
+    expect(diffExportedConfig(clean, conflicted).placement_payloads).toMatchObject({ added: ['p0#inline'], changed: [], removed: [] });
+    // An identical twin is the same payload, not a conflict.
+    const twin = {
+      placements: [{ ...placement, payloads: [{ id: 'p0', target: { plan_ids: [] }, surfaces: standalone.surfaces }] }],
+      placement_payloads: [standalone],
+    };
+    expect(diffExportedConfig(clean, twin)).toEqual({});
+  });
+});
+
+describe('resolveItemSchema fails loudly on an unrecognised schema shape', () => {
+  it('resolves every Playbook collection in the vendored snapshot', () => {
+    for (const coll of ['plans', 'entitlements', 'entitlement_rules', 'segments', 'placements']) {
+      expect(resolveItemSchema(coll)).toBeDefined();
+    }
+    expect(resolveItemSchema('placement_payloads_not_in_body')).toBeUndefined();
+  });
+
+  it('throws when the body or an item field has an unknown shape', () => {
+    expect(() => resolveItemSchema('plans', {})).toThrow(ItemSchemaShapeError);
+    const weird = { def: { type: 'object', shape: { plans: { def: { type: 'pipe' } } } } };
+    expect(() => resolveItemSchema('plans', weird)).toThrow(/cannot unwrap 'pipe'/);
+    const untyped = { def: { type: 'object', shape: { plans: { shape: {} } } } };
+    expect(() => resolveItemSchema('plans', untyped)).toThrow(/no def.type/);
+  });
 });
