@@ -26,7 +26,7 @@ const server = createServer(async (req, res) => {
   if (req.url === '/app/api/optimization/drafts') {
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ active: { id: 'draft_a', status: 'draft' } })); return;
   }
-  res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(responseFor ? responseFor(req.url!) : reply));
+  res.writeHead(status, { 'Content-Type': 'application/json', 'x-request-id': 'request-fixture', ...(status === 307 ? { Location: base + '/api/developer/ingest-keys' } : {}) }).end(JSON.stringify(responseFor ? responseFor(req.url!) : reply));
 });
 beforeAll(async () => {
   if (!process.env.REVTURBINE_TEST_CLI) {
@@ -61,7 +61,7 @@ describe('built environment command transport', () => {
     const rootHelp = await run(['--help']);
     expect(rootHelp.code).toBe(0);
     expect(rootHelp.stdout).toContain('environments price-links get|set');
-    expect(rootHelp.stdout).toContain('Named ingest-key minting');
+    expect(rootHelp.stdout).toContain('ingest-keys mint --environment');
     const setHelp = await run(['environments', 'price-links', 'set', '--help']);
     expect(setHelp.code).toBe(0);
     expect(setHelp.stdout).toContain('Replace ALL grouped price-link settings immediately');
@@ -122,9 +122,44 @@ describe('built environment command transport', () => {
     const out = await run(['download', '--live'], false);
     expect(out.code).toBe(4); expect(out.stderr).not.toContain('legacy body stays omitted');
   });
-  it.each(['sandbox', 'production'])('refuses named mint %s before any request', async environment => {
+  const keyReply = {
+    id: 'key-fixture', token: 'example-once-only-value', tokenPreview: 'example…value',
+    originAllowlist: ['https://app.example.com'], ipAllowlist: [], createdAt: '2026-01-01T00:00:00.000Z',
+    request_id: 'request-fixture',
+  };
+
+  it.each(['sandbox', 'production'])('confirms the exact environment for a named mint: %s', async environment => {
+    status = 201;
+    reply = { ...keyReply, environmentId: environment };
+    const args = ['ingest-keys', 'mint', '--origin', 'https://APP.example.com/', '--environment', environment];
+    const json = environment === 'sandbox';
+    const out = await run(args, json);
+    expect(out.code, out.stderr).toBe(0);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ url: `/app/api/developer/ingest-keys/environments/${environment}`,
+      method: 'POST', body: { origin_allowlist: ['https://APP.example.com/'], ip_allowlist: [] } });
+    if (json) expect(JSON.parse(out.stdout)).toMatchObject({ token: keyReply.token, environmentId: environment });
+    else { expect(out.stdout).toContain(keyReply.token); expect(out.stdout).toContain(`environment: ${environment}`); }
+    expect(out.stderr).not.toContain(keyReply.token);
+  });
+
+  it.each([
+    [404, {}], [403, {}], [410, {}], [307, {}], [200, {}], [201, { environmentId: undefined }],
+    [201, { environmentId: 'production' }], [201, { request_id: 'different' }], [201, { createdAt: 'January 1, 2026' }],
+    [201, { originAllowlist: [] }], [201, { ipAllowlist: ['192.0.2.0/24'] }], [201, { id: '' }],
+  ] as const)('refuses an unconfirmed named key, HTTP %s', async (code, change) => {
+    status = code;
+    reply = { ...keyReply, environmentId: 'sandbox', ...change };
+    const out = await run(['ingest-keys', 'create', '--origin', 'https://app.example.com', '--environment', 'sandbox']);
+    expect(out.code).not.toBe(0);
+    expect(out.stdout).toBe('');
+    expect(out.stderr).not.toContain(keyReply.token);
+    expect(seen.map(request => request.url)).toEqual(['/app/api/developer/ingest-keys/environments/sandbox']);
+  });
+
+  it.each(['', '..', 'a/b', '%2e%2e'])('refuses an unsafe environment segment before issuing a key: %s', async environment => {
     const out = await run(['ingest-keys', 'mint', '--origin', 'https://app.example.com', '--environment', environment]);
-    expect(out.code).toBe(2); expect(out.stdout).toBe(''); expect(seen).toHaveLength(0);
+    expect(out.code).not.toBe(0); expect(out.stdout).toBe(''); expect(seen).toHaveLength(0);
   });
   it.each([
     ['plans', 'list', '--live', '--environment', 'sandbox'],

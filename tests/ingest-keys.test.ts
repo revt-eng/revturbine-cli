@@ -76,6 +76,21 @@ describe('createIngestKey', () => {
   });
 });
 
+describe('named ingest key confirmation', () => {
+  it('refuses a returned browser origin when the requested URL had a narrower path', async () => {
+    const value = {
+      environmentId: 'sandbox', id: 'example-id', token: 'example-private-value', tokenPreview: 'example…',
+      originAllowlist: ['https://example.com'], ipAllowlist: [], createdAt: '2026-01-01T00:00:00Z', request_id: 'request',
+    };
+    const result = await createIngestKey('http://stub', headers, {
+      environmentId: 'sandbox', originAllowlist: ['https://example.com/path'],
+    }, async () => new Response(JSON.stringify(value), { status: 201, headers: { 'x-request-id': 'request' } }));
+    expect(result.ok).toBe(false);
+    expect(result.key).toBeNull();
+    expect(JSON.stringify(result)).not.toContain(value.token);
+  });
+});
+
 describe('listIngestKeys', () => {
   it('preserves optional environment metadata without inventing scope for legacy keys', async () => {
     const result = await listIngestKeys('http://stub', headers, stubFetch(200, {
