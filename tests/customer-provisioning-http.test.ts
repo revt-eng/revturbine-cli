@@ -18,6 +18,7 @@ let nonJson = false;
 let base = '';
 let catalogResponse: ((query: URLSearchParams) => unknown) | undefined;
 let redirectCatalog = false;
+let identityScope: ((url: URL) => string | string[] | undefined) | undefined;
 const server = createServer(async (req, res) => {
   if (req.url === '/app/api/events') { res.writeHead(204).end(); return; }
   let text = '';
@@ -28,9 +29,12 @@ const server = createServer(async (req, res) => {
   if (nonJson) { res.writeHead(status, { 'Content-Type': 'text/html' }).end('upstream unavailable'); return; }
   if (status !== 200) { res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: `refused ${token}`, code: 'TEST_ERROR', request_id: 'test' })); return; }
   const parsed = new URL(req.url!, 'http://local');
+  const scope = identityScope?.(parsed);
+  if (scope !== undefined) res.setHeader('x-rt-environment-id', scope);
   let result: unknown = { id: 'record', user_id: 'app-user' };
   if (req.method === 'POST') result = { id: 'created', ...(text ? JSON.parse(text) : {}) };
   else if (parsed.pathname.includes('customer-catalog')) result = catalogResponse ? catalogResponse(parsed.searchParams) : { items: [{ handle: 'var_a', price_source: 'clerk' }] };
+  else if (parsed.pathname.endsWith('customer-accounts')) result = { items: parsed.searchParams.get('page') === '1' ? [{ account_id: 'one' }] : [] };
   else if (parsed.pathname.endsWith('customer-users')) result = { items: parsed.searchParams.get('page') === '1' ? [{ user_id: 'one' }] : [] };
   else if (parsed.pathname.endsWith('customer-entity-links')) result = { items: [] };
   res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(result));
@@ -240,4 +244,52 @@ describe('confirmed named catalog reads', () => {
     expect(unavailable.stdout).toBe('');
     expect(seen).toHaveLength(1);
   }, 30_000);
+});
+
+describe('confirmed customer identity reads', () => {
+  afterEach(() => { identityScope = undefined; status = 200; });
+
+  it.each(['customer-accounts', 'customer-users'])('confirms each %s page and individual ID in the selected environment', async resource => {
+    identityScope = url => url.searchParams.get('environment_id') ?? undefined;
+    seen.length = 0;
+    const list = await run([resource, 'list', '--environment', 'sandbox', '--all', '--per-page', '1']);
+    expect(list.code, list.stderr).toBe(0);
+    expect(JSON.parse(list.stdout).items).toHaveLength(1);
+    expect(seen.map(request => request.url)).toEqual([1, 2].map(page =>
+      `/app/api/${resource}?page=${page}&per_page=1&environment_id=sandbox`));
+    const detail = await run([resource, 'get', 'id/one', '--environment', 'production']);
+    expect(detail.code, detail.stderr).toBe(0);
+    expect(seen.at(-1)?.url).toBe(`/app/api/${resource}/id%2Fone?environment_id=production`);
+  });
+
+  it.each([{ header: undefined }, { header: 'production' }, { header: ['sandbox', 'sandbox'] }, { header: ['sandbox', 'production'] }])(
+    'withholds all pages when a later page has missing or ambiguous confirmation (%j)', async ({ header }) => {
+      identityScope = url => url.searchParams.get('page') === '1' ? 'sandbox' : header;
+      const result = await run(['customer-users', 'list', '--all', '--per-page', '1', '--environment', 'sandbox']);
+      expect(result.code).toBe(7);
+      expect(result.stdout).toBe('');
+      expect(result.stderr).toContain('sandbox');
+    },
+  );
+
+  it('refuses legacy single and empty successful reads with an explicit environment', async () => {
+    for (const args of [['get', 'id'], ['list', '--page', '2']]) {
+      const result = await run(['customer-accounts', ...args, '--environment', 'production']);
+      expect(result.code).toBe(7);
+      expect(result.stdout).toBe('');
+      expect(result.stderr).toContain('production');
+    }
+  });
+
+  it('preserves the server refusal when scope resolution fails', async () => {
+    for (const code of [404, 410]) {
+      status = code;
+      const result = await run(['customer-users', 'get', 'same', '--environment', 'archived']);
+      expect(result.code).not.toBe(0);
+      expect(result.stderr).toContain(String(code));
+      expect(result.stderr).toContain('archived');
+      expect(result.stderr).not.toContain('did not confirm');
+      expect(result.stdout).toBe('');
+    }
+  });
 });

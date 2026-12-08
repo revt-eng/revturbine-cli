@@ -144,7 +144,7 @@ are unknown. Server warnings remain visible.
 
 Use `ingest-keys mint --environment sandbox --origin https://app.example.com` to restrict a new key to that environment. An explicit `production` key can select other environments. Omit `--environment` for the existing tenant-wide command. A server without named key creation refuses the named command.
 `ingest-keys list` displays `environmentId` when the server supplies it.
-Analytics and customer record reads do not accept an environment option.
+Customer account and user `list` and `get` accept `--environment <handle>`. The server must confirm that handle on every successful read, including empty pages. With `--all`, output appears after every page is confirmed. Omit the option to use the default environment. Analytics reads do not accept an environment option.
 Catalog list/get requires `--environment production` and an explicit version.
 Upload, validate, diff and launch keep their existing authentication and selectors.
 

@@ -9,6 +9,7 @@
  * the connection, tenant resolution, and output.
  */
 
+import { validEnvironmentHandle } from './environments';
 import { iso } from 'zod';
 
 const creationTimestamp = iso.datetime();
@@ -76,7 +77,7 @@ export async function createIngestKey(
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ ok: boolean; status: number; key: MintedIngestKey | null; error: JsonBag }> {
   const environment = input.environmentId;
-  if (environment !== undefined && !/^[a-z][a-z0-9-]{1,31}$/.test(environment)) {
+  if (environment !== undefined && !validEnvironmentHandle(environment)) {
     return { ok: false, status: 0, key: null, error: { error: 'Invalid environment handle.' } };
   }
   const collection = `${baseUrl}/api/developer/ingest-keys`;

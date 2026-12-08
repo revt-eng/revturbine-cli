@@ -61,7 +61,7 @@ import {
 import { DELEGATION_ENV, NO_LOCAL_FLAG, planDelegation, skewNotice } from './lib/delegate';
 import { schemaForConfig } from './lib/offline-schema';
 import { CUSTOMER_RESOURCES, CUSTOMER_RESOURCE_TYPES, confirmedCatalogPage, linkInput, listItems, objectInput, positivePage, provisioningPath, type CustomerResource } from './lib/customer-provisioning';
-import { confirmDownloadEnvironment, environmentItem, environmentPriceLinksPath, environmentRefusal, environmentSummary, exportPath, priceLinksItem } from './lib/environments';
+import { confirmDownloadEnvironment, environmentItem, environmentPriceLinksPath, environmentRefusal, environmentSummary, exportPath, priceLinksItem, validEnvironmentHandle } from './lib/environments';
 import { checkOfflineConfig, offlineAdvisories } from './lib/offline-config-check';
 import { declaredSdk, detectPackageManager, detectStack, installArgs, integrationFileReason, newProjectManifest, planInstall, planStarter } from './lib/init';
 import { STARTER_PLAYBOOK, STARTER_PLAYBOOK_FILENAME, validatePlaybook } from './lib/starter-playbook';
@@ -650,7 +650,7 @@ Common workflows:
   revturbine environments price-links set sandbox ./price-links.json
 
 Environment price-links set replaces all grouped settings immediately, without a draft
-or launch. Use ingest-keys mint --environment to name the key scope. Named analytics/customer reads are unavailable.
+or launch. Use ingest-keys mint --environment to name the key scope. Customer account and user list/get accept --environment <handle> and verify the response scope. Named analytics reads are unavailable.
 Catalog list/get currently supports only --environment production.
 
 Exit-code classes: 0 ok · 1 unexpected · 2 usage · 3 auth · 4 validation
@@ -1979,9 +1979,10 @@ function provisioningInput<T>(parse: () => T): T {
 }
 
 async function provisioningRequest(conn: Connection, pathname: string, body?: unknown,
-  { catalogCreate = false, namedEnvironment }: { catalogCreate?: boolean; namedEnvironment?: string } = {},
+  { catalogCreate = false, namedEnvironment, identityEnvironment }: { catalogCreate?: boolean; namedEnvironment?: string; identityEnvironment?: string } = {},
 ): Promise<unknown> {
-  const operation = namedEnvironment ? `Catalog read for environment ${namedEnvironment}` : 'customer provisioning';
+  const requestedEnvironment = identityEnvironment ?? namedEnvironment;
+  const operation = identityEnvironment ? `Customer read for environment ${identityEnvironment}` : namedEnvironment ? `Catalog read for environment ${namedEnvironment}` : 'customer provisioning';
   let response: Response;
   let result: unknown;
   const recovery = catalogCreate ? ' Creation outcome may be unknown. List the selected draft and reconcile its handles before another create; no automatic retry was made.' : '';
@@ -1996,8 +1997,11 @@ async function provisioningRequest(conn: Connection, pathname: string, body?: un
     fail(EXIT.SERVER, `Malformed customer provisioning response.${recovery}`);
   }
   if (!response.ok) {
-    const detail = namedEnvironment ? environmentRefusal(result) : result;
-    httpFail(conn, operation, response.status, detail, namedEnvironment ? response.headers.get('x-vercel-mitigated') : undefined);
+    const detail = requestedEnvironment ? environmentRefusal(result) : result;
+    httpFail(conn, operation, response.status, detail, requestedEnvironment ? response.headers.get('x-vercel-mitigated') : undefined);
+  }
+  if (identityEnvironment && response.headers.get('x-rt-environment-id') !== identityEnvironment) {
+    fail(EXIT.SERVER, `Server did not confirm customer records for environment ${identityEnvironment}.`);
   }
   return result;
 }
@@ -2076,15 +2080,23 @@ for (const resource of CUSTOMER_RESOURCES) {
   if (catalog) {
     provisioningSelector(list).requiredOption('--environment <handle>', 'RevTurbine environment handle (for example production)');
     provisioningSelector(get).requiredOption('--environment <handle>', 'RevTurbine environment handle (for example production)');
+  } else {
+    for (const command of [list, get]) command.option('--environment <handle>', 'Read records in this environment and verify the server confirms its handle');
   }
   const read = async (opts: ProvisioningOptions, key?: string) => {
+    const identityEnvironment = catalog ? undefined : opts.environment;
+    if (identityEnvironment !== undefined && !validEnvironmentHandle(identityEnvironment)) fail(EXIT.USAGE, 'Invalid environment handle.');
     const named = catalog && opts.environment !== 'production' ? opts.environment : undefined;
     if (catalog && opts.environment !== 'production' && (!named?.trim() || named.length > 255 || /\p{Cc}/u.test(named))) {
       fail(EXIT.USAGE, 'Expected a nonempty environment handle of at most 255 characters.');
     }
     const conn = connect(opts.url, opts.tenantId);
     const selector = catalog ? selectedLinkState(resource, opts) : {};
-    if (key !== undefined && !catalog) { emit(await provisioningRequest(conn, provisioningInput(() => provisioningPath(resource, {}, key))), Boolean(opts.json)); return; }
+    if (key !== undefined && !catalog) {
+      const pathname = provisioningInput(() => provisioningPath(resource, { environment_id: identityEnvironment }, key));
+      emit(await provisioningRequest(conn, pathname, undefined, { identityEnvironment }), Boolean(opts.json));
+      return;
+    }
     let page = provisioningInput(() => positivePage(opts.page ?? '1'));
     const perPage = provisioningInput(() => positivePage(opts.perPage ?? '25', 100));
     const items: unknown[] = [];
@@ -2092,8 +2104,8 @@ for (const resource of CUSTOMER_RESOURCES) {
     let selection: string | undefined;
     const startPage = page;
     do {
-      const pathname = provisioningPath(catalog ? `customer-catalog/${resource}` : resource, { page, per_page: perPage, ...(catalog ? { environment_id: opts.environment, ...selector, handle: key } : {}) });
-      const result = await provisioningRequest(conn, pathname, undefined, { namedEnvironment: named });
+      const pathname = provisioningPath(catalog ? `customer-catalog/${resource}` : resource, { page, per_page: perPage, ...(catalog ? { environment_id: opts.environment, ...selector, handle: key } : { environment_id: identityEnvironment }) });
+      const result = await provisioningRequest(conn, pathname, undefined, { namedEnvironment: named, identityEnvironment });
       let batch: unknown[];
       try {
         if (named) {
@@ -2106,8 +2118,8 @@ for (const resource of CUSTOMER_RESOURCES) {
       }
       items.push(...batch);
       if (!opts.all || batch.length < perPage) break;
-      if (named && (page - startPage >= 999 || page === Number.MAX_SAFE_INTEGER)) {
-        fail(EXIT.SERVER, 'Catalog read exceeded the page limit. Read individual pages instead.');
+      if ((named || identityEnvironment) && (page - startPage >= 999 || page === Number.MAX_SAFE_INTEGER)) {
+        fail(EXIT.SERVER, identityEnvironment ? 'Customer read exceeded the page limit. Read individual pages instead.' : 'Catalog read exceeded the page limit. Read individual pages instead.');
       }
       page++;
     } while (opts.all);
