@@ -142,13 +142,11 @@ plain. Upload forwards the complete file, including transient settings, for the
 server to apply or refuse; the bundled offline schema may advise that new fields
 are unknown. Server warnings remain visible.
 
-Named ingest-key minting (including explicit `production`) is unavailable and
-fails before creating a key. Omit `--environment` to retain tenant-wide minting.
+Use `ingest-keys mint --environment sandbox --origin https://app.example.com` to restrict a new key to that environment. An explicit `production` key can select other environments. Omit `--environment` for the existing tenant-wide command. A server without named key creation refuses the named command.
 `ingest-keys list` displays `environmentId` when the server supplies it.
 Analytics and customer record reads do not accept an environment option.
 Catalog list/get requires `--environment production` and an explicit version.
-Upload, validate, diff and launch do not gain an environment option; credentials
-remain tenant-wide.
+Upload, validate, diff and launch keep their existing authentication and selectors.
 
 ## Version selectors
 
@@ -185,7 +183,7 @@ Commands that read a config name the version explicitly — there is no default:
 | `evaluate` | Run a config version's placement/entitlement decisions locally for a user context. Use `--slot` with optional `--component-type`; deprecated `--surface-type` remains an alias. The ctx file carries the whole decision context — `plan_handle`, `traits`, `usage`, `trial` (or `trial_instances` + `now_iso`) — and `--usage` / `--trial-status` / `--now` override those keys, so usage-threshold and trial placements decide here exactly as they do in an app. Output reports `payload_ids`: which authored payload the resolver chose per placement, plus the SDK's `personalization_tokens`. |
 | `generate types` | Generate a TypeScript module of typed Playbook handles from any config version — `Entitlements` (namespaced by type, with the `EntitlementHandle` union for type-safe `can()`/`gate()`/`checkEntitlement()` call sites), plus `Plans`, `Segments`, `SurfaceTemplates`, and `UiPathActionTypes`. Const objects + literal-union types (erasable — no enums). `--out <path>` writes the file; the generated header records the exact command to regenerate it. `--json` for the raw handle map. |
 | `analytics catalog\|templates\|views\|view\|create\|preview\|query` | Work with the hosted Semantic Catalog and canonical analytics-view documents. Create and preview pass the document through unchanged to the same server contract used by the web editor and MCP tools; preview remains subject to the server's query limits. |
-| `ingest-keys create` (alias `mint`) | Mint a tenant-bound public ingest token for browser SDK use. Requires one or more `--origin` values; optional `--ip` restrictions. The full token is returned once. `ingest-keys list` shows ids/previews and `ingest-keys revoke <id>` invalidates one. |
+| `ingest-keys create` (alias `mint`) | Mint a tenant-bound public ingest token for browser SDK use. Requires one or more `--origin` values; optional `--ip` restrictions and `--environment <handle>`. The full token is returned once. `ingest-keys list` shows ids/previews and `ingest-keys revoke <id>` invalidates one. |
 | `environments list\|create <name>` | List all names, labels and status, or create an environment with optional `--label`. |
 | `environments price-links get <name>\|set <name> <file>` | Read grouped price settings or replace them immediately, without draft or launch. |
 | `events track` | Send analytics events to the ingest pipeline with your own login — no ingest key and no browser origin required. Takes `--file <path>` (JSON array, `{ "events": [...] }` envelope, or NDJSON) or `--event <json>`. Batches over 500 events are chunked automatically. Reports accepted, quarantined, rejected and dropped counts separately. |

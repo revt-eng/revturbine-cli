@@ -650,7 +650,7 @@ Common workflows:
   revturbine environments price-links set sandbox ./price-links.json
 
 Environment price-links set replaces all grouped settings immediately, without a draft
-or launch. Named ingest-key minting and named analytics/customer reads are unavailable.
+or launch. Use ingest-keys mint --environment to name the key scope. Named analytics/customer reads are unavailable.
 Catalog list/get currently supports only --environment production.
 
 Exit-code classes: 0 ok · 1 unexpected · 2 usage · 3 auth · 4 validation
@@ -2127,7 +2127,7 @@ ingestKeys
   .description('Mint a public ingest key. The full token is printed ONCE and cannot be retrieved again.')
   .requiredOption('--origin <url...>', 'Allowed browser origin(s), e.g. https://app.example.com (repeatable; at least one required)')
   .option('--ip <cidr...>', 'Optional IP / CIDR allowlist (empty = no IP restriction)')
-  .option('--environment <name>', 'Named minting is unavailable; refuses before creating any key')
+  .option('--environment <name>', 'Bind the public key to this environment (requires a server that supports named keys)')
   .option('-u, --url <url>', 'RevTurbine instance URL', DEFAULT_URL)
   .option('-t, --tenant-id <id>', 'x-tenant-id (defaults to the stored token tenant)')
   .option('--json', 'Machine-readable output (token on stdout for scripted capture)')
@@ -2144,10 +2144,13 @@ ingestKeys
     ].join('\n'),
   )
   .action(async (opts: { origin: string[]; ip?: string[]; url: string; tenantId?: string; json?: boolean; environment?: string }) => {
-    if (opts.environment !== undefined) fail(EXIT.USAGE, 'Named ingest-key minting is unavailable; no key was created. Omit --environment for a tenant-wide key.');
     const conn = connect(opts.url, opts.tenantId);
-    const result = await createIngestKey(conn.url, conn.headers, { originAllowlist: opts.origin, ipAllowlist: opts.ip });
-    if (!result.ok || !result.key) httpFail(conn, 'ingest-keys create', result.status, result.error);
+    const result = await createIngestKey(conn.url, conn.headers, { originAllowlist: opts.origin, ipAllowlist: opts.ip, environmentId: opts.environment });
+    if (!result.ok || !result.key) {
+      if (result.status === 0) fail(EXIT.USAGE, 'Invalid environment handle.');
+      if (result.status >= 200 && result.status < 300) fail(EXIT.SERVER, String(result.error.error));
+      httpFail(conn, 'ingest-keys create', result.status, result.error);
+    }
     const key = result.key;
     if (opts.json) {
       emit(key, true);
@@ -2162,6 +2165,7 @@ ingestKeys
       [
         `  id:      ${key.id}`,
         `  token:   ${key.token}`,
+        ...(key.environmentId ? [`  environment: ${key.environmentId}`] : []),
         `  origins: ${key.originAllowlist.join(', ')}`,
         key.ipAllowlist.length ? `  ips:     ${key.ipAllowlist.join(', ')}` : undefined,
       ]
