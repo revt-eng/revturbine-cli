@@ -164,6 +164,14 @@ describe('built environment command transport', () => {
   it.each([
     ['plans', 'list', '--live', '--environment', 'sandbox'],
     ['plan-variations', 'get', 'pro', '--live', '--environment', 'sandbox'],
+  ])('refuses catalog data from servers without selection confirmation: %j', async (...args) => {
+    reply = { items: [] };
+    const result = await run(args);
+    expect(result.code).toBe(7);
+    expect(result.stdout).toBe('');
+    expect(seen).toHaveLength(1);
+  });
+  it.each([
     ['customer-users', 'list', '--environment', 'sandbox'],
     ['customer-accounts', 'get', 'one', '--environment', 'sandbox'],
     ['analytics', 'query', 'one', '--environment', 'sandbox'],

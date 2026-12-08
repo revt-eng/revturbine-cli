@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { buildSync } from 'esbuild';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
@@ -16,18 +16,21 @@ let status = 200;
 let disconnect = false;
 let nonJson = false;
 let base = '';
+let catalogResponse: ((query: URLSearchParams) => unknown) | undefined;
+let redirectCatalog = false;
 const server = createServer(async (req, res) => {
   if (req.url === '/app/api/events') { res.writeHead(204).end(); return; }
   let text = '';
   for await (const chunk of req) text += chunk;
   seen.push({ url: req.url!, method: req.method!, body: text ? JSON.parse(text) : undefined, auth: req.headers.authorization });
+  if (redirectCatalog && req.url?.includes('customer-catalog')) { res.writeHead(302, { location: '/forbidden-target' }).end(); return; }
   if (disconnect) { req.socket.destroy(); return; }
   if (nonJson) { res.writeHead(status, { 'Content-Type': 'text/html' }).end('upstream unavailable'); return; }
   if (status !== 200) { res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: `refused ${token}`, code: 'TEST_ERROR', request_id: 'test' })); return; }
   const parsed = new URL(req.url!, 'http://local');
   let result: unknown = { id: 'record', user_id: 'app-user' };
   if (req.method === 'POST') result = { id: 'created', ...(text ? JSON.parse(text) : {}) };
-  else if (parsed.pathname.includes('customer-catalog')) result = { items: [{ handle: 'var_a', price_source: 'clerk' }] };
+  else if (parsed.pathname.includes('customer-catalog')) result = catalogResponse ? catalogResponse(parsed.searchParams) : { items: [{ handle: 'var_a', price_source: 'clerk' }] };
   else if (parsed.pathname.endsWith('customer-users')) result = { items: parsed.searchParams.get('page') === '1' ? [{ user_id: 'one' }] : [] };
   else if (parsed.pathname.endsWith('customer-entity-links')) result = { items: [] };
   res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(result));
@@ -126,4 +129,110 @@ describe('built customer CLI HTTP boundary', () => {
     try { const result = await run(['customer-users', 'get', 'x']); expect(result.code).toBe(3); }
     finally { nonJson = false; status = 200; }
   });
+});
+
+describe('confirmed named catalog reads', () => {
+  const environment = 'testing';
+  function proof(state: string, version = 'version-1', release = 'release-1') {
+    return { environment_id: environment, source: { state, playbook_version_id: version, ...(state === 'draft' ? {} : { release_id: release }) } };
+  }
+
+  afterEach(() => { catalogResponse = undefined; redirectCatalog = false; status = 200; disconnect = false; });
+
+  it.each(['plans', 'plan-variations'])('reads %s from the selected source using the normal authenticated command', async resource => {
+    const field = resource === 'plans' ? 'unique_handle' : 'handle';
+    for (const state of ['draft', 'live', 'release']) {
+      const row = { [field]: 'test/a&b' };
+      catalogResponse = () => ({ items: [row], selection: proof(state) });
+      const select = state === 'release' ? ['--release', 'release-1'] : ['--' + state];
+      for (const action of [['get', 'test/a&b'], ['list']]) {
+        seen.length = 0;
+        const result = await run([resource, ...action, '--environment', environment, ...select]);
+        expect(result.code, result.stderr).toBe(0);
+        expect(JSON.parse(result.stdout)).toEqual(action[0] === 'get' ? row : { items: [row] });
+        expect(seen).toHaveLength(1);
+        const url = new URL(seen[0].url, 'http://local');
+        expect(url.pathname).toBe('/app/api/customer-catalog/' + resource);
+        expect(url.searchParams.get('environment_id')).toBe(environment);
+        expect(url.searchParams.get('state')).toBe(state);
+        expect(url.searchParams.get('handle')).toBe(action[1] ?? null);
+        expect(url.searchParams.get('release_id')).toBe(state === 'release' ? 'release-1' : null);
+        expect(seen[0]).toMatchObject({ method: 'GET', auth: 'Bearer ' + token });
+      }
+    }
+  }, 30_000);
+
+  it('verifies the terminating empty page and refuses any changed selection without partial output', async () => {
+    const args = ['plans', 'list', '--all', '--page', '2', '--per-page', '1', '--environment', environment, '--live'];
+    for (const drift of [false, true]) {
+      seen.length = 0;
+      catalogResponse = query => query.get('page') === '2'
+        ? { items: [{ unique_handle: 'secret-first-row' }], selection: proof('live') }
+        : { items: [], selection: proof('live', drift ? 'new-version' : 'version-1') };
+      const result = await run(args);
+      expect(result.code).toBe(drift ? 7 : 0);
+      if (drift) expect(result.stdout).toBe('');
+      else expect(JSON.parse(result.stdout)).toEqual({ items: [{ unique_handle: 'secret-first-row' }] });
+      expect(seen.map(request => new URL(request.url, 'http://local').searchParams.get('page'))).toEqual(['2', '3']);
+    }
+  });
+
+  it('refuses to truncate a full thousand pages or increment an unsafe page number', async () => {
+    const args = ['plans', 'list', '--environment', environment, '--live', '--per-page', '1', '--all'];
+    catalogResponse = query => ({ items: [{ unique_handle: 'row-' + query.get('page') }], selection: proof('live') });
+    for (const [start, count] of [['2', 1000], [String(Number.MAX_SAFE_INTEGER), 1]] as const) {
+      seen.length = 0;
+      const result = await run([...args, '--page', start]);
+      expect(result.code).toBe(7);
+      expect(result.stdout).toBe('');
+      expect(result.stderr).toContain('page limit');
+      expect(seen).toHaveLength(count);
+    }
+  }, 30_000);
+
+  it('refuses legacy success, wrong source, duplicate pages and ambiguous get', async () => {
+    const row = { unique_handle: 'one' };
+    for (const [payload, action] of [
+      [{ items: [] }, ['list']],
+      [{ items: [row], selection: proof('draft') }, ['get', 'one']],
+      [{ items: [row, row], selection: proof('live') }, ['get', 'one']],
+      [{ items: [row], selection: proof('live') }, ['list', '--all', '--per-page', '1']],
+    ] as const) {
+      catalogResponse = () => payload;
+      const result = await run(['plans', ...action, '--live', '--environment', environment]);
+      expect(result.code).toBe(7);
+      expect(result.stdout).toBe('');
+    }
+    catalogResponse = () => ({ items: [], selection: proof('live') });
+    expect((await run(['plans', 'get', 'absent', '--live', '--environment', environment])).code).toBe(4);
+  }, 30_000);
+
+  it('preserves HTTP refusal classes and safe environment context, and never follows a redirect', async () => {
+    const args = ['plans', 'list', '--environment', environment, '--draft'];
+    for (const [http, exit] of [[401, 3], [403, 3], [404, 4], [409, 5]]) {
+      status = http;
+      seen.length = 0;
+      const result = await run(args);
+      expect(result.code, result.stderr).toBe(exit);
+      expect(result.stdout).toBe('');
+      expect(result.stderr).toContain(environment);
+      expect(result.stderr).toContain('refused');
+      expect(result.stderr).not.toContain(token);
+      expect(seen).toHaveLength(1);
+    }
+    status = 200;
+    redirectCatalog = true;
+    seen.length = 0;
+    const redirected = await run(args);
+    expect(redirected.code).toBe(6);
+    expect(redirected.stdout).toBe('');
+    expect(seen).toHaveLength(1);
+    redirectCatalog = false;
+    disconnect = true;
+    seen.length = 0;
+    const unavailable = await run(args);
+    expect(unavailable.code).toBe(6);
+    expect(unavailable.stdout).toBe('');
+    expect(seen).toHaveLength(1);
+  }, 30_000);
 });

@@ -60,7 +60,7 @@ import {
 } from './lib/events-ingest';
 import { DELEGATION_ENV, NO_LOCAL_FLAG, planDelegation, skewNotice } from './lib/delegate';
 import { schemaForConfig } from './lib/offline-schema';
-import { CUSTOMER_RESOURCES, CUSTOMER_RESOURCE_TYPES, linkInput, listItems, objectInput, positivePage, provisioningPath, type CustomerResource } from './lib/customer-provisioning';
+import { CUSTOMER_RESOURCES, CUSTOMER_RESOURCE_TYPES, confirmedCatalogPage, linkInput, listItems, objectInput, positivePage, provisioningPath, type CustomerResource } from './lib/customer-provisioning';
 import { confirmDownloadEnvironment, environmentItem, environmentPriceLinksPath, environmentRefusal, environmentSummary, exportPath, priceLinksItem } from './lib/environments';
 import { checkOfflineConfig, offlineAdvisories } from './lib/offline-config-check';
 import { declaredSdk, detectPackageManager, detectStack, installArgs, integrationFileReason, newProjectManifest, planInstall, planStarter } from './lib/init';
@@ -1978,7 +1978,10 @@ function provisioningInput<T>(parse: () => T): T {
   try { return parse(); } catch (error) { fail(EXIT.USAGE, (error as Error).message); }
 }
 
-async function provisioningRequest(conn: Connection, pathname: string, body?: unknown, catalogCreate = false): Promise<unknown> {
+async function provisioningRequest(conn: Connection, pathname: string, body?: unknown,
+  { catalogCreate = false, namedEnvironment }: { catalogCreate?: boolean; namedEnvironment?: string } = {},
+): Promise<unknown> {
+  const operation = namedEnvironment ? `Catalog read for environment ${namedEnvironment}` : 'customer provisioning';
   let response: Response;
   let result: unknown;
   const recovery = catalogCreate ? ' Creation outcome may be unknown. List the selected draft and reconcile its handles before another create; no automatic retry was made.' : '';
@@ -1989,10 +1992,13 @@ async function provisioningRequest(conn: Connection, pathname: string, body?: un
   }
   if (response.status >= 500 && catalogCreate) diag(recovery.trim());
   try { result = await response.json(); } catch {
-    if (!response.ok) httpFail(conn, 'customer provisioning', response.status);
+    if (!response.ok) httpFail(conn, operation, response.status);
     fail(EXIT.SERVER, `Malformed customer provisioning response.${recovery}`);
   }
-  if (!response.ok) httpFail(conn, 'customer provisioning', response.status, result);
+  if (!response.ok) {
+    const detail = namedEnvironment ? environmentRefusal(result) : result;
+    httpFail(conn, operation, response.status, detail, namedEnvironment ? response.headers.get('x-vercel-mitigated') : undefined);
+  }
   return result;
 }
 
@@ -2062,7 +2068,7 @@ for (const resource of CUSTOMER_RESOURCES) {
       requireSelectors(opts, [], { count: 1, allowed: ['draft'], command: `${resource} create` });
       query = { environment_id: opts.environment! };
     }
-    emit(await provisioningRequest(conn, provisioningPath(resource, query), body, catalog), Boolean(opts.json));
+    emit(await provisioningRequest(conn, provisioningPath(resource, query), body, { catalogCreate: catalog }), Boolean(opts.json));
   });
   const list = provisioningOptions(group.command('list').description('List records; --all follows bounded pages.'))
     .option('--page <number>', 'Page number', '1').option('--per-page <number>', 'Page size, maximum 100', '25').option('--all', 'Read all pages');
@@ -2072,19 +2078,37 @@ for (const resource of CUSTOMER_RESOURCES) {
     provisioningSelector(get).requiredOption('--environment <handle>', 'RevTurbine environment handle (for example production)');
   }
   const read = async (opts: ProvisioningOptions, key?: string) => {
-    if (catalog && opts.environment !== 'production') fail(EXIT.USAGE, 'Catalog list/get does not yet support this environment; use --environment production.');
+    const named = catalog && opts.environment !== 'production' ? opts.environment : undefined;
+    if (catalog && opts.environment !== 'production' && (!named?.trim() || named.length > 255 || /\p{Cc}/u.test(named))) {
+      fail(EXIT.USAGE, 'Expected a nonempty environment handle of at most 255 characters.');
+    }
     const conn = connect(opts.url, opts.tenantId);
     const selector = catalog ? selectedLinkState(resource, opts) : {};
     if (key !== undefined && !catalog) { emit(await provisioningRequest(conn, provisioningInput(() => provisioningPath(resource, {}, key))), Boolean(opts.json)); return; }
     let page = provisioningInput(() => positivePage(opts.page ?? '1'));
     const perPage = provisioningInput(() => positivePage(opts.perPage ?? '25', 100));
     const items: unknown[] = [];
+    const seen = new Set<string>();
+    let selection: string | undefined;
+    const startPage = page;
     do {
-      const result = await provisioningRequest(conn, provisioningPath(catalog ? `customer-catalog/${resource}` : resource, { page, per_page: perPage, ...(catalog ? { environment_id: opts.environment, ...selector, handle: key } : {}) }));
+      const pathname = provisioningPath(catalog ? `customer-catalog/${resource}` : resource, { page, per_page: perPage, ...(catalog ? { environment_id: opts.environment, ...selector, handle: key } : {}) });
+      const result = await provisioningRequest(conn, pathname, undefined, { namedEnvironment: named });
       let batch: unknown[];
-      try { batch = listItems(result); } catch { fail(EXIT.SERVER, 'Malformed customer list response.'); }
+      try {
+        if (named) {
+          const confirmed = confirmedCatalogPage(result, resource, named, selector, perPage, seen, selection, key);
+          selection = confirmed.selection;
+          batch = confirmed.items;
+        } else batch = listItems(result);
+      } catch (error) {
+        fail(EXIT.SERVER, named && error instanceof Error ? error.message : 'Malformed customer list response.');
+      }
       items.push(...batch);
       if (!opts.all || batch.length < perPage) break;
+      if (named && (page - startPage >= 999 || page === Number.MAX_SAFE_INTEGER)) {
+        fail(EXIT.SERVER, 'Catalog read exceeded the page limit. Read individual pages instead.');
+      }
       page++;
     } while (opts.all);
     if (key !== undefined) {
