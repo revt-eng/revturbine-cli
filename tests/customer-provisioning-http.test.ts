@@ -110,9 +110,14 @@ describe('built customer CLI HTTP boundary', () => {
       expect(result.code).toBe(6); expect(result.stderr).toContain('reconcile');
       expect(seen).toHaveLength(1); expect(seen[0].url).toBe('/app/api/plan-variations?environment_id=env_a');
     } finally { disconnect = false; }
+  });
+  it('lists draft variations for reconciliation after an uncertain create', async () => {
+    seen.length = 0;
     const recovery = await run(['plan-variations', 'list', '--draft', '--environment', 'production']);
     expect(recovery.code, recovery.stderr).toBe(0);
     expect(JSON.parse(recovery.stdout).items[0].handle).toBe('var_a');
+    expect(seen).toHaveLength(1);
+    expect(seen[0].method).toBe('GET');
   });
   it.each([false, true])('explains uncertain catalog creation after a 502 (HTML: %s)', async (html) => {
     nonJson = html; status = 502; seen.length = 0;
