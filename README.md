@@ -75,9 +75,19 @@ selects the current price-link settings applied to that shared Playbook; it does
 not select a separate draft or release. Unverified sandbox Stripe prices remain
 unbound.
 
-This CLI currently accepts only `--environment production` for catalog list/get.
-Other names are refused locally before a request, even if the server supports
-named catalog reads. This restriction does not change the shared Playbook model.
+Use a named environment on catalog and customer identity reads:
+
+```bash
+revturbine plans list --environment sandbox --live --all --json
+revturbine plan-variations get pro_monthly --environment sandbox --draft --json
+revturbine customer-users get user_123 --environment sandbox --json
+```
+
+The CLI checks that each named catalog page identifies the requested
+environment and Playbook source, including empty pages. Customer account and
+user reads check the environment confirmed by the server. If the selection
+cannot be confirmed, the command exits with an error before printing results.
+
 Operators can disable this endpoint family with the `customer-provisioning`
 feature flag in the admin UI; disabled endpoints return 503. It defaults to enabled.
 
@@ -144,7 +154,7 @@ are unknown. Server warnings remain visible.
 
 Use `ingest-keys mint --environment sandbox --origin https://app.example.com` to restrict a new key to that environment. An explicit `production` key can select other environments. Omit `--environment` for the existing tenant-wide command. A server without named key creation refuses the named command.
 `ingest-keys list` displays `environmentId` when the server supplies it.
-Analytics and customer record reads do not accept an environment option.
+Customer account and user `list` and `get` accept `--environment <handle>`. The server must confirm that handle on every successful read, including empty pages. With `--all`, output appears after every page is confirmed. Omit the option to use the default environment. Analytics reads do not accept an environment option.
 Catalog list/get requires `--environment production` and an explicit version.
 Upload, validate, diff and launch keep their existing authentication and selectors.
 
