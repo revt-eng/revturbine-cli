@@ -648,10 +648,12 @@ Common workflows:
   revturbine download --live --environment sandbox --save ./sandbox.playbook.json
   revturbine environments price-links get sandbox
   revturbine environments price-links set sandbox ./price-links.json
+  revturbine plans list --environment sandbox --live
 
 Environment price-links set replaces all grouped settings immediately, without a draft
 or launch. Use ingest-keys mint --environment to name the key scope. Customer account and user list/get accept --environment <handle> and verify the response scope. Named analytics reads are unavailable.
-Catalog list/get currently supports only --environment production.
+For plans and plan-variations, list and get require --environment <handle>, including
+--environment production, and one Playbook selector: --live, --draft, or --release <id>.
 
 Exit-code classes: 0 ok · 1 unexpected · 2 usage · 3 auth · 4 validation
 blocked · 5 conflict/stale · 6 network · 7 server error.
