@@ -162,9 +162,11 @@ describe('built environment command transport', () => {
     expect(out.code).not.toBe(0); expect(out.stdout).toBe(''); expect(seen).toHaveLength(0);
   });
   it.each([
+    ['customer-users', 'list', '--environment', 'sandbox'],
+    ['customer-accounts', 'get', 'one', '--environment', 'sandbox'],
     ['plans', 'list', '--live', '--environment', 'sandbox'],
     ['plan-variations', 'get', 'pro', '--live', '--environment', 'sandbox'],
-  ])('refuses catalog data from servers without selection confirmation: %j', async (...args) => {
+  ])('refuses customer data from servers without selection confirmation: %j', async (...args) => {
     reply = { items: [] };
     const result = await run(args);
     expect(result.code).toBe(7);
@@ -172,8 +174,6 @@ describe('built environment command transport', () => {
     expect(seen).toHaveLength(1);
   });
   it.each([
-    ['customer-users', 'list', '--environment', 'sandbox'],
-    ['customer-accounts', 'get', 'one', '--environment', 'sandbox'],
     ['analytics', 'query', 'one', '--environment', 'sandbox'],
     ['analytics', 'preview', 'links.json', '--environment', 'sandbox'],
     ['upload', 'links.json', '--environment', 'sandbox'],
