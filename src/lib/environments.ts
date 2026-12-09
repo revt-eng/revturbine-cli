@@ -48,3 +48,7 @@ export function confirmDownloadEnvironment(value: unknown, environment?: string)
   if (names.length !== 1 || names[0] !== environment) throw new Error('Download did not confirm exactly the requested environment.');
   objectInput(settings[environment]);
 }
+
+export function validEnvironmentHandle(handle: string): boolean {
+  return /^[a-z][a-z0-9-]{1,31}$/.test(handle);
+}
