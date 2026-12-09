@@ -62,6 +62,9 @@ describe('built environment command transport', () => {
     expect(rootHelp.code).toBe(0);
     expect(rootHelp.stdout).toContain('environments price-links get|set');
     expect(rootHelp.stdout).toContain('ingest-keys mint --environment');
+    expect(rootHelp.stdout).toContain('plans list --environment sandbox --live');
+    expect(rootHelp.stdout).toContain('list and get require --environment <handle>');
+    expect(rootHelp.stdout).toContain('--environment production, and one Playbook selector: --live, --draft, or --release <id>');
     const setHelp = await run(['environments', 'price-links', 'set', '--help']);
     expect(setHelp.code).toBe(0);
     expect(setHelp.stdout).toContain('Replace ALL grouped price-link settings immediately');
