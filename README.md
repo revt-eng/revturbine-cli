@@ -75,9 +75,19 @@ selects the current price-link settings applied to that shared Playbook; it does
 not select a separate draft or release. Unverified sandbox Stripe prices remain
 unbound.
 
-This CLI currently accepts only `--environment production` for catalog list/get.
-Other names are refused locally before a request, even if the server supports
-named catalog reads. This restriction does not change the shared Playbook model.
+Use a named environment on catalog and customer identity reads:
+
+```bash
+revturbine plans list --environment sandbox --live --all --json
+revturbine plan-variations get pro_monthly --environment sandbox --draft --json
+revturbine customer-users get user_123 --environment sandbox --json
+```
+
+The CLI checks that each named catalog page identifies the requested
+environment and Playbook source, including empty pages. Customer account and
+user reads check the environment confirmed by the server. If the selection
+cannot be confirmed, the command exits with an error before printing results.
+
 Operators can disable this endpoint family with the `customer-provisioning`
 feature flag in the admin UI; disabled endpoints return 503. It defaults to enabled.
 
