@@ -100,6 +100,11 @@ function normalizeSourceMarkers(file, sourceRoot, rootLabel) {
   return count;
 }
 
+// The scaffold checkout this reads is source only: none of its dependencies are
+// installed. A package its schema imports (other than `zod`, left external) is
+// bundled from this repository's own install, where it is a devDependency.
+const scaffoldDependencyPaths = [path.join(repoRoot, 'node_modules')];
+
 const banner = `// GENERATED — do not edit by hand.
 // Vendored ExportedConfigSchema snapshot bundled from @revt-eng/schema@${version}
 // (revturbine-scaffold/src/core/zod/index.ts). Regenerate with:
@@ -113,6 +118,7 @@ await build({
   platform: 'node',
   target: 'node22',
   external: ['zod'],
+  nodePaths: scaffoldDependencyPaths,
   outfile: outFile,
   banner: { js: banner },
   logLevel: 'info',
@@ -129,6 +135,7 @@ await build({
   platform: 'node',
   target: 'node22',
   external: ['zod'],
+  nodePaths: scaffoldDependencyPaths,
   outfile: validatorsOut,
   banner: {
     js: `// GENERATED — do not edit by hand.\n// Vendored validation engine bundled from @revt-eng/schema@${version}\n// (revturbine-scaffold/src/core/validation/index.ts). Regenerate with:\n//   node scripts/generate-schema-snapshot.mjs\n`,
