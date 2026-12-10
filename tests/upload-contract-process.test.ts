@@ -24,6 +24,7 @@ const basePlaybook = JSON.parse(
 ) as Record<string, unknown>;
 const withTypo = {
   ...basePlaybook,
+  environments: { sandbox: { price_links: { plan_variations: [{ handle: 'pro_monthly', stripe_price_id: 'price_test' }] } } },
   entitlements: [{ ...(basePlaybook.entitlements as Array<Record<string, unknown>>)[0], allocatoin: 5 }],
 };
 
@@ -262,8 +263,9 @@ describe('upload success: nested unknown fields and notes (AC-18, AC-19, AC-7)',
       const out = await run(['upload', 'typo.json', '--url', url, '--report', 'out.json'], dir);
       expect(out.code, out.stderr).toBe(0);
       expect(out.stderr).toContain("Unknown field 'entitlements[0].allocatoin'");
-      const posted = JSON.parse(seen.find((r) => r.method === 'POST')!.body) as { entitlements: Array<Record<string, unknown>> };
+      const posted = JSON.parse(seen.find((r) => r.method === 'POST')!.body) as { entitlements: Array<Record<string, unknown>>; environments: unknown };
       expect(posted.entitlements[0]?.allocatoin).toBe(5);
+      expect(posted.environments).toEqual(withTypo.environments);
       expect(out.stderr).toContain('entitlement_rule.field_dropped');
       expect(out.stderr).toContain('cooldown_days 7 injected (origin: platform default)');
       const report = readReport(dir);

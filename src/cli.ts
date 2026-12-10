@@ -60,7 +60,8 @@ import {
 } from './lib/events-ingest';
 import { DELEGATION_ENV, NO_LOCAL_FLAG, planDelegation, skewNotice } from './lib/delegate';
 import { schemaForConfig } from './lib/offline-schema';
-import { CUSTOMER_RESOURCES, CUSTOMER_RESOURCE_TYPES, linkInput, listItems, objectInput, positivePage, provisioningPath, type CustomerResource } from './lib/customer-provisioning';
+import { CUSTOMER_RESOURCES, CUSTOMER_RESOURCE_TYPES, confirmedCatalogPage, linkInput, listItems, objectInput, positivePage, provisioningPath, type CustomerResource } from './lib/customer-provisioning';
+import { confirmDownloadEnvironment, environmentItem, environmentPriceLinksPath, environmentRefusal, environmentSummary, exportPath, priceLinksItem, validEnvironmentHandle } from './lib/environments';
 import { checkOfflineConfig, offlineAdvisories } from './lib/offline-config-check';
 import { declaredSdk, detectPackageManager, detectStack, installArgs, integrationFileReason, newProjectManifest, planInstall, planStarter } from './lib/init';
 import { STARTER_PLAYBOOK, STARTER_PLAYBOOK_FILENAME, validatePlaybook } from './lib/starter-playbook';
@@ -397,11 +398,13 @@ async function warnIfSchemaBehind(config: unknown): Promise<void> {
 }
 
 /** Download a config version's JSON; `playbookVersionId` scopes a draft/Release. */
-async function downloadConfig(conn: Connection, playbookVersionId?: string): Promise<unknown> {
-  const qs = playbookVersionId ? `?playbookVersionId=${encodeURIComponent(playbookVersionId)}` : '';
-  const res = await request(conn, `/api/config/export${qs}`);
+async function downloadConfig(conn: Connection, playbookVersionId?: string, environment?: string): Promise<unknown> {
+  const res = await request(conn, exportPath(playbookVersionId, environment));
+  if (!res.ok && environment !== undefined) await environmentFailure(conn, 'download', res);
   if (!res.ok) await httpFailResponse(conn, 'download', res);
   const config = await res.json().catch(() => ({}));
+  try { confirmDownloadEnvironment(config, environment); }
+  catch { fail(EXIT.SERVER, 'Download did not confirm exactly the requested environment; no artifact was saved.'); }
   await warnIfSchemaBehind(config);
   return config;
 }
@@ -595,6 +598,7 @@ Command groups:
   Codegen       generate types
   Analytics     analytics catalog|templates|views|view|create|preview|query
   Keys          ingest-keys create (alias: mint)|list|revoke
+  Environments  environments list|create; environments price-links get|set
   Events        events track
   Customers     customer-accounts, customer-users create|list|get|link|links
   Catalog       plans, plan-variations create|list|get|link|links
@@ -638,6 +642,18 @@ Common workflows:
   revturbine events track --file ./events.ndjson
   revturbine ingest-keys list
   revturbine ingest-keys revoke <ingest-key-id> --yes
+
+  revturbine environments list
+  revturbine environments create sandbox --label Sandbox
+  revturbine download --live --environment sandbox --save ./sandbox.playbook.json
+  revturbine environments price-links get sandbox
+  revturbine environments price-links set sandbox ./price-links.json
+  revturbine plans list --environment sandbox --live
+
+Environment price-links set replaces all grouped settings immediately, without a draft
+or launch. Use ingest-keys mint --environment to name the key scope. Customer account and user list/get accept --environment <handle> and verify the response scope. Named analytics reads are unavailable.
+For plans and plan-variations, list and get require --environment <handle>, including
+--environment production, and one Playbook selector: --live, --draft, or --release <id>.
 
 Exit-code classes: 0 ok · 1 unexpected · 2 usage · 3 auth · 4 validation
 blocked · 5 conflict/stale · 6 network · 7 server error.
@@ -1134,13 +1150,14 @@ program
 
 program
   .command('download')
-  .description('Fetch a config version from the server. Requires --live, --draft, or --release <id>.')
+  .description('Fetch a config version; optionally include named environment price settings. Requires --live, --draft, or --release <id>.')
   .option('-u, --url <url>', 'RevTurbine instance URL', DEFAULT_URL)
   .option('-t, --tenant-id <id>', 'x-tenant-id (defaults to the stored token tenant)')
   .option('--draft', "The tenant's open draft (rendered on demand)")
   .option('--live', 'The current live Release')
   .option('--release <id>', 'A specific playbook version / Release')
   .option('--save <file>', 'Write to <file> instead of stdout')
+  .option('--environment <name>', 'Include this environment’s price settings; confirm scope before saving')
   .action(
     async (opts: {
       url: string;
@@ -1149,13 +1166,14 @@ program
       live?: boolean;
       release?: string;
       save?: string;
+      environment?: string;
     }) => {
       const [sel] = requireSelectors(opts, [], { count: 1, allowed: ['draft', 'live', 'release'], command: 'download' });
       const conn = connect(opts.url, opts.tenantId);
       const playbookVersionId =
         sel.kind === 'release' ? sel.id : sel.kind === 'draft' ? await requireOpenDraft(conn) : undefined;
 
-      const config = await downloadConfig(conn, playbookVersionId);
+      const config = await downloadConfig(conn, playbookVersionId, opts.environment);
       diag(`Downloaded: ${describePlaybookHeader(readPlaybookHeader(config))}`);
       const out = `${JSON.stringify(config, null, 2)}\n`;
       if (opts.save) {
@@ -1962,7 +1980,11 @@ function provisioningInput<T>(parse: () => T): T {
   try { return parse(); } catch (error) { fail(EXIT.USAGE, (error as Error).message); }
 }
 
-async function provisioningRequest(conn: Connection, pathname: string, body?: unknown, catalogCreate = false): Promise<unknown> {
+async function provisioningRequest(conn: Connection, pathname: string, body?: unknown,
+  { catalogCreate = false, namedEnvironment, identityEnvironment }: { catalogCreate?: boolean; namedEnvironment?: string; identityEnvironment?: string } = {},
+): Promise<unknown> {
+  const requestedEnvironment = identityEnvironment ?? namedEnvironment;
+  const operation = identityEnvironment ? `Customer read for environment ${identityEnvironment}` : namedEnvironment ? `Catalog read for environment ${namedEnvironment}` : 'customer provisioning';
   let response: Response;
   let result: unknown;
   const recovery = catalogCreate ? ' Creation outcome may be unknown. List the selected draft and reconcile its handles before another create; no automatic retry was made.' : '';
@@ -1973,12 +1995,71 @@ async function provisioningRequest(conn: Connection, pathname: string, body?: un
   }
   if (response.status >= 500 && catalogCreate) diag(recovery.trim());
   try { result = await response.json(); } catch {
-    if (!response.ok) httpFail(conn, 'customer provisioning', response.status);
+    if (!response.ok) httpFail(conn, operation, response.status);
     fail(EXIT.SERVER, `Malformed customer provisioning response.${recovery}`);
   }
-  if (!response.ok) httpFail(conn, 'customer provisioning', response.status, result);
+  if (!response.ok) {
+    const detail = requestedEnvironment ? environmentRefusal(result) : result;
+    httpFail(conn, operation, response.status, detail, requestedEnvironment ? response.headers.get('x-vercel-mitigated') : undefined);
+  }
+  if (identityEnvironment && response.headers.get('x-rt-environment-id') !== identityEnvironment) {
+    fail(EXIT.SERVER, `Server did not confirm customer records for environment ${identityEnvironment}.`);
+  }
   return result;
 }
+
+async function environmentFailure(conn: Connection, what: string, response: Response): Promise<never> {
+  const detail = environmentRefusal(await response.json().catch(() => undefined));
+  return httpFail(conn, what, response.status, detail, response.headers.get('x-vercel-mitigated'));
+}
+
+async function environmentRequest(conn: Connection, pathname: string, method = 'GET', body?: unknown): Promise<unknown> {
+  const response = await request(conn, pathname, { method, redirect: 'error', signal: AbortSignal.timeout(30_000), ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  if (!response.ok) await environmentFailure(conn, 'environments', response);
+  try { return await response.json(); }
+  catch { fail(EXIT.SERVER, 'Malformed environment response.'); }
+}
+
+function environmentResponse<T>(parse: () => T): T {
+  try { return parse(); }
+  catch { fail(EXIT.SERVER, 'Malformed environment response.'); }
+}
+
+const environments = program.command('environments').description('List and create named environments; manage immediate price-link settings.');
+provisioningOptions(environments.command('list').description('List environment names, labels and status; follows all pages.'))
+  .action(async (opts: ProvisioningOptions) => {
+    const conn = connect(opts.url, opts.tenantId);
+    const items: ReturnType<typeof environmentSummary>[] = [];
+    for (let page = 1; ; page++) {
+      const response = await environmentRequest(conn, provisioningPath('environments', { page, per_page: 100 }));
+      const batch = environmentResponse(() => listItems(response).map(environmentSummary));
+      items.push(...batch);
+      if (batch.length < 100) break;
+    }
+    emit({ items }, Boolean(opts.json), items.map(item => `${item.handle}  ${item.name}  ${item.status}`).join('\n'));
+  });
+provisioningOptions(environments.command('create').description('Create an environment by name, with an optional display label.').argument('<name>'))
+  .option('--label <label>', 'Display label (defaults to the supplied name)')
+  .action(async (name: string, opts: ProvisioningOptions & { label?: string }) => {
+    const conn = connect(opts.url, opts.tenantId);
+    const response = await environmentRequest(conn, '/api/environments', 'POST', { handle: name, name: opts.label ?? name });
+    const item = environmentResponse(() => environmentSummary(environmentItem(response)));
+    emit(item, Boolean(opts.json), `${item.handle}  ${item.name}  ${item.status}`);
+  });
+const priceLinks = environments.command('price-links').description('Read or replace an environment’s immediate grouped price settings.');
+provisioningOptions(priceLinks.command('get').description('Read grouped price-link settings.').argument('<name>'))
+  .action(async (name: string, opts: ProvisioningOptions) => {
+    const pathname = provisioningInput(() => environmentPriceLinksPath(name));
+    const response = await environmentRequest(connect(opts.url, opts.tenantId), pathname);
+    emit(environmentResponse(() => priceLinksItem(response)), Boolean(opts.json));
+  });
+provisioningOptions(priceLinks.command('set').description('Replace ALL grouped price-link settings immediately; no draft or launch.').argument('<name>').argument('<file>', 'JSON settings object, including price_links'))
+  .action(async (name: string, file: string, opts: ProvisioningOptions) => {
+    const pathname = provisioningInput(() => environmentPriceLinksPath(name));
+    const body = provisioningInput(() => objectInput(loadConfig(file)));
+    const response = await environmentRequest(connect(opts.url, opts.tenantId), pathname, 'PUT', body);
+    emit(environmentResponse(() => priceLinksItem(response)), Boolean(opts.json));
+  });
 
 for (const resource of CUSTOMER_RESOURCES) {
   const catalog = resource === 'plans' || resource === 'plan-variations';
@@ -1993,7 +2074,7 @@ for (const resource of CUSTOMER_RESOURCES) {
       requireSelectors(opts, [], { count: 1, allowed: ['draft'], command: `${resource} create` });
       query = { environment_id: opts.environment! };
     }
-    emit(await provisioningRequest(conn, provisioningPath(resource, query), body, catalog), Boolean(opts.json));
+    emit(await provisioningRequest(conn, provisioningPath(resource, query), body, { catalogCreate: catalog }), Boolean(opts.json));
   });
   const list = provisioningOptions(group.command('list').description('List records; --all follows bounded pages.'))
     .option('--page <number>', 'Page number', '1').option('--per-page <number>', 'Page size, maximum 100', '25').option('--all', 'Read all pages');
@@ -2001,20 +2082,47 @@ for (const resource of CUSTOMER_RESOURCES) {
   if (catalog) {
     provisioningSelector(list).requiredOption('--environment <handle>', 'RevTurbine environment handle (for example production)');
     provisioningSelector(get).requiredOption('--environment <handle>', 'RevTurbine environment handle (for example production)');
+  } else {
+    for (const command of [list, get]) command.option('--environment <handle>', 'Read records in this environment and verify the server confirms its handle');
   }
   const read = async (opts: ProvisioningOptions, key?: string) => {
+    const identityEnvironment = catalog ? undefined : opts.environment;
+    if (identityEnvironment !== undefined && !validEnvironmentHandle(identityEnvironment)) fail(EXIT.USAGE, 'Invalid environment handle.');
+    const named = catalog && opts.environment !== 'production' ? opts.environment : undefined;
+    if (catalog && opts.environment !== 'production' && (!named?.trim() || named.length > 255 || /\p{Cc}/u.test(named))) {
+      fail(EXIT.USAGE, 'Expected a nonempty environment handle of at most 255 characters.');
+    }
     const conn = connect(opts.url, opts.tenantId);
     const selector = catalog ? selectedLinkState(resource, opts) : {};
-    if (key !== undefined && !catalog) { emit(await provisioningRequest(conn, provisioningInput(() => provisioningPath(resource, {}, key))), Boolean(opts.json)); return; }
+    if (key !== undefined && !catalog) {
+      const pathname = provisioningInput(() => provisioningPath(resource, { environment_id: identityEnvironment }, key));
+      emit(await provisioningRequest(conn, pathname, undefined, { identityEnvironment }), Boolean(opts.json));
+      return;
+    }
     let page = provisioningInput(() => positivePage(opts.page ?? '1'));
     const perPage = provisioningInput(() => positivePage(opts.perPage ?? '25', 100));
     const items: unknown[] = [];
+    const seen = new Set<string>();
+    let selection: string | undefined;
+    const startPage = page;
     do {
-      const result = await provisioningRequest(conn, provisioningPath(catalog ? `customer-catalog/${resource}` : resource, { page, per_page: perPage, ...(catalog ? { environment_id: opts.environment, ...selector, handle: key } : {}) }));
+      const pathname = provisioningPath(catalog ? `customer-catalog/${resource}` : resource, { page, per_page: perPage, ...(catalog ? { environment_id: opts.environment, ...selector, handle: key } : { environment_id: identityEnvironment }) });
+      const result = await provisioningRequest(conn, pathname, undefined, { namedEnvironment: named, identityEnvironment });
       let batch: unknown[];
-      try { batch = listItems(result); } catch { fail(EXIT.SERVER, 'Malformed customer list response.'); }
+      try {
+        if (named) {
+          const confirmed = confirmedCatalogPage(result, resource, named, selector, perPage, seen, selection, key);
+          selection = confirmed.selection;
+          batch = confirmed.items;
+        } else batch = listItems(result);
+      } catch (error) {
+        fail(EXIT.SERVER, named && error instanceof Error ? error.message : 'Malformed customer list response.');
+      }
       items.push(...batch);
       if (!opts.all || batch.length < perPage) break;
+      if ((named || identityEnvironment) && (page - startPage >= 999 || page === Number.MAX_SAFE_INTEGER)) {
+        fail(EXIT.SERVER, identityEnvironment ? 'Customer read exceeded the page limit. Read individual pages instead.' : 'Catalog read exceeded the page limit. Read individual pages instead.');
+      }
       page++;
     } while (opts.all);
     if (key !== undefined) {
@@ -2057,6 +2165,7 @@ ingestKeys
   .description('Mint a public ingest key. The full token is printed ONCE and cannot be retrieved again.')
   .requiredOption('--origin <url...>', 'Allowed browser origin(s), e.g. https://app.example.com (repeatable; at least one required)')
   .option('--ip <cidr...>', 'Optional IP / CIDR allowlist (empty = no IP restriction)')
+  .option('--environment <name>', 'Bind the public key to this environment (requires a server that supports named keys)')
   .option('-u, --url <url>', 'RevTurbine instance URL', DEFAULT_URL)
   .option('-t, --tenant-id <id>', 'x-tenant-id (defaults to the stored token tenant)')
   .option('--json', 'Machine-readable output (token on stdout for scripted capture)')
@@ -2072,10 +2181,14 @@ ingestKeys
       'capture --json output, and revoke it by id when the integration or test ends.',
     ].join('\n'),
   )
-  .action(async (opts: { origin: string[]; ip?: string[]; url: string; tenantId?: string; json?: boolean }) => {
+  .action(async (opts: { origin: string[]; ip?: string[]; url: string; tenantId?: string; json?: boolean; environment?: string }) => {
     const conn = connect(opts.url, opts.tenantId);
-    const result = await createIngestKey(conn.url, conn.headers, { originAllowlist: opts.origin, ipAllowlist: opts.ip });
-    if (!result.ok || !result.key) httpFail(conn, 'ingest-keys create', result.status, result.error);
+    const result = await createIngestKey(conn.url, conn.headers, { originAllowlist: opts.origin, ipAllowlist: opts.ip, environmentId: opts.environment });
+    if (!result.ok || !result.key) {
+      if (result.status === 0) fail(EXIT.USAGE, 'Invalid environment handle.');
+      if (result.status >= 200 && result.status < 300) fail(EXIT.SERVER, String(result.error.error));
+      httpFail(conn, 'ingest-keys create', result.status, result.error);
+    }
     const key = result.key;
     if (opts.json) {
       emit(key, true);
@@ -2090,6 +2203,7 @@ ingestKeys
       [
         `  id:      ${key.id}`,
         `  token:   ${key.token}`,
+        ...(key.environmentId ? [`  environment: ${key.environmentId}`] : []),
         `  origins: ${key.originAllowlist.join(', ')}`,
         key.ipAllowlist.length ? `  ips:     ${key.ipAllowlist.join(', ')}` : undefined,
       ]

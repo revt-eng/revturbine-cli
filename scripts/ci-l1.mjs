@@ -46,8 +46,10 @@ function step(label, [command, args], options = {}) {
 function verify() {
   step('PR gate workflow checks', [process.execPath, ['--test', 'scripts/pr-gate.check.mjs']]);
   // EP-1747 phase 5: the Release prerelease and pin scripts behind release-prerelease.yml and release-pin.yml.
-  // And scripts/gate-result.mjs, which publish-on-main.yml uses to wait for this gate's push run on the commit.
-  step('Release workflow script checks', [process.execPath, ['--test', 'scripts/release-prerelease.check.mjs', 'scripts/release-pin.check.mjs', 'scripts/gate-result.check.mjs']]);
+  // And scripts/gate-result.mjs, which publish-on-main.yml uses to wait for this gate's push run on the commit,
+  // and scripts/npm-published.mjs, which that workflow and snapshot-patch-release.yml use to ask npm for the current version.
+  // And scripts/release-pins.check.mjs: a workflow that pushes, publishes or mints a token names every action by commit.
+  step('Release workflow script checks', [process.execPath, ['--test', 'scripts/release-prerelease.check.mjs', 'scripts/release-pin.check.mjs', 'scripts/gate-result.check.mjs', 'scripts/npm-published.check.mjs', 'scripts/release-pins.check.mjs']]);
   step('Line-ending check (BL-0216)', [process.execPath, ['scripts/check-line-endings.mjs', '--all']]);
   step('npm run typecheck', npm(['run', 'typecheck']));
   step('npm run lint', npm(['run', 'lint']));
@@ -80,6 +82,7 @@ function packageSmoke() {
     ['latest SDK guidance preserves projects and bounds registry failures', 'tests/sdk-version-process.test.ts'],
     ['CI mode (env token, extra headers, diff --exit-code) never prints secrets', 'tests/ci-mode-process.test.ts'],
     ['customer provisioning preserves scope, selectors and safe retry behavior', 'tests/customer-provisioning-http.test.ts'],
+    ['environment commands confirm scope and refuse unavailable named operations', 'tests/environments-http.test.ts'],
   ]) step(label, npm(['test', '--', file]), { env });
 
   step('validate a valid config (expect exit 0)', cli(['validate', 'tests/fixtures/valid.export-config.json']), { env, ...windowsBin });

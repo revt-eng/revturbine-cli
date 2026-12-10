@@ -31,7 +31,8 @@ describe('snapshot -> patch release chain', () => {
   });
 
   it('only bumps when the current version is already on npm, and touches package files only', () => {
-    expect(snapshot).toContain('npm view "@revturbine/cli@$VERSION"');
+    expect(snapshot).toContain('PUBLISHED=$(node scripts/npm-published.mjs @revturbine/cli "$VERSION")');
+    expect(snapshot).not.toMatch(/^ *if npm view/m);
     expect(snapshot).toContain('npm version patch --no-git-tag-version');
     expect(snapshot).toContain('git add package.json package-lock.json');
     expect(snapshot).toContain('npm install --global --ignore-scripts "npm@$NPM_VERSION"');
@@ -51,7 +52,8 @@ describe('snapshot -> patch release chain', () => {
   });
 
   it('keeps publishing idempotent against the registry', () => {
-    expect(publish).toContain('npm view "@revturbine/cli@$VERSION"');
+    expect(publish).toContain('PUBLISHED=$(node scripts/npm-published.mjs @revturbine/cli "$VERSION")');
+    expect(publish).not.toMatch(/^ *if npm view/m);
   });
 });
 
@@ -125,8 +127,10 @@ describe('publish-on-main reuses the PR gate on the same commit', () => {
     const verify = job(gate, 'verify');
     expect(verify).toContain('uses: ./.github/workflows/ci-level.yml');
     expect(verify).toMatch(/^ {6}level: l1$/m);
-    expect(verify).not.toMatch(/^ {4}name:|^ {6}name:/m);
-    expect(job(gate, 'package-smoke')).toMatch(/^ {4}name: Packed CLI smoke \(Node \$\{\{ matrix\.node \}\}\)$/m);
+    // Its name is the job id on a pull request or a push; only a dispatched run's carries " (on demand)".
+    expect(verify).toMatch(/^ {4}name: \$\{\{ github\.event_name == 'workflow_dispatch' && 'verify \(on demand\)' \|\| 'verify' \}\}$/m);
+    expect(verify).not.toMatch(/^ {6}name:/m);
+    expect(job(gate, 'package-smoke')).toMatch(/^ {4}name: \$\{\{ github\.event_name == 'workflow_dispatch' && format\('Packed CLI smoke \(Node \{0\}, on demand\)', matrix\.node\) \|\| format\('Packed CLI smoke \(Node \{0\}\)', matrix\.node\) \}\}$/m);
     // A push to main starts both workflows on the same commit.
     expect(gate).toMatch(/^ {2}push:\r?\n {4}branches: \[main\]/m);
     expect(workflow('ci-level.yml')).toContain("name: ${{ inputs.name != '' && inputs.name || inputs.level }}");
