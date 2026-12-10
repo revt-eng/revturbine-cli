@@ -24,7 +24,8 @@ const basePlaybook = JSON.parse(
 ) as Record<string, unknown>;
 const withTypo = {
   ...basePlaybook,
-  environments: { sandbox: { price_links: { plan_variations: [{ handle: 'pro_monthly', stripe_price_id: 'price_test' }] } } },
+  // No price row: the base playbook has no plan variation, and a price for one that does not exist is a blocking finding.
+  environments: { sandbox: { price_links: { plan_variations: [] } } },
   entitlements: [{ ...(basePlaybook.entitlements as Array<Record<string, unknown>>)[0], allocatoin: 5 }],
 };
 
