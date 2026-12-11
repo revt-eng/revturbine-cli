@@ -56,9 +56,9 @@ var DecisionOnly = { [DECISION_ONLY_META_KEY]: true };
 var ClientSafe = { [SCHEMA_EXPOSURE_META_KEY]: SchemaExposure.External };
 var ServerOnly = { [SCHEMA_EXPOSURE_META_KEY]: SchemaExposure.Internal };
 function getSchemaClassification(schema) {
-  const meta14 = schema.meta();
-  const persistence = meta14?.[SCHEMA_PERSISTENCE_META_KEY];
-  const exposure = meta14?.[SCHEMA_EXPOSURE_META_KEY];
+  const meta16 = schema.meta();
+  const persistence = meta16?.[SCHEMA_PERSISTENCE_META_KEY];
+  const exposure = meta16?.[SCHEMA_EXPOSURE_META_KEY];
   if ((persistence === SchemaPersistence.Persisted || persistence === SchemaPersistence.Transient) && (exposure === SchemaExposure.Internal || exposure === SchemaExposure.External)) {
     return {
       persistence,
@@ -68,8 +68,8 @@ function getSchemaClassification(schema) {
   return void 0;
 }
 function getFieldClassification(schema) {
-  const meta14 = schema.meta();
-  const classification = meta14?.[DATA_CLASSIFICATION_META_KEY];
+  const meta16 = schema.meta();
+  const classification = meta16?.[DATA_CLASSIFICATION_META_KEY];
   return typeof classification === "string" ? classification : void 0;
 }
 function getObjectFieldClassifications(schema) {
@@ -80,16 +80,16 @@ function getObjectFieldClassifications(schema) {
   return result;
 }
 function getSchemaExposure(schema) {
-  const meta14 = schema.meta();
-  const exposure = meta14?.[SCHEMA_EXPOSURE_META_KEY];
+  const meta16 = schema.meta();
+  const exposure = meta16?.[SCHEMA_EXPOSURE_META_KEY];
   if (exposure === SchemaExposure.Internal || exposure === SchemaExposure.External) {
     return exposure;
   }
   return void 0;
 }
 function getSchemaPersistence(schema) {
-  const meta14 = schema.meta();
-  const persistence = meta14?.[SCHEMA_PERSISTENCE_META_KEY];
+  const meta16 = schema.meta();
+  const persistence = meta16?.[SCHEMA_PERSISTENCE_META_KEY];
   if (persistence === SchemaPersistence.Persisted || persistence === SchemaPersistence.Transient) {
     return persistence;
   }
@@ -157,15 +157,15 @@ function unwrapSchema(schema) {
   return cursor;
 }
 function getFieldVisibility(schema) {
-  const meta14 = schema.meta() ?? {};
-  if (meta14[DECISION_ONLY_META_KEY] === true) {
+  const meta16 = schema.meta() ?? {};
+  if (meta16[DECISION_ONLY_META_KEY] === true) {
     return ContextVisibility.DecisionOnly;
   }
-  const dataClass = meta14[DATA_CLASSIFICATION_META_KEY];
+  const dataClass = meta16[DATA_CLASSIFICATION_META_KEY];
   if (dataClass === "pii" || dataClass === "financial") {
     return ContextVisibility.ServerOnly;
   }
-  if (meta14[SCHEMA_EXPOSURE_META_KEY] === SchemaExposure.External) {
+  if (meta16[SCHEMA_EXPOSURE_META_KEY] === SchemaExposure.External) {
     return ContextVisibility.ClientSafe;
   }
   return ContextVisibility.ServerOnly;
@@ -183,16 +183,16 @@ function projectClientSafe(schema, value) {
     if (!isPlainRecord(value)) return void 0;
     const shape = inner.shape;
     const out = {};
-    for (const [key4, fieldSchema] of Object.entries(shape)) {
+    for (const [key6, fieldSchema] of Object.entries(shape)) {
       if (getFieldVisibility(fieldSchema) !== ContextVisibility.ClientSafe) {
         continue;
       }
-      if (!(key4 in value)) {
+      if (!(key6 in value)) {
         continue;
       }
-      const projected = projectClientSafe(fieldSchema, value[key4]);
+      const projected = projectClientSafe(fieldSchema, value[key6]);
       if (projected !== void 0) {
-        out[key4] = projected;
+        out[key6] = projected;
       }
     }
     return out;
@@ -695,11 +695,11 @@ function isSchemaSource(value) {
   return Object.values(SchemaSource).some((source) => source === value);
 }
 function getSchemaFacets(schema) {
-  const meta14 = schema.meta();
-  const context = meta14?.[SCHEMA_CONTEXT_META_KEY];
-  const inConfig = meta14?.[SCHEMA_IN_CONFIG_META_KEY];
-  const sdkInput = meta14?.[SCHEMA_SDK_INPUT_META_KEY];
-  const source = meta14?.[SCHEMA_SOURCE_META_KEY];
+  const meta16 = schema.meta();
+  const context = meta16?.[SCHEMA_CONTEXT_META_KEY];
+  const inConfig = meta16?.[SCHEMA_IN_CONFIG_META_KEY];
+  const sdkInput = meta16?.[SCHEMA_SDK_INPUT_META_KEY];
+  const source = meta16?.[SCHEMA_SOURCE_META_KEY];
   if (!isSchemaContext(context) || typeof inConfig !== "boolean" || typeof sdkInput !== "boolean" || !isSchemaSource(source)) {
     return void 0;
   }
@@ -713,9 +713,9 @@ function requireSchemaFacets(schema, label) {
   return facets;
 }
 function getSchemaDeprecation(schema) {
-  const meta14 = schema.meta();
-  if (meta14?.deprecated !== true) return void 0;
-  const value = meta14[SCHEMA_DEPRECATION_META_KEY];
+  const meta16 = schema.meta();
+  if (meta16?.deprecated !== true) return void 0;
+  const value = meta16[SCHEMA_DEPRECATION_META_KEY];
   if (!value || typeof value !== "object") return void 0;
   const declaration = value;
   if (typeof declaration.since !== "string" || typeof declaration.replacement !== "string" || typeof declaration.remove_after !== "string" || typeof declaration.reason !== "string") {
@@ -1249,12 +1249,12 @@ var AnalyticsGateSettingsConfiguredSchema = z8.discriminatedUnion("status", [
     values: AnalyticsGateSettingsValuesSchema,
     provenance: AnalyticsGateSettingsProvenanceSchema
   }).superRefine((value, ctx) => {
-    for (const key4 of ["analytics_min_sample", "quiet_days", "gate_follow_up_days", "gate_window_days"]) {
-      if (value.source === "missing_row" && value.provenance[key4] !== "default")
-        ctx.addIssue({ code: "custom", path: ["provenance", key4], message: "Missing row cannot attest a configured override" });
-      const isDefault = key4 === "gate_window_days" ? value.values[key4].min_age_days === APPROVED_GATE_SETTINGS_DEFAULTS[key4].min_age_days && value.values[key4].max_age_days === APPROVED_GATE_SETTINGS_DEFAULTS[key4].max_age_days : value.values[key4] === APPROVED_GATE_SETTINGS_DEFAULTS[key4];
-      if (value.provenance[key4] === "default" && !isDefault)
-        ctx.addIssue({ code: "custom", path: ["values", key4], message: "Default provenance requires the canonical default value" });
+    for (const key6 of ["analytics_min_sample", "quiet_days", "gate_follow_up_days", "gate_window_days"]) {
+      if (value.source === "missing_row" && value.provenance[key6] !== "default")
+        ctx.addIssue({ code: "custom", path: ["provenance", key6], message: "Missing row cannot attest a configured override" });
+      const isDefault = key6 === "gate_window_days" ? value.values[key6].min_age_days === APPROVED_GATE_SETTINGS_DEFAULTS[key6].min_age_days && value.values[key6].max_age_days === APPROVED_GATE_SETTINGS_DEFAULTS[key6].max_age_days : value.values[key6] === APPROVED_GATE_SETTINGS_DEFAULTS[key6];
+      if (value.provenance[key6] === "default" && !isDefault)
+        ctx.addIssue({ code: "custom", path: ["values", key6], message: "Default provenance requires the canonical default value" });
     }
   }),
   z8.strictObject({ status: z8.literal("unavailable"), reason: z8.literal("schema_capability_unsupported") })
@@ -1575,8 +1575,8 @@ var AnalyticsGateOutcomesMetaSchema = z10.strictObject({
     if (value.reason === null) ctx.addIssue({ code: "custom", path: ["reason"], message: "Unavailable outcomes require a reason" });
     if (value.gates.length > 0) ctx.addIssue({ code: "custom", path: ["gates"], message: "Unavailable outcomes cannot carry classified gate details" });
   } else {
-    for (const key4 of ["mature", "immature", "late_exposed", "credit_without_touch", "unresolved_identity", "identity_divergent"]) {
-      if (value[key4] === null) ctx.addIssue({ code: "custom", path: [key4], message: "Available outcomes require measured counts" });
+    for (const key6 of ["mature", "immature", "late_exposed", "credit_without_touch", "unresolved_identity", "identity_divergent"]) {
+      if (value[key6] === null) ctx.addIssue({ code: "custom", path: [key6], message: "Available outcomes require measured counts" });
     }
   }
 }).meta(meta3("AnalyticsGateOutcomesMeta"));
@@ -2931,9 +2931,9 @@ function validatePurchasedAddons(value) {
     if (!isRecord(entry) || typeof entry.addon_handle !== "string" || !HANDLE_PATTERN.test(entry.addon_handle) || entry.addon_variation_handle !== void 0 && (typeof entry.addon_variation_handle !== "string" || !HANDLE_PATTERN.test(entry.addon_variation_handle)) || typeof entry.quantity !== "number" || !Number.isSafeInteger(entry.quantity) || entry.quantity < 0) {
       throw new Error("Invalid purchased add-on handle or quantity");
     }
-    const key4 = `${entry.addon_handle}:${entry.addon_variation_handle ?? ""}`;
-    if (keys.has(key4)) throw new Error(`Duplicate purchased add-on holding: ${key4}`);
-    keys.add(key4);
+    const key6 = `${entry.addon_handle}:${entry.addon_variation_handle ?? ""}`;
+    if (keys.has(key6)) throw new Error(`Duplicate purchased add-on holding: ${key6}`);
+    keys.add(key6);
     if (entry.addon_variation_handle === void 0) aggregates.add(entry.addon_handle);
     else variations.add(entry.addon_handle);
     if (aggregates.has(entry.addon_handle) && variations.has(entry.addon_handle)) {
@@ -3697,7 +3697,7 @@ var publicContract = (id14) => ({
   "x-revturbine-schema-exposure": SchemaExposure.External
 });
 function publicFieldOrder(shape, mask) {
-  const ordered = Object.fromEntries(Object.keys(shape).filter((key4) => Object.hasOwn(mask, key4)).map((key4) => [key4, mask[key4]]));
+  const ordered = Object.fromEntries(Object.keys(shape).filter((key6) => Object.hasOwn(mask, key6)).map((key6) => [key6, mask[key6]]));
   return Object.assign(ordered, mask);
 }
 function publicModel(storage, mask, id14) {
@@ -4315,13 +4315,13 @@ function assertCompatibleAllowances(a, b, aBillingPeriod, bBillingPeriod) {
 // scaffold/src/segments/controllers/builtin-dimensions.ts
 var BUILTIN_SEGMENT_HANDLE_PREFIX = "rt.";
 var BUILTIN_TRAIT_KEY_PREFIX = "rt_";
-function dimension(key4, name, legacyAbbr, values, opts = {}) {
+function dimension(key6, name, legacyAbbr, values, opts = {}) {
   const legacyPrefix = `seg:${legacyAbbr}:`;
   return {
-    key: key4,
+    key: key6,
     name,
-    traitKey: `${BUILTIN_TRAIT_KEY_PREFIX}${key4}`,
-    dimensionId: `${BUILTIN_SEGMENT_HANDLE_PREFIX}${key4}`,
+    traitKey: `${BUILTIN_TRAIT_KEY_PREFIX}${key6}`,
+    dimensionId: `${BUILTIN_SEGMENT_HANDLE_PREFIX}${key6}`,
     vocabulary: opts.vocabulary ?? "closed",
     values: values.map(([value, valueName, legacyValue]) => ({
       value,
@@ -4425,8 +4425,8 @@ var BUILTIN_DIMENSIONS = [
 var BY_KEY = new Map(
   BUILTIN_DIMENSIONS.map((d) => [d.key, d])
 );
-function builtinSegmentHandle(key4, value) {
-  return `${BUILTIN_SEGMENT_HANDLE_PREFIX}${key4}.${value}`;
+function builtinSegmentHandle(key6, value) {
+  return `${BUILTIN_SEGMENT_HANDLE_PREFIX}${key6}.${value}`;
 }
 var LEGACY_BY_ID = new Map(
   BUILTIN_DIMENSIONS.flatMap(
@@ -4481,8 +4481,8 @@ function segmentDimensionKeys(segments) {
   const out = {};
   for (const segment of segments) {
     if (typeof segment.handle !== "string") continue;
-    const key4 = classifySegment(segment).dimensionKey;
-    if (key4 !== void 0) out[segment.handle] = key4;
+    const key6 = classifySegment(segment).dimensionKey;
+    if (key6 !== void 0) out[segment.handle] = key6;
   }
   return out;
 }
@@ -4553,8 +4553,8 @@ function canonicalizeSegmentPredicates(segment) {
 function identity2(row3) {
   return String(row3.unique_handle ?? row3.handle ?? row3.id ?? "");
 }
-function matchesIdentity(row3, key4) {
-  return typeof key4 === "string" && [row3.unique_handle, row3.handle, row3.id].includes(key4);
+function matchesIdentity(row3, key6) {
+  return typeof key6 === "string" && [row3.unique_handle, row3.handle, row3.id].includes(key6);
 }
 function purchasedConfigurationIssues(graph) {
   const candidates = [];
@@ -4625,8 +4625,8 @@ function purchasedConfigurationIssues(graph) {
       try {
         assertCompatibleAllowances(a.rule, b.rule, a.billingPeriod, b.billingPeriod);
       } catch (error2) {
-        const key4 = [a.rule.ruleId, b.rule.ruleId].sort().join(":");
-        issues.set(key4, {
+        const key6 = [a.rule.ruleId, b.rule.ruleId].sort().join(":");
+        issues.set(key6, {
           ruleId: a.rule.ruleId,
           otherRuleId: b.rule.ruleId,
           message: error2 instanceof Error ? error2.message : "Incompatible purchased allowances"
@@ -4642,25 +4642,25 @@ function segmentsCanCoapply(a, b, graph) {
     const uncertain = /* @__PURE__ */ new Set();
     for (const handle2 of handles) {
       const segment = (graph.segments ?? []).find((s) => matchesIdentity(s, handle2));
-      const dimension2 = (segment ? classifySegment(segment).dimensionKey : void 0) ?? "";
-      const builtin = BUILTIN_DIMENSIONS.find((d) => d.dimensionId === dimension2);
+      const dimension3 = (segment ? classifySegment(segment).dimensionKey : void 0) ?? "";
+      const builtin = BUILTIN_DIMENSIONS.find((d) => d.dimensionId === dimension3);
       const predicates = Array.isArray(segment?.predicates) ? segment.predicates : [];
       const predicate = predicates.length === 1 && isRecord(predicates[0]) ? predicates[0] : void 0;
       if (!builtin || predicate?.operator !== "eq" || predicate.field !== builtin.traitKey || typeof predicate.value !== "string" || handle2 !== builtinSegmentHandle(builtin.key, predicate.value)) {
-        uncertain.add(dimension2);
+        uncertain.add(dimension3);
         continue;
       }
-      const group = groups.get(dimension2) ?? /* @__PURE__ */ new Set();
+      const group = groups.get(dimension3) ?? /* @__PURE__ */ new Set();
       group.add(handle2);
-      groups.set(dimension2, group);
+      groups.set(dimension3, group);
     }
-    for (const dimension2 of uncertain) groups.delete(dimension2);
+    for (const dimension3 of uncertain) groups.delete(dimension3);
     return groups;
   };
   const left = byDimension(a);
   const right = byDimension(b);
-  for (const [dimension2, values] of left) {
-    const others = right.get(dimension2);
+  for (const [dimension3, values] of left) {
+    const others = right.get(dimension3);
     if (others && ![...values].some((value) => others.has(value))) return false;
   }
   return true;
@@ -6599,18 +6599,18 @@ var identityEnvironmentHeaders = {
     schema: { type: "string" }
   }
 };
-for (const [resource2, suffix, row3, input, query, key4] of [
+for (const [resource2, suffix, row3, input, query, key6] of [
   ["customer-accounts", "CustomerAccount", CustomerAccountResponseSchema, CustomerAccountCreateSchema, CustomerAccountListQuerySchema, "accountId"],
   ["customer-users", "CustomerUser", CustomerUserSchema, CustomerUserCreateSchema, CustomerUserListQuerySchema, "userId"],
   ["customer-entity-links", "CustomerEntityLink", CustomerEntityLinkSchema, CustomerEntityLinkCreateSchema, CustomerEntityLinkListQuerySchema, null]
 ]) {
   const metadata7 = { exposure: "internal", resource: resource2 };
   customerProvisioningPaths[`/api/${resource2}`] = {
-    get: operation({ operationId: `list${suffix}s`, summary: `List ${resource2}`, tags: ["customers"], requestParams: { query: key4 ? query.extend(identityEnvironmentQuery) : query }, responses: { "200": { description: "Bounded list", content: json(ListEnvelope(row3)), ...key4 ? { headers: identityEnvironmentHeaders } : {} }, ...errors, ...resource2 === "customer-entity-links" ? { "410": archivedEnvironmentResponse } : {} }, "x-revturbine-operation": metadata7 }),
+    get: operation({ operationId: `list${suffix}s`, summary: `List ${resource2}`, tags: ["customers"], requestParams: { query: key6 ? query.extend(identityEnvironmentQuery) : query }, responses: { "200": { description: "Bounded list", content: json(ListEnvelope(row3)), ...key6 ? { headers: identityEnvironmentHeaders } : {} }, ...errors, ...resource2 === "customer-entity-links" ? { "410": archivedEnvironmentResponse } : {} }, "x-revturbine-operation": metadata7 }),
     post: operation({ operationId: `create${suffix}`, summary: `Create ${resource2} or return an identical existing record`, tags: ["customers"], requestBody: { required: true, content: json(input) }, responses: { "200": { description: "Already exists", content: json(row3) }, "201": { description: "Created", content: json(row3) }, ...errors }, "x-revturbine-operation": metadata7 })
   };
-  if (key4) customerProvisioningPaths[`/api/${resource2}/{${key4}}`] = {
-    get: operation({ operationId: `get${suffix}`, summary: `Get ${resource2} by application ID`, tags: ["customers"], requestParams: { path: z24.object({ [key4]: identifier() }), query: z24.strictObject(identityEnvironmentQuery) }, responses: { "200": { description: "Customer application record", content: json(row3), headers: identityEnvironmentHeaders }, ...errors }, "x-revturbine-operation": metadata7 })
+  if (key6) customerProvisioningPaths[`/api/${resource2}/{${key6}}`] = {
+    get: operation({ operationId: `get${suffix}`, summary: `Get ${resource2} by application ID`, tags: ["customers"], requestParams: { path: z24.object({ [key6]: identifier() }), query: z24.strictObject(identityEnvironmentQuery) }, responses: { "200": { description: "Customer application record", content: json(row3), headers: identityEnvironmentHeaders }, ...errors }, "x-revturbine-operation": metadata7 })
   };
 }
 
@@ -7097,7 +7097,7 @@ var AccountInactivityThresholdChangeTransitionSchema = z26.strictObject({
     if (change.kind !== "baseline" || after2.tenant_revision !== 1) fail("first admission retains a baseline");
     return;
   }
-  if (!sameTenant(before, after2) || change.kind !== "edit" || change.previous_revision !== before.tenant_revision || after2.tenant_revision !== before.tenant_revision + 1 || after2.change_id === before.change_id || Date.parse(after2.effective_at) < Date.parse(before.effective_at) || Date.parse(after2.accepted_at) < Date.parse(before.accepted_at) || ["baseline_change_id", "baseline_quiet_days", "baseline_accepted_at", "baseline_effective_at"].some((key4) => before[key4] !== after2[key4])) fail("edits preserve baseline, generation, order and original clocks");
+  if (!sameTenant(before, after2) || change.kind !== "edit" || change.previous_revision !== before.tenant_revision || after2.tenant_revision !== before.tenant_revision + 1 || after2.change_id === before.change_id || Date.parse(after2.effective_at) < Date.parse(before.effective_at) || Date.parse(after2.accepted_at) < Date.parse(before.accepted_at) || ["baseline_change_id", "baseline_quiet_days", "baseline_accepted_at", "baseline_effective_at"].some((key6) => before[key6] !== after2[key6])) fail("edits preserve baseline, generation, order and original clocks");
 }).meta(named4("AccountInactivityThresholdChangeTransition"));
 var AccountInactivityThresholdReceiptTransitionSchema = z26.strictObject({
   before: AccountInactivityThresholdChangeSchema,
@@ -7149,9 +7149,9 @@ var AccountInactivityThresholdDiscoveryTransitionSchema = z26.strictObject({
   const fail = () => ctx.addIssue({ code: "custom", path: ["after"], message: "one captured discovery page advances its checked cursor without restarting or skipping returned scopes" });
   if (!sameTenant(before, after2) || before.tenant_revision !== after2.tenant_revision || !same(before.upper_scope, after2.upper_scope) || after2.work_revision !== before.work_revision + 1 || before.continuation_id === after2.continuation_id || before.status === "complete" || before.after_scope && (!after2.after_scope || compareScope(after2.after_scope, before.after_scope) < 0)) fail();
   let previous = before.after_scope;
-  for (const key4 of scopes) {
-    if (previous && compareScope(key4, previous) <= 0 || !before.upper_scope || compareScope(key4, before.upper_scope) > 0) fail();
-    previous = key4;
+  for (const key6 of scopes) {
+    if (previous && compareScope(key6, previous) <= 0 || !before.upper_scope || compareScope(key6, before.upper_scope) > 0) fail();
+    previous = key6;
   }
   if (!same(after2.after_scope, previous)) fail();
 }).meta(named4("AccountInactivityThresholdDiscoveryTransition"));
@@ -7774,43 +7774,11 @@ var uiPreferencePaths = {
   }
 };
 
-// scaffold/src/analytics/models/fx-rates.ts
-import { z as z30 } from "zod";
-var ops4 = { ...DataClassification.Operational, ...ServerOnly, readOnly: true };
-var financial = { ...DataClassification.Financial, ...ServerOnly, readOnly: true };
-var FxProviderSchema = z30.string().min(1).max(120).regex(/^[a-z][a-z0-9_-]*$/);
-var FxRateDecimalSchema = z30.string().max(256).regex(/^\d+(?:\.\d+)?$/).refine((value) => /[1-9]/.test(value), "FX rate must be positive");
-var FxDailyRateRowSchema = z30.strictObject({
-  // Match the existing portable UUID wire convention (runner-control.ts).
-  id: z30.string().regex(/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i).meta(ops4),
-  provider: FxProviderSchema.meta(ops4),
-  rate_date: z30.iso.date().meta(ops4),
-  base_currency: z30.string().regex(/^[a-z]{3}$/).meta(ops4),
-  quote_currency: z30.string().regex(/^[a-z]{3}$/).meta(ops4),
-  rate: FxRateDecimalSchema.meta(financial),
-  retrieved_at: z30.iso.datetime({ offset: true }).meta(ops4),
-  source_reference: z30.string().min(1).max(2048).refine((value) => value.trim() === value && value.length > 0, "source reference must have no surrounding blanks").meta(ops4),
-  response_sha256: z30.string().regex(/^[a-f0-9]{64}$/).meta(ops4)
-}).refine((row3) => row3.base_currency !== row3.quote_currency, {
-  path: ["quote_currency"],
-  message: "same-currency conversion is implicit at 1, not a stored quote"
-}).meta({
-  id: "FxDailyRateRow",
-  "x-revturbine-schema-persistence": SchemaPersistence.Persisted,
-  "x-revturbine-schema-exposure": SchemaExposure.Internal,
-  ...schemaFacets(SchemaContext.Billing, { sdkInput: false, source: SchemaSource.Runtime }),
-  "x-revturbine-persistence": {
-    table: "fxRatesDaily",
-    uniqueBy: ["provider", "rate_date", "base_currency", "quote_currency"],
-    indexes: [["provider", "base_currency", "quote_currency", "rate_date"]]
-  }
-});
-
-// scaffold/src/analytics/models/cash-read.ts
-import { z as z49 } from "zod";
+// scaffold/src/analytics/models/monetization-reached.ts
+import { z as z33 } from "zod";
 
 // scaffold/src/customers/models/billing-primitives.ts
-import { z as z32 } from "zod";
+import { z as z31 } from "zod";
 
 // scaffold/src/core/billing-order.ts
 function exactInstantParts(value) {
@@ -7833,7 +7801,7 @@ function compareBillingSourceOrder(a, b) {
 }
 
 // scaffold/src/customers/models/subscription-evidence.ts
-import { z as z31 } from "zod";
+import { z as z30 } from "zod";
 var privateField3 = { ...DataClassification.Operational, ...ServerOnly, readOnly: true };
 var privateBilling = { ...DataClassification.Financial, ...ServerOnly, readOnly: true };
 var transient3 = (id14) => ({
@@ -7848,8 +7816,8 @@ var persisted6 = (id14, table, uniqueBy, indexes) => ({
   ...schemaFacets(SchemaContext.Billing, { sdkInput: false, source: SchemaSource.Stripe }),
   "x-revturbine-persistence": { table, uniqueBy, additionalUniqueBy: [[uniqueBy[0], "billing_scope_key", ...uniqueBy.slice(1)]], indexes }
 });
-var providerId = () => z31.string().min(1).max(255);
-var optionalTime = () => z31.string().datetime().nullable().optional().meta(privateField3);
+var providerId = () => z30.string().min(1).max(255);
+var optionalTime = () => z30.string().datetime().nullable().optional().meta(privateField3);
 var STRIPE_SUBSCRIPTION_STATUS_VALUES = [
   "incomplete",
   "incomplete_expired",
@@ -7860,8 +7828,8 @@ var STRIPE_SUBSCRIPTION_STATUS_VALUES = [
   "unpaid",
   "paused"
 ];
-var StripeSubscriptionStatusSchema = z31.enum(STRIPE_SUBSCRIPTION_STATUS_VALUES).meta(transient3("StripeSubscriptionStatus"));
-var SubscriptionProtectionSchema = z31.enum(["protected", "released", "unknown"]).meta(transient3("SubscriptionProtection"));
+var StripeSubscriptionStatusSchema = z30.enum(STRIPE_SUBSCRIPTION_STATUS_VALUES).meta(transient3("StripeSubscriptionStatus"));
+var SubscriptionProtectionSchema = z30.enum(["protected", "released", "unknown"]).meta(transient3("SubscriptionProtection"));
 var TERMINAL_SUBSCRIPTION_STATUSES = ["canceled", "incomplete_expired"];
 var SUBSCRIPTION_STATUS_PROTECTION = Object.freeze({
   incomplete: "protected",
@@ -7877,36 +7845,36 @@ function classifySubscriptionStatus(status3) {
   if (typeof status3 !== "string") return "unknown";
   return SUBSCRIPTION_STATUS_PROTECTION[status3] ?? "unknown";
 }
-var StripeBillingScopeSchema = z31.object({
-  tenant_id: z31.string().min(1).meta(privateField3),
+var StripeBillingScopeSchema = z30.object({
+  tenant_id: z30.string().min(1).meta(privateField3),
   account_id: providerId().describe("Connected Stripe account the observation was made against.").meta(privateField3),
-  livemode: z31.boolean().describe("Stripe live (true) or test (false) mode.").meta(privateField3)
+  livemode: z30.boolean().describe("Stripe live (true) or test (false) mode.").meta(privateField3)
 }).strict().meta(transient3("StripeBillingScope"));
 var StripePriceScopeSchema = StripeBillingScopeSchema.extend({
   price_id: providerId().meta(privateField3)
 }).strict().meta(transient3("StripePriceScope"));
 var StripeSubscriptionItemSchema = IdField.merge(TenantIdField).merge(TimestampFields).extend({
-  item_version: z31.literal(1).meta(privateField3),
+  item_version: z30.literal(1).meta(privateField3),
   billing_scope_key: BillingScopeKeyField,
   account_id: providerId().meta(privateField3),
-  livemode: z31.boolean().meta(privateField3),
+  livemode: z30.boolean().meta(privateField3),
   subscription_id: providerId().meta(privateBilling),
   item_id: providerId().meta(privateBilling),
   customer_id: providerId().meta(privateBilling),
   price_id: providerId().meta(privateBilling),
   subscription_status: StripeSubscriptionStatusSchema.meta(privateField3),
   protection: SubscriptionProtectionSchema.meta(privateField3),
-  cancel_at_period_end: z31.boolean().default(false).describe("Scheduled cancellation does not release the mapping.").meta(privateField3),
-  quantity: z31.number().int().min(0).nullable().optional().describe("Diagnostics only \u2014 protection counts distinct subscriptions, never quantity.").meta(privateField3),
-  item_state: z31.enum(["present", "removed"]).default("present").meta(privateField3),
+  cancel_at_period_end: z30.boolean().default(false).describe("Scheduled cancellation does not release the mapping.").meta(privateField3),
+  quantity: z30.number().int().min(0).nullable().optional().describe("Diagnostics only \u2014 protection counts distinct subscriptions, never quantity.").meta(privateField3),
+  item_state: z30.enum(["present", "removed"]).default("present").meta(privateField3),
   removed_at: optionalTime(),
-  source_version: z31.number().int().min(0).describe("Provider ordering fence; a lower value never overwrites a higher one.").meta(privateField3),
+  source_version: z30.number().int().min(0).describe("Provider ordering fence; a lower value never overwrites a higher one.").meta(privateField3),
   source_event_id: providerId().nullable().default(null).describe(
     "Sub-second tiebreak for a source_version TIE (plan 248 follow-up, BL-0090): the Stripe event id that produced this observation. Two webhook deliveries for the same item can carry the same source_version (Stripe event `created` has one-second resolution), and arrival order at the server is not the same thing as the order the events actually happened in. Comparing event ids is not a claim that Stripe's ids are chronological \u2014 they are not guaranteed to be \u2014 only that they are unique and stable, so a lexical comparison is a deterministic total order: whichever of two same-second events is applied first, the tiebreak resolves identically, so the row converges to the same final id regardless of delivery order. A scan observation (no event) always leaves this null and a null never outranks a webhook-authored id, so a scan can never silently re-win a tie a webhook already settled."
   ).meta(privateField3),
-  provider_updated_at: z31.string().datetime().meta(privateField3),
-  observed_at: z31.string().datetime().meta(privateField3),
-  scan_generation: z31.number().int().min(0).default(0).meta(privateField3)
+  provider_updated_at: z30.string().datetime().meta(privateField3),
+  observed_at: z30.string().datetime().meta(privateField3),
+  scan_generation: z30.number().int().min(0).default(0).meta(privateField3)
 }).strict().superRefine((item, ctx) => {
   const fail = (field2, message2) => ctx.addIssue({ code: "custom", path: [field2], message: message2 });
   if (item.protection !== SUBSCRIPTION_STATUS_PROTECTION[item.subscription_status]) {
@@ -7945,31 +7913,31 @@ var SUBSCRIPTION_EVIDENCE_UNAVAILABLE_REASONS = [
   /** The enumeration population cannot prove a destructive zero (ST-710): test, synthetic, restricted or unknown origin. */
   "population_incompatible"
 ];
-var SubscriptionEvidenceUnavailableReasonSchema = z31.enum(SUBSCRIPTION_EVIDENCE_UNAVAILABLE_REASONS).meta(transient3("SubscriptionEvidenceUnavailableReason"));
-var EvidenceReasonColumnSchema = z31.enum(["none", ...SUBSCRIPTION_EVIDENCE_UNAVAILABLE_REASONS]).meta(transient3("EvidenceReasonColumn"));
+var SubscriptionEvidenceUnavailableReasonSchema = z30.enum(SUBSCRIPTION_EVIDENCE_UNAVAILABLE_REASONS).meta(transient3("SubscriptionEvidenceUnavailableReason"));
+var EvidenceReasonColumnSchema = z30.enum(["none", ...SUBSCRIPTION_EVIDENCE_UNAVAILABLE_REASONS]).meta(transient3("EvidenceReasonColumn"));
 var NON_RETRYABLE_EVIDENCE_REASONS = [
   "not_connected",
   "account_rebound",
   "mode_mismatch",
   "population_incompatible"
 ];
-var EvidenceCoverageStateSchema = z31.enum(["uninitialized", "scanning", "complete", "invalidated", "failed"]).meta(transient3("EvidenceCoverageState"));
+var EvidenceCoverageStateSchema = z30.enum(["uninitialized", "scanning", "complete", "invalidated", "failed"]).meta(transient3("EvidenceCoverageState"));
 var StripeSubscriptionEvidenceSchema = IdField.merge(TenantIdField).merge(TimestampFields).extend({
-  evidence_version: z31.literal(1).meta(privateField3),
+  evidence_version: z30.literal(1).meta(privateField3),
   billing_scope_key: BillingScopeKeyField,
   account_id: providerId().meta(privateField3),
-  livemode: z31.boolean().meta(privateField3),
+  livemode: z30.boolean().meta(privateField3),
   price_id: providerId().meta(privateBilling),
   coverage_state: EvidenceCoverageStateSchema.default("uninitialized").meta(privateField3),
   unavailable_reason: EvidenceReasonColumnSchema.default("uninitialized").meta(privateField3),
-  protected_subscription_count: z31.number().int().min(0).nullable().default(null).describe("Distinct protected subscriptions; null unless coverage is complete.").meta(privateField3),
-  scan_generation: z31.number().int().min(0).default(0).meta(privateField3),
-  account_binding_id: z31.string().min(1).max(255).nullable().default(null).describe("Tenant/account binding in force at scan time; a change invalidates the proof.").meta(privateField3),
+  protected_subscription_count: z30.number().int().min(0).nullable().default(null).describe("Distinct protected subscriptions; null unless coverage is complete.").meta(privateField3),
+  scan_generation: z30.number().int().min(0).default(0).meta(privateField3),
+  account_binding_id: z30.string().min(1).max(255).nullable().default(null).describe("Tenant/account binding in force at scan time; a change invalidates the proof.").meta(privateField3),
   scan_started_at: optionalTime(),
   verified_at: optionalTime(),
   invalidated_at: optionalTime(),
-  last_error_code: z31.string().min(1).max(128).nullable().optional().meta(privateField3),
-  last_error_message: z31.string().max(1e3).nullable().optional().describe("Sanitized diagnostic only; exclude credentials, headers and provider payloads.").meta(privateField3)
+  last_error_code: z30.string().min(1).max(128).nullable().optional().meta(privateField3),
+  last_error_message: z30.string().max(1e3).nullable().optional().describe("Sanitized diagnostic only; exclude credentials, headers and provider payloads.").meta(privateField3)
 }).strict().superRefine((evidence, ctx) => {
   const fail = (field2, message2) => ctx.addIssue({ code: "custom", path: [field2], message: message2 });
   if (evidence.coverage_state === "complete") {
@@ -8021,15 +7989,15 @@ var StripeSubscriptionEvidenceSchema = IdField.merge(TenantIdField).merge(Timest
   )
 );
 var PROTECTED_SUBSCRIPTION_SAMPLE_LIMIT = 50;
-var SubscriptionEvidenceKnownSchema = z31.object({
-  state: z31.literal("known").meta(privateField3),
-  result_version: z31.literal(1).meta(privateField3),
+var SubscriptionEvidenceKnownSchema = z30.object({
+  state: z30.literal("known").meta(privateField3),
+  result_version: z30.literal(1).meta(privateField3),
   scope: StripePriceScopeSchema.meta(privateField3),
-  protected_subscription_count: z31.number().int().min(0).meta(privateField3),
-  protected_subscription_ids: z31.array(providerId()).max(PROTECTED_SUBSCRIPTION_SAMPLE_LIMIT).default([]).describe("Bounded distinct sample for operator messaging, never the count itself.").meta(privateBilling),
-  verified_at: z31.string().datetime().meta(privateField3),
-  scan_generation: z31.number().int().min(0).meta(privateField3),
-  account_binding_id: z31.string().min(1).max(255).meta(privateField3)
+  protected_subscription_count: z30.number().int().min(0).meta(privateField3),
+  protected_subscription_ids: z30.array(providerId()).max(PROTECTED_SUBSCRIPTION_SAMPLE_LIMIT).default([]).describe("Bounded distinct sample for operator messaging, never the count itself.").meta(privateBilling),
+  verified_at: z30.string().datetime().meta(privateField3),
+  scan_generation: z30.number().int().min(0).meta(privateField3),
+  account_binding_id: z30.string().min(1).max(255).meta(privateField3)
 }).strict().superRefine((known, ctx) => {
   const fail = (field2, message2) => ctx.addIssue({ code: "custom", path: [field2], message: message2 });
   const ids = known.protected_subscription_ids;
@@ -8043,16 +8011,16 @@ var SubscriptionEvidenceKnownSchema = z31.object({
     fail("protected_subscription_ids", "A verified-empty scope names no subscriptions.");
   }
 }).meta(transient3("SubscriptionEvidenceKnown"));
-var SubscriptionEvidenceUnavailableSchema = z31.object({
-  state: z31.literal("unavailable").meta(privateField3),
-  result_version: z31.literal(1).meta(privateField3),
+var SubscriptionEvidenceUnavailableSchema = z30.object({
+  state: z30.literal("unavailable").meta(privateField3),
+  result_version: z30.literal(1).meta(privateField3),
   scope: StripePriceScopeSchema.meta(privateField3),
   reason: SubscriptionEvidenceUnavailableReasonSchema.meta(privateField3),
-  retryable: z31.boolean().meta(privateField3),
+  retryable: z30.boolean().meta(privateField3),
   last_observed_at: optionalTime(),
-  detail: z31.string().max(500).nullable().optional().describe("Sanitized operator hint; never provider payloads or credentials.").meta(privateField3)
+  detail: z30.string().max(500).nullable().optional().describe("Sanitized operator hint; never provider payloads or credentials.").meta(privateField3)
 }).strict().meta(transient3("SubscriptionEvidenceUnavailable"));
-var SubscriptionEvidenceResultSchema = z31.discriminatedUnion("state", [
+var SubscriptionEvidenceResultSchema = z30.discriminatedUnion("state", [
   SubscriptionEvidenceKnownSchema,
   SubscriptionEvidenceUnavailableSchema
 ]).meta(transient3("SubscriptionEvidenceResult"));
@@ -8072,15 +8040,15 @@ function unavailableEvidence(scope3, reason2, extra = {}) {
 var SUBSCRIPTION_EVIDENCE_UNAVAILABLE_CODE = "subscription_evidence_unavailable";
 var SUBSCRIPTION_REFERENCE_EXISTS_CODE = "subscription_reference_exists";
 var SUBSCRIPTION_BLOCKER_ENTITY = "subscriptions";
-var DeleteProtectionDecisionSchema = z31.object({
-  outcome: z31.enum(["permitted", "blocked", "unverified"]).meta(privateField3),
-  http_status: z31.union([z31.literal(200), z31.literal(409), z31.literal(503)]).meta(privateField3),
-  code: z31.enum([SUBSCRIPTION_REFERENCE_EXISTS_CODE, SUBSCRIPTION_EVIDENCE_UNAVAILABLE_CODE]).nullable().meta(privateField3),
+var DeleteProtectionDecisionSchema = z30.object({
+  outcome: z30.enum(["permitted", "blocked", "unverified"]).meta(privateField3),
+  http_status: z30.union([z30.literal(200), z30.literal(409), z30.literal(503)]).meta(privateField3),
+  code: z30.enum([SUBSCRIPTION_REFERENCE_EXISTS_CODE, SUBSCRIPTION_EVIDENCE_UNAVAILABLE_CODE]).nullable().meta(privateField3),
   scope: StripePriceScopeSchema.meta(privateField3),
-  protected_subscription_count: z31.number().int().min(1).nullable().meta(privateField3),
-  protected_subscription_ids: z31.array(providerId()).default([]).meta(privateBilling),
+  protected_subscription_count: z30.number().int().min(1).nullable().meta(privateField3),
+  protected_subscription_ids: z30.array(providerId()).default([]).meta(privateBilling),
   reason: SubscriptionEvidenceUnavailableReasonSchema.nullable().meta(privateField3),
-  retryable: z31.boolean().meta(privateField3)
+  retryable: z30.boolean().meta(privateField3)
 }).strict().meta(transient3("DeleteProtectionDecision"));
 function decideDeleteProtection(result) {
   if (result.state === "unavailable") {
@@ -8136,32 +8104,32 @@ function summarizeProtectedSubscriptions(scope3, items) {
   return { subscription_ids: [...subscriptions].sort(), unknown_status_item_ids: unknown2.sort() };
 }
 function resolveSubscriptionEvidence(input) {
-  const { scope: scope3, coverage, items, now, max_age_ms, current_account_binding_id } = input;
+  const { scope: scope3, coverage: coverage2, items, now, max_age_ms, current_account_binding_id } = input;
   const summary = summarizeProtectedSubscriptions(scope3, items);
-  const lastObserved = coverage?.verified_at ?? null;
+  const lastObserved = coverage2?.verified_at ?? null;
   if (current_account_binding_id == null) {
     return unavailableEvidence(scope3, "not_connected", { last_observed_at: lastObserved });
   }
-  if (coverage == null) {
+  if (coverage2 == null) {
     return unavailableEvidence(scope3, "uninitialized");
   }
-  if (coverage.tenant_id !== scope3.tenant_id || coverage.account_id !== scope3.account_id || coverage.price_id !== scope3.price_id) {
+  if (coverage2.tenant_id !== scope3.tenant_id || coverage2.account_id !== scope3.account_id || coverage2.price_id !== scope3.price_id) {
     return unavailableEvidence(scope3, "uninitialized", { last_observed_at: lastObserved });
   }
-  if (coverage.livemode !== scope3.livemode) {
+  if (coverage2.livemode !== scope3.livemode) {
     return unavailableEvidence(scope3, "mode_mismatch", { last_observed_at: lastObserved });
   }
-  if (coverage.coverage_state !== "complete") {
-    const reason2 = coverage.unavailable_reason;
+  if (coverage2.coverage_state !== "complete") {
+    const reason2 = coverage2.unavailable_reason;
     return unavailableEvidence(scope3, reason2 === "none" ? "uninitialized" : reason2, {
       last_observed_at: lastObserved,
-      detail: coverage.last_error_message ?? void 0
+      detail: coverage2.last_error_message ?? void 0
     });
   }
-  if (coverage.account_binding_id !== current_account_binding_id) {
+  if (coverage2.account_binding_id !== current_account_binding_id) {
     return unavailableEvidence(scope3, "account_rebound", { last_observed_at: lastObserved });
   }
-  const verifiedAt = Date.parse(coverage.verified_at ?? "");
+  const verifiedAt = Date.parse(coverage2.verified_at ?? "");
   const evaluatedAt = Date.parse(now);
   if (!Number.isFinite(verifiedAt) || !Number.isFinite(evaluatedAt)) {
     return unavailableEvidence(scope3, "invalidated", { last_observed_at: lastObserved });
@@ -8175,7 +8143,7 @@ function resolveSubscriptionEvidence(input) {
     });
   }
   const observed2 = summary.subscription_ids.length;
-  const published = coverage.protected_subscription_count ?? 0;
+  const published = coverage2.protected_subscription_count ?? 0;
   if (observed2 < published) {
     return unavailableEvidence(scope3, "conflicting_webhook", { last_observed_at: lastObserved });
   }
@@ -8188,9 +8156,9 @@ function resolveSubscriptionEvidence(input) {
       0,
       PROTECTED_SUBSCRIPTION_SAMPLE_LIMIT
     ),
-    verified_at: coverage.verified_at,
-    scan_generation: coverage.scan_generation,
-    account_binding_id: coverage.account_binding_id
+    verified_at: coverage2.verified_at,
+    scan_generation: coverage2.scan_generation,
+    account_binding_id: coverage2.account_binding_id
   });
 }
 
@@ -8396,20 +8364,20 @@ function billingSourceIdentityTuple(source) {
 
 // scaffold/src/customers/models/billing-primitives.ts
 var fin = { ...DataClassification.Financial, ...ServerOnly };
-var ops5 = { ...DataClassification.Operational, ...ServerOnly };
+var ops4 = { ...DataClassification.Operational, ...ServerOnly };
 var transient4 = (id14) => ({ id: id14, "x-revturbine-schema-persistence": SchemaPersistence.Transient, "x-revturbine-schema-exposure": SchemaExposure.Internal });
 var MAX_BILLING_PROFILE_LIST = 250;
-var unsignedMinor = () => z32.string().regex(/^(0|[1-9][0-9]*)$/).max(40);
+var unsignedMinor = () => z31.string().regex(/^(0|[1-9][0-9]*)$/).max(40);
 var billingCurrencyFields = {
-  currency: z32.string().regex(/^[A-Z]{3}$/).meta(ops5),
-  currency_exponent: z32.number().int().min(0).max(4).meta(ops5)
+  currency: z31.string().regex(/^[A-Z]{3}$/).meta(ops4),
+  currency_exponent: z31.number().int().min(0).max(4).meta(ops4)
 };
 var BillingSourceScopeSchema = StripeBillingScopeSchema.extend({
-  provider: z32.enum(["stripe"]).meta(ops5),
+  provider: z31.enum(["stripe"]).meta(ops4),
   /** Simulation scope (plan 232); absent on real traffic. Same raw ids in two scopes are two facts. */
-  simulation_id: z32.string().min(1).max(255).optional().meta(ops5),
+  simulation_id: z31.string().min(1).max(255).optional().meta(ops4),
   /** Immutable environment handle. Absence preserves the historical production source. */
-  environment_id: z32.string().min(2).max(32).regex(ENVIRONMENT_NAME_PATTERN).optional().meta(ops5)
+  environment_id: z31.string().min(2).max(32).regex(ENVIRONMENT_NAME_PATTERN).optional().meta(ops4)
 }).strict().refine(
   (source) => source.environment_id === void 0 || source.environment_id === PRODUCTION_ENVIRONMENT_NAME || environmentNameProblem(source.environment_id) === null,
   { abort: true, path: ["environment_id"], message: "A non-production source requires a valid non-reserved environment handle" }
@@ -8440,18 +8408,288 @@ function billingStorageScopeKey(input) {
     source.livemode
   ]))}`;
 }
-var BillingSettlementAmountSchema = z32.strictObject({
+var BillingSettlementAmountSchema = z31.strictObject({
   ...billingCurrencyFields,
   amount_minor: unsignedMinor().meta(fin)
 }).meta(transient4("BillingSettlementAmount"));
 function compareValidatedBillingInstants(left, right) {
-  const instant6 = z32.iso.datetime({ offset: true });
-  if (!instant6.safeParse(left).success || !instant6.safeParse(right).success) return 0;
+  const instant8 = z31.iso.datetime({ offset: true });
+  if (!instant8.safeParse(left).success || !instant8.safeParse(right).success) return 0;
   return compareExactInstants(left, right);
 }
 
+// scaffold/src/analytics/models/signup-cohort.ts
+import { z as z32 } from "zod";
+var meta5 = (id14) => ({
+  id: id14,
+  "x-revturbine-schema-persistence": SchemaPersistence.Transient,
+  "x-revturbine-schema-exposure": SchemaExposure.Internal
+});
+var ops5 = DataClassification.Operational;
+var instant3 = z32.iso.datetime({ offset: true });
+var key2 = z32.string().min(1).max(255);
+var count2 = z32.number().int().min(0).max(1e4);
+var coverage = z32.enum(["complete", "partial", "unknown"]);
+var SIGNUP_COHORT_POLICY = "emitted-signup-cohort-v1";
+var SIGNUP_COHORT_LIMITS = { members: 5e3, financial_accounts: 5e3, recurrences: 1e4, ages: 53 };
+var SignupCohortScopeSchema = z32.strictObject({
+  tenant_id: key2.meta(ops5),
+  /** Null explicitly attests a tenant-wide population without a product stamp.
+   * A named product requires that exact population from every source. */
+  product_id: key2.nullable().meta(ops5),
+  environment_id: key2.meta(ops5),
+  is_test: z32.boolean().meta(ops5)
+}).meta(meta5("SignupCohortScope"));
+var SignupCohortMemberSchema = z32.strictObject({
+  rt_account_id: key2.nullable().meta(ops5),
+  identity: z32.enum(["resolved", "anonymous", "unknown", "conflict"]).meta(ops5),
+  event_name: z32.enum(["account_created", "user_signed_up"]).meta(ops5),
+  origin_at: instant3.meta(ops5),
+  observed_at: instant3.meta(ops5)
+}).refine(
+  (row3) => row3.identity === "resolved" === (row3.rt_account_id !== null),
+  { path: ["rt_account_id"], message: "Only resolved signed-in members carry an account" }
+).meta(meta5("SignupCohortMember"));
+var SignupCohortFinancialAccountSchema = z32.strictObject({
+  rt_account_id: key2.meta(ops5),
+  first_paid_basis: z32.enum(["positive_recurring_stock", "positive_recurring_day", "never_paid", "before_series_start", "unknown"]).meta(ops5),
+  first_paid_at: instant3.nullable().meta(ops5),
+  /** A verified first-paid reporting day gives an interval, never a fabricated
+   * instant. Resolve its [from,through) bounds using the reporting calendar. */
+  first_paid_bounds: z32.strictObject({ from: instant3, through: instant3 }).optional(),
+  recurrences: z32.array(z32.strictObject({
+    billing_ref: key2.meta(ops5),
+    occurred_at: instant3.meta(ops5),
+    observed_at: instant3.meta(ops5),
+    amount_minor: z32.string().regex(/^(0|[1-9][0-9]*)$/).max(40).meta(DataClassification.Financial)
+  })).max(SIGNUP_COHORT_LIMITS.recurrences)
+}).refine(
+  (row3) => row3.first_paid_basis === "positive_recurring_stock" === (row3.first_paid_at !== null),
+  { path: ["first_paid_at"], message: "Only verified positive recurring stock establishes a first-paid instant" }
+).refine(
+  (row3) => row3.first_paid_basis === "positive_recurring_day" === (row3.first_paid_bounds !== void 0),
+  { path: ["first_paid_bounds"], message: "Only verified first-paid days carry interval bounds" }
+).refine(
+  (row3) => !row3.first_paid_bounds || compareValidatedBillingInstants(row3.first_paid_bounds.from, row3.first_paid_bounds.through) < 0 && Date.parse(row3.first_paid_bounds.through) - Date.parse(row3.first_paid_bounds.from) <= 36 * 36e5,
+  { path: ["first_paid_bounds"], message: "First-paid bounds must describe one nonempty reporting day" }
+).meta(meta5("SignupCohortFinancialAccount"));
+var interval2 = z32.strictObject({ from: instant3, through: instant3 }).refine((row3) => compareValidatedBillingInstants(row3.from, row3.through) <= 0, "Coverage must be ordered");
+var SignupCohortInputSchema = z32.strictObject({
+  scope: SignupCohortScopeSchema,
+  source: BillingSourceScopeSchema,
+  generation_id: key2.meta(ops5),
+  mapping_generation_id: key2.meta(ops5),
+  identity_generation_id: key2.meta(ops5),
+  calendar_version: key2.meta(ops5),
+  cohort_key: key2.meta(ops5),
+  cohort_grain: z32.enum(["month", "week"]).meta(ops5),
+  origin_start: instant3.meta(ops5),
+  origin_end: instant3.meta(ops5),
+  observed_cutoff: instant3.meta(ops5),
+  min_sample: z32.number().int().min(1).max(SIGNUP_COHORT_LIMITS.members).default(ANALYTICS_CUSTOMER_MIN_SAMPLE_DEFAULT),
+  horizons_days: z32.array(z32.union([z32.literal(30), z32.literal(90)])).max(2),
+  /** Calendar adapter resolves [start,end) age buckets; this oracle never guesses a timezone. */
+  ages: z32.array(z32.strictObject({ index: z32.number().int().min(0).max(52), start: instant3, end: instant3 })).max(SIGNUP_COHORT_LIMITS.ages),
+  membership: z32.strictObject({
+    scope: SignupCohortScopeSchema,
+    identity_generation_id: key2,
+    /** Current identity is representable only to report an explicit unsupported-history gap. */
+    identity_basis: z32.enum(["event_stamped", "as_of_signup", "current"]),
+    coverage,
+    telemetry_watermark: instant3.nullable(),
+    members: z32.array(SignupCohortMemberSchema).max(SIGNUP_COHORT_LIMITS.members)
+  }),
+  financial: z32.strictObject({
+    scope: SignupCohortScopeSchema,
+    source: BillingSourceScopeSchema,
+    generation_id: key2,
+    mapping_generation_id: key2,
+    calendar_version: key2,
+    coverage,
+    observed_through: interval2.nullable(),
+    accounts: z32.array(SignupCohortFinancialAccountSchema).max(SIGNUP_COHORT_LIMITS.financial_accounts)
+  })
+}).superRefine((input, ctx) => {
+  if (compareValidatedBillingInstants(input.origin_start, input.origin_end) >= 0) ctx.addIssue({ code: "custom", path: ["origin_end"], message: "Expected a nonempty cohort interval" });
+  if (Date.parse(input.origin_end) - Date.parse(input.origin_start) > 371 * 864e5) ctx.addIssue({ code: "custom", path: ["origin_end"], message: "Cohort span exceeds 371 days" });
+  if (new Set(input.horizons_days).size !== input.horizons_days.length) ctx.addIssue({ code: "custom", path: ["horizons_days"], message: "Duplicate horizon" });
+  if (new Set(input.ages.map((age) => age.index)).size !== input.ages.length) ctx.addIssue({ code: "custom", path: ["ages"], message: "Duplicate age" });
+  for (const [index, age] of input.ages.entries()) if (compareValidatedBillingInstants(age.start, age.end) >= 0 || compareValidatedBillingInstants(age.start, input.origin_start) < 0) ctx.addIssue({ code: "custom", path: ["ages", index], message: "Invalid age bounds" });
+  if (input.financial.accounts.reduce((sum, account) => sum + account.recurrences.length, 0) > SIGNUP_COHORT_LIMITS.recurrences) {
+    ctx.addIssue({ code: "custom", path: ["financial", "accounts"], message: "Recurrence budget exceeded" });
+  }
+}).meta(meta5("SignupCohortInput"));
+var SignupCohortMeasureSchema = z32.strictObject({
+  kind: z32.enum(["same_period_first_paid", "first_paid_within_days", "billing_recurrence_retention"]),
+  horizon_days: z32.union([z32.literal(30), z32.literal(90)]).nullable(),
+  age: z32.number().int().min(0).max(52).nullable(),
+  start: instant3,
+  end: instant3,
+  status: z32.enum(["complete", "immature", "unobserved", "unavailable", "empty", "insufficient"]),
+  numerator: count2.nullable(),
+  denominator: count2.nullable(),
+  immature_accounts: count2,
+  rate: z32.number().min(0).max(1).nullable(),
+  reasons: z32.array(z32.string().min(1).max(100)).max(30)
+}).superRefine((row3, ctx) => {
+  if (row3.kind === "first_paid_within_days" !== (row3.horizon_days !== null) || row3.kind === "billing_recurrence_retention" !== (row3.age !== null)) ctx.addIssue({ code: "custom", message: "Measure anchor does not match its kind" });
+  if (row3.status === "complete") {
+    if (row3.numerator === null || row3.denominator === null || row3.denominator <= 0 || row3.numerator > row3.denominator || row3.rate !== row3.numerator / row3.denominator) ctx.addIssue({ code: "custom", message: "Complete rate requires a compatible observed population" });
+  } else if (row3.rate !== null) ctx.addIssue({ code: "custom", path: ["rate"], message: "An unqualified rate is not zero" });
+  if (row3.status === "unavailable" && (row3.numerator !== null || row3.denominator !== null)) ctx.addIssue({ code: "custom", message: "Unavailable counts must be null" });
+}).meta(meta5("SignupCohortMeasure"));
+var SignupCohortResultSchema = z32.strictObject({
+  policy_version: z32.literal(SIGNUP_COHORT_POLICY),
+  identity_basis: z32.enum(["event_stamped", "as_of_signup", "current"]),
+  scope: SignupCohortScopeSchema,
+  source: BillingSourceScopeSchema,
+  generation_id: key2,
+  mapping_generation_id: key2,
+  identity_generation_id: key2,
+  calendar_version: key2,
+  cohort_key: key2,
+  cohort_grain: z32.enum(["month", "week"]),
+  origin_start: instant3,
+  origin_end: instant3,
+  observed_cutoff: instant3,
+  telemetry_watermark: instant3.nullable(),
+  financial_observed_through: interval2.nullable(),
+  member_count: count2,
+  excluded: z32.strictObject({ anonymous: count2, unresolved: count2, invalid_account: count2 }),
+  measures: z32.array(SignupCohortMeasureSchema).max(SIGNUP_COHORT_LIMITS.ages + 3),
+  /** Complete bounded input identity, including coverage and every source generation; not authorization. */
+  input_revision_key: z32.string().regex(/^[a-f0-9]{64}$/)
+}).meta(meta5("SignupCohortResult"));
+
+// scaffold/src/analytics/models/monetization-reached.ts
+var meta6 = (id14) => ({
+  id: id14,
+  "x-revturbine-schema-persistence": SchemaPersistence.Transient,
+  "x-revturbine-schema-exposure": SchemaExposure.Internal
+});
+var key3 = z33.string().min(1).max(255);
+var instant4 = z33.iso.datetime({ offset: true });
+var MONETIZATION_REACHED_POLICY = "monetization-ever-reached-v1";
+var MonetizationReachedScopeSchema = SignupCohortScopeSchema.extend({}).meta(meta6("MonetizationReachedScope"));
+var MonetizationReachedStageSchema = z33.enum(["registered", "free", "placement_reached", "engaged", "paid", "expanded"]).meta(meta6("MonetizationReachedStage"));
+var MonetizationReachedFactSchema = z33.strictObject({
+  rt_account_id: key3.nullable(),
+  identity: z33.enum(["resolved", "anonymous", "unknown", "conflict"]),
+  occurred_at: instant4,
+  observed_at: instant4,
+  evidence: z33.discriminatedUnion("kind", [
+    z33.strictObject({ kind: z33.literal("signup"), event_name: z33.enum(["account_created", "user_signed_up"]) }),
+    z33.strictObject({ kind: z33.literal("commercial_pool"), pool: z33.enum(["free", "trialing", "paying", "lapsed", "unknown"]) }),
+    z33.strictObject({ kind: z33.literal("placement_presented") }),
+    z33.strictObject({ kind: z33.literal("placement_interacted") }),
+    z33.strictObject({ kind: z33.literal("recurring_stock"), positive: z33.boolean() }),
+    z33.strictObject({ kind: z33.literal("recurring_movement"), movement: z33.enum(["new", "reactivation", "expansion", "contraction", "churn", "neutral"]) })
+  ])
+}).refine(
+  (row3) => row3.identity === "resolved" === (row3.rt_account_id !== null),
+  { path: ["rt_account_id"], message: "Only resolved facts carry an account" }
+).meta(meta6("MonetizationReachedFact"));
+var snapshot = z33.strictObject({
+  scope: MonetizationReachedScopeSchema,
+  generation_id: key3,
+  identity_generation_id: key3,
+  identity_basis: z33.enum(["event_stamped", "as_of_event", "current"]),
+  source: BillingSourceScopeSchema.nullable(),
+  mapping_generation_id: key3.nullable(),
+  coverage: z33.enum(["complete", "partial", "unknown"]),
+  observed_from: instant4.nullable(),
+  observed_through: instant4.nullable(),
+  facts: z33.array(MonetizationReachedFactSchema).max(1e4)
+});
+var MonetizationReachedInputSchema = z33.strictObject({
+  scope: MonetizationReachedScopeSchema,
+  source: BillingSourceScopeSchema.nullable(),
+  identity_generation_id: key3,
+  financial_generation_id: key3.nullable(),
+  mapping_generation_id: key3.nullable(),
+  /** Coverage must span the declared retained history; missing lifetime history
+   * is disclosed by the adapter, never inferred from the oldest returned row. */
+  history_start: instant4,
+  as_of: instant4,
+  observed_cutoff: instant4,
+  stages: z33.strictObject({
+    registered: snapshot,
+    free: snapshot,
+    placement_reached: snapshot,
+    engaged: snapshot,
+    paid: snapshot,
+    expanded: snapshot
+  })
+}).superRefine((input, ctx) => {
+  if (compareValidatedBillingInstants(input.history_start, input.as_of) >= 0 || compareValidatedBillingInstants(input.as_of, input.observed_cutoff) > 0) ctx.addIssue({ code: "custom", message: "Invalid reached-by observation bounds" });
+  if (Object.values(input.stages).reduce((sum, stage) => sum + stage.facts.length, 0) > 2e4) ctx.addIssue({ code: "custom", message: "Stage fact budget exceeded" });
+}).meta(meta6("MonetizationReachedInput"));
+var MonetizationReachedResultSchema = z33.strictObject({
+  policy_version: z33.literal(MONETIZATION_REACHED_POLICY),
+  scope: MonetizationReachedScopeSchema,
+  source: BillingSourceScopeSchema.nullable(),
+  identity_generation_id: key3,
+  financial_generation_id: key3.nullable(),
+  mapping_generation_id: key3.nullable(),
+  history_start: instant4,
+  as_of: instant4,
+  observed_cutoff: instant4,
+  stages: z33.array(z33.strictObject({
+    stage: MonetizationReachedStageSchema,
+    status: z33.enum(["complete", "unavailable"]),
+    accounts: z33.number().int().min(0).max(1e4).nullable(),
+    /** Positive witnesses remain visible as coverage evidence, never a complete count. */
+    observed_accounts: z33.number().int().min(0).max(1e4).nullable(),
+    excluded: z33.number().int().min(0).max(1e4),
+    reasons: z33.array(z33.string().min(1).max(100)).max(30),
+    generation_id: key3,
+    identity_basis: z33.enum(["event_stamped", "as_of_event", "current"]),
+    observed_from: instant4.nullable(),
+    observed_through: instant4.nullable()
+  }).refine((row3) => row3.status === "complete" ? row3.observed_accounts !== null && row3.accounts === row3.observed_accounts && row3.reasons.length === 0 : row3.accounts === null, "Unavailable stages do not report a complete count")).length(6),
+  input_revision_key: z33.string().regex(/^[a-f0-9]{64}$/)
+}).refine(
+  (result) => new Set(result.stages.map((stage) => stage.stage)).size === 6,
+  "Every independent stage appears exactly once"
+).meta(meta6("MonetizationReachedResult"));
+
+// scaffold/src/analytics/models/fx-rates.ts
+import { z as z34 } from "zod";
+var ops6 = { ...DataClassification.Operational, ...ServerOnly, readOnly: true };
+var financial = { ...DataClassification.Financial, ...ServerOnly, readOnly: true };
+var FxProviderSchema = z34.string().min(1).max(120).regex(/^[a-z][a-z0-9_-]*$/);
+var FxRateDecimalSchema = z34.string().max(256).regex(/^\d+(?:\.\d+)?$/).refine((value) => /[1-9]/.test(value), "FX rate must be positive");
+var FxDailyRateRowSchema = z34.strictObject({
+  // Match the existing portable UUID wire convention (runner-control.ts).
+  id: z34.string().regex(/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i).meta(ops6),
+  provider: FxProviderSchema.meta(ops6),
+  rate_date: z34.iso.date().meta(ops6),
+  base_currency: z34.string().regex(/^[a-z]{3}$/).meta(ops6),
+  quote_currency: z34.string().regex(/^[a-z]{3}$/).meta(ops6),
+  rate: FxRateDecimalSchema.meta(financial),
+  retrieved_at: z34.iso.datetime({ offset: true }).meta(ops6),
+  source_reference: z34.string().min(1).max(2048).refine((value) => value.trim() === value && value.length > 0, "source reference must have no surrounding blanks").meta(ops6),
+  response_sha256: z34.string().regex(/^[a-f0-9]{64}$/).meta(ops6)
+}).refine((row3) => row3.base_currency !== row3.quote_currency, {
+  path: ["quote_currency"],
+  message: "same-currency conversion is implicit at 1, not a stored quote"
+}).meta({
+  id: "FxDailyRateRow",
+  "x-revturbine-schema-persistence": SchemaPersistence.Persisted,
+  "x-revturbine-schema-exposure": SchemaExposure.Internal,
+  ...schemaFacets(SchemaContext.Billing, { sdkInput: false, source: SchemaSource.Runtime }),
+  "x-revturbine-persistence": {
+    table: "fxRatesDaily",
+    uniqueBy: ["provider", "rate_date", "base_currency", "quote_currency"],
+    indexes: [["provider", "base_currency", "quote_currency", "rate_date"]]
+  }
+});
+
+// scaffold/src/analytics/models/cash-read.ts
+import { z as z51 } from "zod";
+
 // scaffold/src/analytics/models/view-schema.ts
-import { z as z48 } from "zod";
+import { z as z50 } from "zod";
 
 // scaffold/src/core/reporting-calendar.ts
 var ReportingCalendarError = class extends Error {
@@ -8495,10 +8733,10 @@ function validateReportingTimezone(timezone) {
 }
 
 // scaffold/src/customers/models/billing-accounting.ts
-import { z as z41 } from "zod";
+import { z as z43 } from "zod";
 
 // scaffold/src/customers/models/billing-lifecycle-storage.ts
-import { z as z33 } from "zod";
+import { z as z35 } from "zod";
 var BILLING_LIFECYCLE_STORAGE_LIMITS = Object.freeze({
   payload_bytes: 2 * 1024 * 1024,
   partition_transition_links: 1e3,
@@ -8518,64 +8756,64 @@ var BILLING_LIFECYCLE_STORAGE_LIMITS = Object.freeze({
   generation_wire_bytes: 8 * 1024 * 1024
 });
 var limit = BILLING_LIFECYCLE_STORAGE_LIMITS;
-var ops6 = { ...DataClassification.Operational, ...ServerOnly };
+var ops7 = { ...DataClassification.Operational, ...ServerOnly };
 var metadata = (id14) => ({
   id: id14,
-  ...ops6,
+  ...ops7,
   "x-revturbine-schema-persistence": SchemaPersistence.Transient,
   "x-revturbine-schema-exposure": SchemaExposure.Internal
 });
-var id4 = () => z33.string().min(1).max(800).meta(ops6);
-var generationId = () => z33.string().min(1).max(128).regex(/^[A-Za-z0-9_.:-]+$/).meta(ops6);
-var digest2 = () => z33.string().regex(/^sha256:[a-f0-9]{64}$/).meta(ops6);
-var count2 = (max) => z33.number().int().min(0).max(max).meta(ops6);
-var BillingLifecycleSourceRevisionSchema = z33.strictObject({ revision_key: id4(), fact_digest: digest2() }).meta(metadata("BillingLifecycleSourceRevision"));
-var BillingLifecycleMappingReferenceSchema = z33.strictObject({
+var id4 = () => z35.string().min(1).max(800).meta(ops7);
+var generationId = () => z35.string().min(1).max(128).regex(/^[A-Za-z0-9_.:-]+$/).meta(ops7);
+var digest2 = () => z35.string().regex(/^sha256:[a-f0-9]{64}$/).meta(ops7);
+var count3 = (max) => z35.number().int().min(0).max(max).meta(ops7);
+var BillingLifecycleSourceRevisionSchema = z35.strictObject({ revision_key: id4(), fact_digest: digest2() }).meta(metadata("BillingLifecycleSourceRevision"));
+var BillingLifecycleMappingReferenceSchema = z35.strictObject({
   /** Exact retained bill_mapping.id, not an inferred provider/customer key. */
   mapping_evidence_id: id4(),
-  customer_ref: z33.string().min(1).max(255).meta(ops6),
-  mapping_revision: z33.number().int().min(1).meta(ops6),
-  account_id: z33.string().min(1).max(255).meta(ops6)
+  customer_ref: z35.string().min(1).max(255).meta(ops7),
+  mapping_revision: z35.number().int().min(1).meta(ops7),
+  account_id: z35.string().min(1).max(255).meta(ops7)
 }).meta(metadata("BillingLifecycleMappingReference"));
-var BillingLifecycleTransitionLinkSchema = z33.strictObject({
-  transition_id: z33.string().min(1).max(2400).meta(ops6),
-  source_revision_keys: z33.array(id4()).min(1).max(limit.partition_source_revisions).meta(ops6),
+var BillingLifecycleTransitionLinkSchema = z35.strictObject({
+  transition_id: z35.string().min(1).max(2400).meta(ops7),
+  source_revision_keys: z35.array(id4()).min(1).max(limit.partition_source_revisions).meta(ops7),
   mapping_evidence_id: id4(),
-  config_snapshot_ids: z33.array(id4()).max(limit.partition_config_snapshot_ids).meta(ops6)
+  config_snapshot_ids: z35.array(id4()).max(limit.partition_config_snapshot_ids).meta(ops7)
 }).meta(metadata("BillingLifecycleTransitionLink"));
 var common = {
-  version: z33.literal(1).meta(ops6),
+  version: z35.literal(1).meta(ops7),
   product_id: id4(),
   environment_id: id4(),
   lifecycle_policy_version: generationId(),
   accounting_policy_version: generationId(),
   mapping_generation_id: id4()
 };
-var partition = z33.strictObject({
+var partition = z35.strictObject({
   ...common,
-  kind: z33.literal("partition").meta(ops6),
+  kind: z35.literal("partition").meta(ops7),
   partition_key: id4(),
   artifact_generation_id: id4(),
   artifact_digest: digest2(),
-  source_revisions: z33.array(BillingLifecycleSourceRevisionSchema).max(limit.partition_source_revisions).meta(ops6),
-  mapping_references: z33.array(BillingLifecycleMappingReferenceSchema).max(limit.partition_mapping_references).meta(ops6),
-  config_snapshot_ids: z33.array(id4()).max(limit.partition_config_snapshot_ids).meta(ops6),
-  transition_links: z33.array(BillingLifecycleTransitionLinkSchema).max(limit.partition_transition_links).meta(ops6)
+  source_revisions: z35.array(BillingLifecycleSourceRevisionSchema).max(limit.partition_source_revisions).meta(ops7),
+  mapping_references: z35.array(BillingLifecycleMappingReferenceSchema).max(limit.partition_mapping_references).meta(ops7),
+  config_snapshot_ids: z35.array(id4()).max(limit.partition_config_snapshot_ids).meta(ops7),
+  transition_links: z35.array(BillingLifecycleTransitionLinkSchema).max(limit.partition_transition_links).meta(ops7)
 });
-var BillingLifecyclePartitionSelectionSchema = z33.strictObject({
+var BillingLifecyclePartitionSelectionSchema = z35.strictObject({
   partition_key: id4(),
   generation_id: generationId().regex(/^lifecycle-partition:.+$/),
   artifact_generation_id: id4(),
   payload_digest: digest2(),
-  payload_bytes: z33.number().int().min(1).max(limit.payload_bytes).meta(ops6),
-  transition_link_count: count2(limit.partition_transition_links),
-  source_revision_count: count2(limit.partition_source_revisions),
-  mapping_reference_count: count2(limit.partition_mapping_references)
+  payload_bytes: z35.number().int().min(1).max(limit.payload_bytes).meta(ops7),
+  transition_link_count: count3(limit.partition_transition_links),
+  source_revision_count: count3(limit.partition_source_revisions),
+  mapping_reference_count: count3(limit.partition_mapping_references)
 }).meta(metadata("BillingLifecyclePartitionSelection"));
-var manifest = z33.strictObject({
+var manifest = z35.strictObject({
   ...common,
-  kind: z33.literal("manifest").meta(ops6),
-  selections: z33.array(BillingLifecyclePartitionSelectionSchema).max(limit.selected_partitions).meta(ops6)
+  kind: z35.literal("manifest").meta(ops7),
+  selections: z35.array(BillingLifecyclePartitionSelectionSchema).max(limit.selected_partitions).meta(ops7)
 });
 function unique(values, ctx, path) {
   const keys = /* @__PURE__ */ new Set();
@@ -8591,23 +8829,23 @@ function validatePartition(value, ctx) {
   const configs = unique(value.config_snapshot_ids, ctx, ["config_snapshot_ids"]);
   unique(value.transition_links.map((r) => r.transition_id), ctx, ["transition_links"]);
   const usedSources = /* @__PURE__ */ new Set(), usedMappings = /* @__PURE__ */ new Set(), usedConfigs = /* @__PURE__ */ new Set();
-  const use = (key4, declared, used, path) => {
-    if (!declared.has(key4)) ctx.addIssue({ code: "custom", path, message: "dangling evidence reference" });
-    used.add(key4);
+  const use = (key6, declared, used, path) => {
+    if (!declared.has(key6)) ctx.addIssue({ code: "custom", path, message: "dangling evidence reference" });
+    used.add(key6);
   };
   value.transition_links.forEach((link, index) => {
     unique(link.source_revision_keys, ctx, ["transition_links", index, "source_revision_keys"]);
     unique(link.config_snapshot_ids, ctx, ["transition_links", index, "config_snapshot_ids"]);
-    for (const key4 of link.source_revision_keys) use(key4, sources, usedSources, ["transition_links", index, "source_revision_keys"]);
+    for (const key6 of link.source_revision_keys) use(key6, sources, usedSources, ["transition_links", index, "source_revision_keys"]);
     use(link.mapping_evidence_id, mappings, usedMappings, ["transition_links", index, "mapping_evidence_id"]);
-    for (const key4 of link.config_snapshot_ids) use(key4, configs, usedConfigs, ["transition_links", index, "config_snapshot_ids"]);
+    for (const key6 of link.config_snapshot_ids) use(key6, configs, usedConfigs, ["transition_links", index, "config_snapshot_ids"]);
   });
   for (const [declared, used, name] of [
     [sources, usedSources, "source_revisions"],
     [mappings, usedMappings, "mapping_references"],
     [configs, usedConfigs, "config_snapshot_ids"]
   ]) {
-    if ([...declared].some((key4) => !used.has(key4))) ctx.addIssue({ code: "custom", path: [name], message: "unused declared evidence" });
+    if ([...declared].some((key6) => !used.has(key6))) ctx.addIssue({ code: "custom", path: [name], message: "unused declared evidence" });
   }
 }
 function validateManifest(value, ctx) {
@@ -8628,8 +8866,8 @@ function validatePayload(value, ctx) {
     else if (Array.isArray(item)) {
       for (const child of item) if (!fits(child)) return false;
     } else if (item !== null && typeof item === "object") {
-      for (const [key4, child] of Object.entries(item)) {
-        characters += key4.length;
+      for (const [key6, child] of Object.entries(item)) {
+        characters += key6.length;
         if (!fits(child)) return false;
       }
     }
@@ -8647,7 +8885,7 @@ function validatePayload(value, ctx) {
 }
 var BillingLifecyclePartitionSchema = partition.superRefine(validatePayload).meta(metadata("BillingLifecyclePartition"));
 var BillingLifecycleManifestSchema = manifest.superRefine(validatePayload).meta(metadata("BillingLifecycleManifest"));
-var BillingLifecyclePayloadSchema = z33.discriminatedUnion("kind", [partition, manifest]).superRefine(validatePayload).meta(metadata("BillingLifecyclePayload"));
+var BillingLifecyclePayloadSchema = z35.discriminatedUnion("kind", [partition, manifest]).superRefine(validatePayload).meta(metadata("BillingLifecyclePayload"));
 function billingLifecyclePayloadProof(input) {
   const payload = BillingLifecyclePayloadSchema.parse(input);
   const canonical2 = canonicalizeJson(payload);
@@ -8659,7 +8897,7 @@ function sameBillingLifecyclePayload(before, after2) {
 }
 
 // scaffold/src/customers/models/browser-text.ts
-import { z as z34 } from "zod";
+import { z as z36 } from "zod";
 var STRIPE_OBJECT_ID_PREFIXES = [
   "acct",
   "ba",
@@ -8730,24 +8968,24 @@ function normalizeBrowserText(value) {
   }
   return text2.trim();
 }
-var mintedRefSchema = (max) => z34.string().min(1).max(max).refine(
+var mintedRefSchema = (max) => z36.string().min(1).max(max).refine(
   (value) => {
     const normalized = normalizeBrowserText(value);
     return value === value.trim() && !MINTED_VALUE_PROVIDER_PREFIX.test(normalized) && !normalized.includes("@");
   },
   { message: "A browser reference is never a raw provider id, an email, or a disguised form of either." }
 );
-var tenantSuppliedIdSchema = (max) => z34.string().min(1).max(max).refine((value) => !EXACT_PROVIDER_ID.test(normalizeBrowserText(value)), {
+var tenantSuppliedIdSchema = (max) => z36.string().min(1).max(max).refine((value) => !EXACT_PROVIDER_ID.test(normalizeBrowserText(value)), {
   message: "A provider id is never an RT user or account id."
 });
 var EXACT_STRIPE_CUSTOMER_ID = /^cus_[A-Za-z0-9]{10,64}$/;
-var tenantAccountIdSchema = (max) => z34.string().min(1).max(max).refine((value) => {
+var tenantAccountIdSchema = (max) => z36.string().min(1).max(max).refine((value) => {
   const normalized = normalizeBrowserText(value);
   return !EXACT_PROVIDER_ID.test(normalized) || value === normalized && EXACT_STRIPE_CUSTOMER_ID.test(normalized);
 }, {
   message: "A provider id is never an RT account id, except a Stripe customer id keying a provisional account."
 });
-var browserSafeTextSchema = (max) => z34.string().max(max).refine(
+var browserSafeTextSchema = (max) => z36.string().max(max).refine(
   (value) => {
     const normalized = normalizeBrowserText(value);
     return !EMBEDDED_PROVIDER_ID.test(normalized) && !EMBEDDED_EMAIL.test(normalized);
@@ -8756,43 +8994,43 @@ var browserSafeTextSchema = (max) => z34.string().max(max).refine(
 );
 
 // scaffold/src/customers/models/billing-profiles.ts
-import { z as z40 } from "zod";
+import { z as z42 } from "zod";
 
 // scaffold/src/customers/models/billing-prices.ts
-import { z as z35 } from "zod";
+import { z as z37 } from "zod";
 var fin2 = { ...DataClassification.Financial, ...ServerOnly };
-var ops7 = { ...DataClassification.Operational, ...ServerOnly };
+var ops8 = { ...DataClassification.Operational, ...ServerOnly };
 var transient5 = (id14) => ({ id: id14, "x-revturbine-schema-persistence": SchemaPersistence.Transient, "x-revturbine-schema-exposure": SchemaExposure.Internal });
 var unsignedMinor2 = () => BillingSettlementAmountSchema.shape.amount_minor;
-var providerId2 = () => z35.string().min(1).max(255);
-var exactDecimalMinor = () => z35.string().regex(/^(0|[1-9][0-9]*)(\.[0-9]{1,12})?$/).max(64);
+var providerId2 = () => z37.string().min(1).max(255);
+var exactDecimalMinor = () => z37.string().regex(/^(0|[1-9][0-9]*)(\.[0-9]{1,12})?$/).max(64);
 var MAX_BILLING_PRICE_TIERS = 100;
-var BillingPriceTierSchema = z35.strictObject({
-  up_to: z35.number().int().min(1).nullable().meta(ops7),
+var BillingPriceTierSchema = z37.strictObject({
+  up_to: z37.number().int().min(1).nullable().meta(ops8),
   unit_amount_decimal: exactDecimalMinor().nullable().meta(fin2),
   flat_amount_minor: unsignedMinor2().nullable().meta(fin2)
 }).meta(transient5("BillingPriceTier"));
-var BillingPriceTermsSchema = z35.discriminatedUnion("billing_scheme", [
-  z35.strictObject({
-    billing_scheme: z35.literal("per_unit").meta(ops7),
+var BillingPriceTermsSchema = z37.discriminatedUnion("billing_scheme", [
+  z37.strictObject({
+    billing_scheme: z37.literal("per_unit").meta(ops8),
     unit_amount_decimal: exactDecimalMinor().meta(fin2),
-    transform_quantity: z35.strictObject({
-      divide_by: z35.number().int().min(1).meta(ops7),
-      round: z35.enum(["up", "down"]).meta(ops7)
-    }).nullable().meta(ops7)
+    transform_quantity: z37.strictObject({
+      divide_by: z37.number().int().min(1).meta(ops8),
+      round: z37.enum(["up", "down"]).meta(ops8)
+    }).nullable().meta(ops8)
   }),
-  z35.strictObject({
-    billing_scheme: z35.literal("tiered").meta(ops7),
-    tiers_mode: z35.enum(["graduated", "volume"]).meta(ops7),
-    tiers: z35.array(BillingPriceTierSchema).min(1).max(MAX_BILLING_PRICE_TIERS).meta(fin2)
+  z37.strictObject({
+    billing_scheme: z37.literal("tiered").meta(ops8),
+    tiers_mode: z37.enum(["graduated", "volume"]).meta(ops8),
+    tiers: z37.array(BillingPriceTierSchema).min(1).max(MAX_BILLING_PRICE_TIERS).meta(fin2)
   })
 ]).meta(transient5("BillingPriceTerms"));
-var BillingRecurringPriceSchema = z35.strictObject({
+var BillingRecurringPriceSchema = z37.strictObject({
   price_id: providerId2().meta(fin2),
   product_id: providerId2().optional().meta(fin2),
-  interval: z35.enum(["day", "week", "month", "year"]).meta(ops7),
-  interval_count: z35.number().int().min(1).meta(ops7),
-  usage_type: z35.enum(["licensed", "metered"]).meta(ops7),
+  interval: z37.enum(["day", "week", "month", "year"]).meta(ops8),
+  interval_count: z37.number().int().min(1).meta(ops8),
+  usage_type: z37.enum(["licensed", "metered"]).meta(ops8),
   /** Per-unit amount; null when the price is tiered/package and its terms ride elsewhere. */
   unit_amount_minor: unsignedMinor2().nullable().meta(fin2),
   /** TASK-28: the exact price terms. Optional (additive); absent + null amount = `missing_price_terms` gap. */
@@ -8803,58 +9041,58 @@ var BillingRecurringPriceSchema = z35.strictObject({
 function collapseOrderedBillingRevisions(profiles) {
   const groups = /* @__PURE__ */ new Map();
   for (const profile of profiles) {
-    const key4 = profile.occurrence.occurrence_key;
-    const revisions = groups.get(key4) ?? /* @__PURE__ */ new Map();
+    const key6 = profile.occurrence.occurrence_key;
+    const revisions = groups.get(key6) ?? /* @__PURE__ */ new Map();
     if (!revisions.has(profile.occurrence.source_revision)) revisions.set(profile.occurrence.source_revision, profile);
-    groups.set(key4, revisions);
+    groups.set(key6, revisions);
   }
   const occurrences = /* @__PURE__ */ new Map();
   const ambiguous = [];
-  for (const [key4, revisions] of groups) {
+  for (const [key6, revisions] of groups) {
     const candidates = [...revisions.values()];
     const winners = candidates.filter((a) => candidates.every((b) => a === b || compareBillingSourceOrder(
       { source_order: a.occurrence.source_order, source_recorded_at: a.source_recorded_at },
       { source_order: b.occurrence.source_order, source_recorded_at: b.source_recorded_at }
     ) > 0));
-    if (winners.length === 1) occurrences.set(key4, winners[0]);
+    if (winners.length === 1) occurrences.set(key6, winners[0]);
     else {
-      ambiguous.push(key4);
+      ambiguous.push(key6);
       const representative = candidates.sort((a, b) => a.occurrence.source_revision < b.occurrence.source_revision ? -1 : a.occurrence.source_revision > b.occurrence.source_revision ? 1 : 0)[0];
-      occurrences.set(key4, representative);
+      occurrences.set(key6, representative);
     }
   }
   return { occurrences, ambiguous: ambiguous.sort() };
 }
 
 // scaffold/src/customers/models/billing-source-evidence.ts
-import { z as z37 } from "zod";
+import { z as z39 } from "zod";
 
 // scaffold/src/customers/models/billing-discounts.ts
-import { z as z36 } from "zod";
+import { z as z38 } from "zod";
 var fin3 = { ...DataClassification.Financial, ...ServerOnly };
-var ops8 = { ...DataClassification.Operational, ...ServerOnly };
+var ops9 = { ...DataClassification.Operational, ...ServerOnly };
 var transient6 = (id14) => ({ id: id14, "x-revturbine-schema-persistence": SchemaPersistence.Transient, "x-revturbine-schema-exposure": SchemaExposure.Internal });
-var id5 = () => z36.string().min(1).max(255);
-var at = () => z36.iso.datetime({ offset: true });
+var id5 = () => z38.string().min(1).max(255);
+var at = () => z38.iso.datetime({ offset: true });
 var amount = BillingSettlementAmountSchema.shape.amount_minor;
 var currency = BillingSettlementAmountSchema.shape.currency;
 var exponent = BillingSettlementAmountSchema.shape.currency_exponent;
-var BillingRecurringDiscountSchema = z36.strictObject({
+var BillingRecurringDiscountSchema = z38.strictObject({
   discount_id: id5().meta(fin3),
-  recurrence: z36.enum(["recurring", "invoice_only"]).meta(ops8),
+  recurrence: z38.enum(["recurring", "invoice_only"]).meta(ops9),
   item_id: id5().nullable().meta(fin3),
-  product_ids: z36.array(id5()).max(MAX_BILLING_PROFILE_LIST).nullable().meta(fin3),
-  starts_at: at().meta(ops8),
-  ends_at: at().nullable().meta(ops8),
-  value: z36.discriminatedUnion("kind", [
-    z36.strictObject({ kind: z36.literal("percentage").meta(ops8), percent: z36.string().regex(/^(0|[1-9][0-9]?|100)(\.[0-9]{1,12})?$/).meta(fin3) }),
-    z36.strictObject({
-      kind: z36.literal("fixed").meta(ops8),
+  product_ids: z38.array(id5()).max(MAX_BILLING_PROFILE_LIST).nullable().meta(fin3),
+  starts_at: at().meta(ops9),
+  ends_at: at().nullable().meta(ops9),
+  value: z38.discriminatedUnion("kind", [
+    z38.strictObject({ kind: z38.literal("percentage").meta(ops9), percent: z38.string().regex(/^(0|[1-9][0-9]?|100)(\.[0-9]{1,12})?$/).meta(fin3) }),
+    z38.strictObject({
+      kind: z38.literal("fixed").meta(ops9),
       amount_minor: amount,
       currency,
       currency_exponent: exponent,
-      allocations: z36.array(z36.strictObject({ item_id: id5().meta(fin3), amount_minor: amount })).max(MAX_BILLING_PROFILE_LIST).nullable().meta(fin3),
-      allocations_coverage: z36.enum(["complete", "partial"]).meta(ops8)
+      allocations: z38.array(z38.strictObject({ item_id: id5().meta(fin3), amount_minor: amount })).max(MAX_BILLING_PROFILE_LIST).nullable().meta(fin3),
+      allocations_coverage: z38.enum(["complete", "partial"]).meta(ops9)
     })
   ]).meta(fin3)
 }).superRefine((d, ctx) => {
@@ -8869,9 +9107,9 @@ var BillingRecurringDiscountSchema = z36.strictObject({
     if (d.item_id !== null) ctx.addIssue({ code: "custom", path: ["value", "allocations"], message: "item discounts do not carry subscription allocations" });
   }
 }).meta(transient6("BillingRecurringDiscount"));
-var BillingRecurringDiscountTermsSchema = z36.strictObject({
+var BillingRecurringDiscountTermsSchema = z38.strictObject({
   ...BillingRecurringDiscountSchema.shape,
-  value: z36.discriminatedUnion("kind", [
+  value: z38.discriminatedUnion("kind", [
     BillingRecurringDiscountSchema.shape.value.options[0],
     BillingRecurringDiscountSchema.shape.value.options[1].omit({ allocations: true, allocations_coverage: true })
   ]).meta(fin3)
@@ -8882,48 +9120,48 @@ var BillingRecurringDiscountTermsSchema = z36.strictObject({
 
 // scaffold/src/customers/models/billing-source-evidence.ts
 var fin4 = { ...DataClassification.Financial, ...ServerOnly };
-var ops9 = { ...DataClassification.Operational, ...ServerOnly };
+var ops10 = { ...DataClassification.Operational, ...ServerOnly };
 var transient7 = (id14) => ({ id: id14, "x-revturbine-schema-persistence": SchemaPersistence.Transient, "x-revturbine-schema-exposure": SchemaExposure.Internal });
-var id6 = () => z37.string().min(1).max(255).meta(fin4);
-var at2 = () => z37.iso.datetime({ offset: true }).meta(ops9);
-var observed = { source: BillingSourceScopeSchema.meta(ops9), observed_at: at2() };
-var BillingEvidenceProvenanceSchema = z37.discriminatedUnion("kind", [
-  z37.strictObject({
+var id6 = () => z39.string().min(1).max(255).meta(fin4);
+var at2 = () => z39.iso.datetime({ offset: true }).meta(ops10);
+var observed = { source: BillingSourceScopeSchema.meta(ops10), observed_at: at2() };
+var BillingEvidenceProvenanceSchema = z39.discriminatedUnion("kind", [
+  z39.strictObject({
     ...observed,
-    kind: z37.literal("event_snapshot").meta(ops9),
+    kind: z39.literal("event_snapshot").meta(ops10),
     event_id: id6(),
     source_recorded_at: at2(),
     /** BUG-709: the provider event type; with `payload_style` it lets a capture transition be dated by the event that proved it. Absent on facts retained before this field. */
-    event_type: z37.string().min(1).max(128).optional().meta(ops9),
+    event_type: z39.string().min(1).max(128).optional().meta(ops10),
     /** `snapshot` = the provider's original full event; `thin` = an id-only notification whose `created` is a retrieval time. Absent = legacy-unmarked. */
-    payload_style: z37.enum(["snapshot", "thin"]).optional().meta(ops9)
+    payload_style: z39.enum(["snapshot", "thin"]).optional().meta(ops10)
   }),
-  z37.strictObject({ ...observed, kind: z37.literal("retrieved_snapshot").meta(ops9), retrieved_at: at2() })
+  z39.strictObject({ ...observed, kind: z39.literal("retrieved_snapshot").meta(ops10), retrieved_at: at2() })
 ]).superRefine((p, ctx) => {
   const captured = p.kind === "event_snapshot" ? p.source_recorded_at : p.retrieved_at;
   if (compareValidatedBillingInstants(captured, p.observed_at) > 0) ctx.addIssue({ code: "custom", message: "source evidence cannot be observed before its capture" });
 }).meta(transient7("BillingEvidenceProvenance"));
-var gap = z37.enum(["not_hydrated", "page_limit", "unavailable_history", "unresolved_reference", "unresolved_allocation", "provider_failure"]);
-var BillingComponentEvidenceSchema = z37.discriminatedUnion("coverage", [
-  z37.strictObject({ coverage: z37.literal("unknown").meta(ops9), reason: gap.meta(ops9) }),
-  z37.strictObject({ coverage: z37.literal("partial").meta(ops9), reason: gap.meta(ops9), provenance: BillingEvidenceProvenanceSchema.meta(ops9) }),
-  z37.strictObject({ coverage: z37.literal("complete").meta(ops9), provenance: BillingEvidenceProvenanceSchema.meta(ops9) })
+var gap = z39.enum(["not_hydrated", "page_limit", "unavailable_history", "unresolved_reference", "unresolved_allocation", "provider_failure"]);
+var BillingComponentEvidenceSchema = z39.discriminatedUnion("coverage", [
+  z39.strictObject({ coverage: z39.literal("unknown").meta(ops10), reason: gap.meta(ops10) }),
+  z39.strictObject({ coverage: z39.literal("partial").meta(ops10), reason: gap.meta(ops10), provenance: BillingEvidenceProvenanceSchema.meta(ops10) }),
+  z39.strictObject({ coverage: z39.literal("complete").meta(ops10), provenance: BillingEvidenceProvenanceSchema.meta(ops10) })
 ]).meta(transient7("BillingComponentEvidence"));
-var BillingDiscountEvidenceSchema = z37.discriminatedUnion("coverage", [
-  z37.strictObject({
-    coverage: z37.literal("unknown").meta(ops9),
+var BillingDiscountEvidenceSchema = z39.discriminatedUnion("coverage", [
+  z39.strictObject({
+    coverage: z39.literal("unknown").meta(ops10),
     discount_id: id6().optional().meta(fin4),
-    reference: z37.strictObject({ kind: z37.enum(["discount", "coupon", "promotion_code"]).meta(ops9), id: id6() }).optional().meta(fin4),
-    reason: gap.meta(ops9)
+    reference: z39.strictObject({ kind: z39.enum(["discount", "coupon", "promotion_code"]).meta(ops10), id: id6() }).optional().meta(fin4),
+    reason: gap.meta(ops10)
   }),
-  z37.strictObject({
-    coverage: z37.literal("known").meta(ops9),
+  z39.strictObject({
+    coverage: z39.literal("known").meta(ops10),
     terms: BillingRecurringDiscountTermsSchema.meta(fin4),
-    provenance: BillingEvidenceProvenanceSchema.meta(ops9),
+    provenance: BillingEvidenceProvenanceSchema.meta(ops10),
     /** Applied evidence has its own knowledge time and amount, separate from face terms. */
-    applied: z37.discriminatedUnion("coverage", [
-      z37.strictObject({ coverage: z37.literal("unknown").meta(ops9), reason: gap.meta(ops9) }),
-      z37.strictObject({ coverage: z37.literal("known").meta(ops9), discount: BillingRecurringDiscountSchema.meta(fin4), provenance: BillingEvidenceProvenanceSchema.meta(ops9) })
+    applied: z39.discriminatedUnion("coverage", [
+      z39.strictObject({ coverage: z39.literal("unknown").meta(ops10), reason: gap.meta(ops10) }),
+      z39.strictObject({ coverage: z39.literal("known").meta(ops10), discount: BillingRecurringDiscountSchema.meta(fin4), provenance: BillingEvidenceProvenanceSchema.meta(ops10) })
     ]).meta(fin4)
   })
 ]).superRefine((d, ctx) => {
@@ -8942,9 +9180,9 @@ var BillingDiscountEvidenceSchema = z37.discriminatedUnion("coverage", [
     if (a.value.currency !== t.value.currency || a.value.currency_exponent !== t.value.currency_exponent || BigInt(a.value.amount_minor) > BigInt(t.value.amount_minor)) fail("applied fixed amount must share face currency and not exceed face amount");
   } else if (a.value.kind === "percentage" && t.value.kind === "percentage" && a.value.percent !== t.value.percent) fail("applied percentage differs from face terms");
 }).meta(transient7("BillingDiscountEvidence"));
-var orderedDiscounts = z37.strictObject({
-  evidence: BillingComponentEvidenceSchema.meta(ops9),
-  ordered: z37.array(BillingDiscountEvidenceSchema).max(MAX_BILLING_PROFILE_LIST).meta(fin4)
+var orderedDiscounts = z39.strictObject({
+  evidence: BillingComponentEvidenceSchema.meta(ops10),
+  ordered: z39.array(BillingDiscountEvidenceSchema).max(MAX_BILLING_PROFILE_LIST).meta(fin4)
 }).superRefine((e, ctx) => {
   const ids = e.ordered.map((d) => d.coverage === "known" ? `discount:${d.terms.discount_id}` : d.reference ? `${d.reference.kind}:${d.reference.id}` : `discount:${d.discount_id}`);
   if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", path: ["ordered"], message: "discount references are unique in application order" });
@@ -8954,46 +9192,46 @@ function deriveBillingScheduleComponentKey(input) {
   if (!Number.isSafeInteger(input.position) || input.position < 0) throw new Error("component position must be a non-negative safe integer");
   return `${input.phase_occurrence_key}#rev=${encodeURIComponent(input.source_revision)}/component=${input.position}`;
 }
-var BillingSourceComponentIdentitySchema = z37.discriminatedUnion("kind", [
-  z37.strictObject({ kind: z37.literal("subscription_item").meta(ops9), item_id: id6() }),
-  z37.strictObject({
-    kind: z37.literal("schedule_component").meta(ops9),
-    phase_occurrence_key: z37.string().min(1).max(512).meta(ops9),
-    source_revision: id6().meta(ops9),
-    position: z37.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).meta(ops9),
-    component_key: z37.string().min(1).max(4096).meta(ops9)
+var BillingSourceComponentIdentitySchema = z39.discriminatedUnion("kind", [
+  z39.strictObject({ kind: z39.literal("subscription_item").meta(ops10), item_id: id6() }),
+  z39.strictObject({
+    kind: z39.literal("schedule_component").meta(ops10),
+    phase_occurrence_key: z39.string().min(1).max(512).meta(ops10),
+    source_revision: id6().meta(ops10),
+    position: z39.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).meta(ops10),
+    component_key: z39.string().min(1).max(4096).meta(ops10)
   })
 ]).superRefine((identity3, ctx) => {
   if (identity3.kind === "schedule_component" && Number.isSafeInteger(identity3.position) && identity3.position >= 0 && identity3.component_key !== deriveBillingScheduleComponentKey(identity3)) ctx.addIssue({ code: "custom", path: ["component_key"], message: "component key must bind the phase occurrence, source revision and source position" });
 }).meta(transient7("BillingSourceComponentIdentity"));
-var BillingSourceComponentObservationSchema = z37.strictObject({
-  identity: BillingSourceComponentIdentitySchema.meta(ops9),
-  quantity: z37.number().int().nonnegative().nullable().meta(fin4),
-  provenance: BillingEvidenceProvenanceSchema.meta(ops9),
-  price: z37.discriminatedUnion("coverage", [
-    z37.strictObject({ coverage: z37.literal("unknown").meta(ops9), price_id: id6().nullable().meta(fin4), reason: gap.meta(ops9) }),
-    z37.strictObject({
-      coverage: z37.literal("known").meta(ops9),
+var BillingSourceComponentObservationSchema = z39.strictObject({
+  identity: BillingSourceComponentIdentitySchema.meta(ops10),
+  quantity: z39.number().int().nonnegative().nullable().meta(fin4),
+  provenance: BillingEvidenceProvenanceSchema.meta(ops10),
+  price: z39.discriminatedUnion("coverage", [
+    z39.strictObject({ coverage: z39.literal("unknown").meta(ops10), price_id: id6().nullable().meta(fin4), reason: gap.meta(ops10) }),
+    z39.strictObject({
+      coverage: z39.literal("known").meta(ops10),
       price: BillingRecurringPriceSchema.meta(fin4),
       currency: BillingSettlementAmountSchema.shape.currency,
       currency_exponent: BillingSettlementAmountSchema.shape.currency_exponent,
-      provenance: BillingEvidenceProvenanceSchema.meta(ops9)
+      provenance: BillingEvidenceProvenanceSchema.meta(ops10)
     })
   ]).meta(fin4),
   discounts: orderedDiscounts.optional().meta(fin4)
 }).meta(transient7("BillingSourceComponentObservation"));
-var BillingSourceEvidenceSchema = z37.strictObject({
-  items: BillingComponentEvidenceSchema.meta(ops9),
-  prices: BillingComponentEvidenceSchema.meta(ops9),
+var BillingSourceEvidenceSchema = z39.strictObject({
+  items: BillingComponentEvidenceSchema.meta(ops10),
+  prices: BillingComponentEvidenceSchema.meta(ops10),
   discounts: orderedDiscounts.meta(fin4),
-  phases: BillingComponentEvidenceSchema.optional().meta(ops9),
-  components: z37.array(BillingSourceComponentObservationSchema).max(MAX_BILLING_PROFILE_LIST).optional().meta(fin4)
+  phases: BillingComponentEvidenceSchema.optional().meta(ops10),
+  components: z39.array(BillingSourceComponentObservationSchema).max(MAX_BILLING_PROFILE_LIST).optional().meta(fin4)
 }).superRefine((e, ctx) => {
   const ids = e.components?.map((c) => c.identity.kind === "subscription_item" ? `item:${c.identity.item_id}` : `component:${c.identity.component_key}`) ?? [];
   if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", path: ["components"], message: "source component identities are unique" });
 }).meta(transient7("BillingSourceEvidence"));
 var BillingSourceObservationEvidenceSchema = BillingSourceEvidenceSchema.safeExtend({
-  components: z37.array(BillingSourceComponentObservationSchema).max(MAX_BILLING_PROFILE_LIST).meta(fin4)
+  components: z39.array(BillingSourceComponentObservationSchema).max(MAX_BILLING_PROFILE_LIST).meta(fin4)
 }).meta(transient7("BillingSourceObservationEvidence"));
 function billingEvidenceProvenances(e) {
   const components = [e.items, e.prices, e.discounts.evidence, ...e.phases ? [e.phases] : []];
@@ -9015,23 +9253,23 @@ function billingEvidenceProvenances(e) {
 }
 
 // scaffold/src/customers/models/billing-invoice-evidence.ts
-import { z as z38 } from "zod";
+import { z as z40 } from "zod";
 var fin5 = { ...DataClassification.Financial, ...ServerOnly };
-var ops10 = { ...DataClassification.Operational, ...ServerOnly };
+var ops11 = { ...DataClassification.Operational, ...ServerOnly };
 var transient8 = (id14) => ({ id: id14, "x-revturbine-schema-persistence": SchemaPersistence.Transient, "x-revturbine-schema-exposure": SchemaExposure.Internal });
-var id7 = () => z38.string().min(1).max(255).meta(fin5);
-var at3 = () => z38.iso.datetime({ offset: true }).meta(ops10);
-var signedMinor = () => z38.string().regex(/^-?(0|[1-9][0-9]*)$/).max(40).meta(fin5);
+var id7 = () => z40.string().min(1).max(255).meta(fin5);
+var at3 = () => z40.iso.datetime({ offset: true }).meta(ops11);
+var signedMinor = () => z40.string().regex(/^-?(0|[1-9][0-9]*)$/).max(40).meta(fin5);
 var unsignedMinor3 = () => BillingSettlementAmountSchema.shape.amount_minor.meta(fin5);
-var decimal = () => z38.string().regex(/^(0|[1-9][0-9]*)(\.[0-9]{1,12})?$/).max(64).meta(fin5);
-var count3 = () => z38.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).meta(ops10);
+var decimal = () => z40.string().regex(/^(0|[1-9][0-9]*)(\.[0-9]{1,12})?$/).max(64).meta(fin5);
+var count4 = () => z40.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).meta(ops11);
 var currency2 = {
   currency: BillingSettlementAmountSchema.shape.currency.nullable().meta(fin5),
   currency_exponent: BillingSettlementAmountSchema.shape.currency_exponent.nullable().meta(fin5)
 };
 var gap2 = BillingComponentEvidenceSchema.options[0].shape.reason;
-var status2 = z38.enum(["draft", "open", "paid", "uncollectible", "void"]);
-var taxabilityReason = z38.enum([
+var status2 = z40.enum(["draft", "open", "paid", "uncollectible", "void"]);
+var taxabilityReason = z40.enum([
   "customer_exempt",
   "not_available",
   "not_collecting",
@@ -9051,17 +9289,17 @@ var taxabilityReason = z38.enum([
 ]);
 var MAX_BILLING_INVOICE_PAGES = 12;
 var MAX_BILLING_INVOICE_OBSERVATION_ENTRIES = MAX_BILLING_PROFILE_LIST;
-var observedList = (entry) => z38.strictObject({
-  evidence: BillingComponentEvidenceSchema.meta(ops10),
-  data: z38.array(entry).max(MAX_BILLING_PROFILE_LIST).meta(fin5)
+var observedList = (entry) => z40.strictObject({
+  evidence: BillingComponentEvidenceSchema.meta(ops11),
+  data: z40.array(entry).max(MAX_BILLING_PROFILE_LIST).meta(fin5)
 }).superRefine((list, ctx) => {
   if (list.evidence.coverage === "unknown" && list.data.length !== 0) ctx.addIssue({ code: "custom", path: ["data"], message: "unknown list cannot contain observed entries; retain the prefix as partial" });
 });
 var billingObservedPages = (entry) => observedList(entry).safeExtend({
-  pages_fetched: count3().max(MAX_BILLING_INVOICE_PAGES).meta(ops10),
-  has_more: z38.boolean().nullable().meta(ops10),
-  next_cursor: id7().nullable().meta(ops10),
-  total_count: count3().nullable().meta(ops10)
+  pages_fetched: count4().max(MAX_BILLING_INVOICE_PAGES).meta(ops11),
+  has_more: z40.boolean().nullable().meta(ops11),
+  next_cursor: id7().nullable().meta(ops11),
+  total_count: count4().nullable().meta(ops11)
 }).superRefine((list, ctx) => {
   const fail = (message2) => ctx.addIssue({ code: "custom", message: message2 });
   if (list.evidence.coverage === "unknown" && (list.pages_fetched !== 0 || list.has_more !== null || list.next_cursor !== null || list.total_count !== null)) fail("unknown pages cannot assert pagination evidence");
@@ -9070,39 +9308,39 @@ var billingObservedPages = (entry) => observedList(entry).safeExtend({
   if (list.data.length > 0 && list.pages_fetched === 0) fail("an observed prefix requires a captured page");
   if (list.total_count !== null && (list.total_count < list.data.length || list.evidence.coverage === "complete" && list.total_count !== list.data.length)) fail("reported count must agree with retained invoice-side page evidence");
 });
-var taxes = observedList(z38.strictObject({
+var taxes = observedList(z40.strictObject({
   amount_minor: signedMinor().nullable().meta(fin5),
-  tax_behavior: z38.enum(["inclusive", "exclusive"]).nullable().meta(ops10),
+  tax_behavior: z40.enum(["inclusive", "exclusive"]).nullable().meta(ops11),
   tax_rate_id: id7().nullable().meta(fin5),
   taxable_amount_minor: signedMinor().nullable().meta(fin5),
-  taxability_reason: taxabilityReason.nullable().meta(ops10)
+  taxability_reason: taxabilityReason.nullable().meta(ops11)
 }));
-var discounts = observedList(z38.strictObject({ discount_id: id7(), amount_minor: signedMinor().nullable().meta(fin5) }));
-var pretaxCredits = observedList(z38.strictObject({
-  type: z38.enum(["discount", "credit_balance_transaction"]).meta(ops10),
+var discounts = observedList(z40.strictObject({ discount_id: id7(), amount_minor: signedMinor().nullable().meta(fin5) }));
+var pretaxCredits = observedList(z40.strictObject({
+  type: z40.enum(["discount", "credit_balance_transaction"]).meta(ops11),
   reference_id: id7(),
   amount_minor: signedMinor().nullable().meta(fin5)
 }));
-var creditedItems = z38.strictObject({ invoice_id: id7(), invoice_line_ids: z38.array(id7()).max(MAX_BILLING_PROFILE_LIST).meta(fin5) });
-var parentCommon = { proration: z38.boolean().nullable().meta(ops10), credited_items: creditedItems.nullable().meta(fin5) };
-var parent = z38.discriminatedUnion("type", [
-  z38.strictObject({ type: z38.literal("invoice_item_details").meta(ops10), invoice_item_id: id7().nullable().meta(fin5), subscription_id: id7().nullable().meta(fin5), ...parentCommon }),
-  z38.strictObject({ type: z38.literal("subscription_item_details").meta(ops10), subscription_item_id: id7().nullable().meta(fin5), invoice_item_id: id7().nullable().meta(fin5), subscription_id: id7().nullable().meta(fin5), ...parentCommon })
+var creditedItems = z40.strictObject({ invoice_id: id7(), invoice_line_ids: z40.array(id7()).max(MAX_BILLING_PROFILE_LIST).meta(fin5) });
+var parentCommon = { proration: z40.boolean().nullable().meta(ops11), credited_items: creditedItems.nullable().meta(fin5) };
+var parent = z40.discriminatedUnion("type", [
+  z40.strictObject({ type: z40.literal("invoice_item_details").meta(ops11), invoice_item_id: id7().nullable().meta(fin5), subscription_id: id7().nullable().meta(fin5), ...parentCommon }),
+  z40.strictObject({ type: z40.literal("subscription_item_details").meta(ops11), subscription_item_id: id7().nullable().meta(fin5), invoice_item_id: id7().nullable().meta(fin5), subscription_id: id7().nullable().meta(fin5), ...parentCommon })
 ]);
-var BillingInvoiceHeaderObservationSchema = z38.strictObject({
-  provenance: BillingEvidenceProvenanceSchema.meta(ops10),
-  api_version: z38.string().min(1).max(128).nullable().meta(ops10),
+var BillingInvoiceHeaderObservationSchema = z40.strictObject({
+  provenance: BillingEvidenceProvenanceSchema.meta(ops11),
+  api_version: z40.string().min(1).max(128).nullable().meta(ops11),
   subscription_id: id7().nullable().meta(fin5),
-  status: status2.nullable().meta(ops10),
-  previous_status: status2.nullable().meta(ops10),
-  collection_method: z38.enum(["charge_automatically", "send_invoice"]).nullable().meta(ops10),
+  status: status2.nullable().meta(ops11),
+  previous_status: status2.nullable().meta(ops11),
+  collection_method: z40.enum(["charge_automatically", "send_invoice"]).nullable().meta(ops11),
   ...currency2,
-  created_at: at3().nullable().meta(ops10),
-  due_at: at3().nullable().meta(ops10),
-  finalized_at: at3().nullable().meta(ops10),
-  paid_at: at3().nullable().meta(ops10),
-  voided_at: at3().nullable().meta(ops10),
-  marked_uncollectible_at: at3().nullable().meta(ops10),
+  created_at: at3().nullable().meta(ops11),
+  due_at: at3().nullable().meta(ops11),
+  finalized_at: at3().nullable().meta(ops11),
+  paid_at: at3().nullable().meta(ops11),
+  voided_at: at3().nullable().meta(ops11),
+  marked_uncollectible_at: at3().nullable().meta(ops11),
   subtotal_minor: signedMinor().nullable().meta(fin5),
   subtotal_excluding_tax_minor: signedMinor().nullable().meta(fin5),
   total_minor: signedMinor().nullable().meta(fin5),
@@ -9121,27 +9359,27 @@ var BillingInvoiceHeaderObservationSchema = z38.strictObject({
 }).superRefine((header2, ctx) => {
   if (header2.provenance.kind === "retrieved_snapshot" && header2.previous_status !== null) ctx.addIssue({ code: "custom", path: ["previous_status"], message: "current invoice retrieval does not supply previous event status" });
 }).meta(transient8("BillingInvoiceHeaderObservation"));
-var BillingInvoiceLineObservationSchema = z38.strictObject({
+var BillingInvoiceLineObservationSchema = z40.strictObject({
   line_id: id7(),
   invoice_id: id7(),
-  provenance: BillingEvidenceProvenanceSchema.meta(ops10),
+  provenance: BillingEvidenceProvenanceSchema.meta(ops11),
   ...currency2,
   amount_minor: signedMinor().nullable().meta(fin5),
   subtotal_minor: signedMinor().nullable().meta(fin5),
-  quantity: count3().nullable().meta(fin5),
+  quantity: count4().nullable().meta(fin5),
   quantity_decimal: decimal().nullable().meta(fin5),
-  period_start_at: at3().nullable().meta(ops10),
-  period_end_at: at3().nullable().meta(ops10),
+  period_start_at: at3().nullable().meta(ops11),
+  period_end_at: at3().nullable().meta(ops11),
   parent: parent.nullable().meta(fin5),
-  pricing: z38.strictObject({
-    type: z38.literal("price_details").meta(ops10),
+  pricing: z40.strictObject({
+    type: z40.literal("price_details").meta(ops11),
     price_id: id7().nullable().meta(fin5),
     product_id: id7().nullable().meta(fin5),
     unit_amount_decimal: decimal().nullable().meta(fin5)
   }).nullable().meta(fin5),
   /** Bare references do not establish recurrence; known recurring terms reuse the existing contract. */
   price: BillingSourceComponentObservationSchema.shape.price.meta(fin5),
-  discountable: z38.boolean().nullable().meta(ops10),
+  discountable: z40.boolean().nullable().meta(ops11),
   discounts: discounts.meta(fin5),
   taxes: taxes.meta(fin5),
   pretax_credits: pretaxCredits.meta(fin5)
@@ -9153,32 +9391,32 @@ var BillingInvoiceLineObservationSchema = z38.strictObject({
   const credited = line2.parent?.credited_items?.invoice_line_ids ?? [];
   if (new Set(credited).size !== credited.length) ctx.addIssue({ code: "custom", path: ["parent", "credited_items"], message: "credited invoice line references must be unique" });
 }).meta(transient8("BillingInvoiceLineObservation"));
-var BillingInvoicePaymentObservationSchema = z38.strictObject({
+var BillingInvoicePaymentObservationSchema = z40.strictObject({
   invoice_payment_id: id7(),
   invoice_id: id7(),
-  provenance: BillingEvidenceProvenanceSchema.meta(ops10),
-  payment: z38.discriminatedUnion("type", [
-    z38.strictObject({ type: z38.literal("payment_intent").meta(ops10), payment_id: id7() }),
-    z38.strictObject({ type: z38.literal("charge").meta(ops10), payment_id: id7() }),
-    z38.strictObject({ type: z38.literal("payment_record").meta(ops10), payment_id: id7() }),
-    z38.strictObject({ type: z38.literal("unknown").meta(ops10), reason: gap2.meta(ops10) })
+  provenance: BillingEvidenceProvenanceSchema.meta(ops11),
+  payment: z40.discriminatedUnion("type", [
+    z40.strictObject({ type: z40.literal("payment_intent").meta(ops11), payment_id: id7() }),
+    z40.strictObject({ type: z40.literal("charge").meta(ops11), payment_id: id7() }),
+    z40.strictObject({ type: z40.literal("payment_record").meta(ops11), payment_id: id7() }),
+    z40.strictObject({ type: z40.literal("unknown").meta(ops11), reason: gap2.meta(ops11) })
   ]).meta(fin5),
-  status: z38.enum(["open", "paid", "canceled"]).nullable().meta(ops10),
-  is_default: z38.boolean().nullable().meta(ops10),
+  status: z40.enum(["open", "paid", "canceled"]).nullable().meta(ops11),
+  is_default: z40.boolean().nullable().meta(ops11),
   ...currency2,
   amount_requested_minor: unsignedMinor3().nullable().meta(fin5),
   amount_paid_minor: unsignedMinor3().nullable().meta(fin5),
-  created_at: at3().nullable().meta(ops10),
-  paid_at: at3().nullable().meta(ops10),
-  canceled_at: at3().nullable().meta(ops10)
+  created_at: at3().nullable().meta(ops11),
+  paid_at: at3().nullable().meta(ops11),
+  canceled_at: at3().nullable().meta(ops11)
 }).meta(transient8("BillingInvoicePaymentObservation"));
 var eventPayment = BillingInvoicePaymentObservationSchema.safeExtend({
-  provenance: BillingEvidenceProvenanceSchema.options[0].meta(ops10)
+  provenance: BillingEvidenceProvenanceSchema.options[0].meta(ops11)
 }).superRefine((payment, ctx) => {
   const parsed = BillingEvidenceProvenanceSchema.safeParse(payment.provenance);
   if (!parsed.success) for (const issue3 of parsed.error.issues) ctx.addIssue({ ...issue3, path: ["provenance", ...issue3.path] });
 });
-var BillingInvoiceSourceEvidenceSchema = z38.strictObject({
+var BillingInvoiceSourceEvidenceSchema = z40.strictObject({
   header: BillingInvoiceHeaderObservationSchema.meta(fin5),
   lines: billingObservedPages(BillingInvoiceLineObservationSchema).meta(fin5),
   payments: billingObservedPages(BillingInvoicePaymentObservationSchema).meta(fin5),
@@ -9213,12 +9451,12 @@ function billingInvoiceEvidenceProvenances(e) {
 }
 
 // scaffold/src/customers/models/billing-payment-evidence.ts
-import { z as z39 } from "zod";
+import { z as z41 } from "zod";
 var fin6 = { ...DataClassification.Financial, ...ServerOnly };
-var ops11 = { ...DataClassification.Operational, ...ServerOnly };
+var ops12 = { ...DataClassification.Operational, ...ServerOnly };
 var transient9 = (id14) => ({ id: id14, "x-revturbine-schema-persistence": SchemaPersistence.Transient, "x-revturbine-schema-exposure": SchemaExposure.Internal });
-var id8 = () => z39.string().min(1).max(255).meta(fin6);
-var at4 = () => z39.iso.datetime({ offset: true }).meta(ops11);
+var id8 = () => z41.string().min(1).max(255).meta(fin6);
+var at4 = () => z41.iso.datetime({ offset: true }).meta(ops12);
 var minor = () => BillingSettlementAmountSchema.shape.amount_minor.nullable().meta(fin6);
 var currency3 = {
   currency: BillingSettlementAmountSchema.shape.currency.nullable().meta(fin6),
@@ -9227,51 +9465,51 @@ var currency3 = {
 var common2 = {
   object_id: id8(),
   customer_ref: id8().nullable().meta(fin6),
-  provenance: BillingEvidenceProvenanceSchema.meta(ops11),
-  api_version: z39.string().min(1).max(128).nullable().meta(ops11),
-  created_at: at4().nullable().meta(ops11),
-  gaps: z39.array(BillingComponentEvidenceSchema.options[0].shape.reason).max(MAX_BILLING_PROFILE_LIST).meta(ops11)
+  provenance: BillingEvidenceProvenanceSchema.meta(ops12),
+  api_version: z41.string().min(1).max(128).nullable().meta(ops12),
+  created_at: at4().nullable().meta(ops12),
+  gaps: z41.array(BillingComponentEvidenceSchema.options[0].shape.reason).max(MAX_BILLING_PROFILE_LIST).meta(ops12)
 };
 var connect = {
   on_behalf_of: id8().nullable().meta(fin6),
   transfer_destination: id8().nullable().meta(fin6)
 };
-var BillingChargeObservationSchema = z39.strictObject({
+var BillingChargeObservationSchema = z41.strictObject({
   ...common2,
-  object_type: z39.literal("charge").meta(ops11),
+  object_type: z41.literal("charge").meta(ops12),
   ...currency3,
   ...connect,
   amount_minor: minor(),
   amount_captured_minor: minor(),
   amount_refunded_minor: minor(),
-  paid: z39.boolean().nullable().meta(ops11),
-  captured: z39.boolean().nullable().meta(ops11),
-  refunded: z39.boolean().nullable().meta(ops11),
-  disputed: z39.boolean().nullable().meta(ops11),
-  status: z39.enum(["succeeded", "pending", "failed"]).nullable().meta(ops11),
+  paid: z41.boolean().nullable().meta(ops12),
+  captured: z41.boolean().nullable().meta(ops12),
+  refunded: z41.boolean().nullable().meta(ops12),
+  disputed: z41.boolean().nullable().meta(ops12),
+  status: z41.enum(["succeeded", "pending", "failed"]).nullable().meta(ops12),
   payment_intent_id: id8().nullable().meta(fin6),
   balance_transaction_id: id8().nullable().meta(fin6),
   failure_balance_transaction_id: id8().nullable().meta(fin6),
   source_transfer_id: id8().nullable().meta(fin6)
 }).meta(transient9("BillingChargeObservation"));
-var BillingPaymentIntentObservationSchema = z39.strictObject({
+var BillingPaymentIntentObservationSchema = z41.strictObject({
   ...common2,
-  object_type: z39.literal("payment_intent").meta(ops11),
+  object_type: z41.literal("payment_intent").meta(ops12),
   ...currency3,
   ...connect,
   amount_requested_minor: minor(),
   amount_received_minor: minor(),
   amount_capturable_minor: minor(),
-  status: z39.enum(["requires_payment_method", "requires_confirmation", "requires_action", "processing", "requires_capture", "canceled", "succeeded"]).nullable().meta(ops11),
-  capture_method: z39.enum(["automatic", "automatic_async", "manual"]).nullable().meta(ops11),
-  canceled_at: at4().nullable().meta(ops11),
-  cancellation_reason: z39.enum(["abandoned", "automatic", "duplicate", "expired", "failed_invoice", "fraudulent", "requested_by_customer", "void_invoice"]).nullable().meta(ops11),
+  status: z41.enum(["requires_payment_method", "requires_confirmation", "requires_action", "processing", "requires_capture", "canceled", "succeeded"]).nullable().meta(ops12),
+  capture_method: z41.enum(["automatic", "automatic_async", "manual"]).nullable().meta(ops12),
+  canceled_at: at4().nullable().meta(ops12),
+  cancellation_reason: z41.enum(["abandoned", "automatic", "duplicate", "expired", "failed_invoice", "fraudulent", "requested_by_customer", "void_invoice"]).nullable().meta(ops12),
   latest_charge_id: id8().nullable().meta(fin6)
 }).meta(transient9("BillingPaymentIntentObservation"));
-var recordAmount = z39.strictObject({ ...currency3, amount_minor: minor() });
-var BillingPaymentRecordObservationSchema = z39.strictObject({
+var recordAmount = z41.strictObject({ ...currency3, amount_minor: minor() });
+var BillingPaymentRecordObservationSchema = z41.strictObject({
   ...common2,
-  object_type: z39.literal("payment_record").meta(ops11),
+  object_type: z41.literal("payment_record").meta(ops12),
   amount: recordAmount.meta(fin6),
   amount_requested: recordAmount.meta(fin6),
   amount_authorized: recordAmount.meta(fin6),
@@ -9281,12 +9519,12 @@ var BillingPaymentRecordObservationSchema = z39.strictObject({
   amount_refunded: recordAmount.meta(fin6),
   application_id: id8().nullable().meta(fin6),
   latest_payment_attempt_record_id: id8().nullable().meta(fin6),
-  reported_by: z39.enum(["self", "stripe"]).nullable().meta(ops11),
-  processor_type: z39.literal("custom").nullable().meta(ops11)
+  reported_by: z41.enum(["self", "stripe"]).nullable().meta(ops12),
+  processor_type: z41.literal("custom").nullable().meta(ops12)
 }).meta(transient9("BillingPaymentRecordObservation"));
-var header = z39.discriminatedUnion("object_type", [BillingPaymentIntentObservationSchema, BillingChargeObservationSchema, BillingPaymentRecordObservationSchema]);
-var subject = z39.strictObject({ type: z39.enum(["payment_intent", "charge", "payment_record"]).meta(ops11), id: id8() });
-var BillingPaymentSourceEvidenceSchema = z39.strictObject({
+var header = z41.discriminatedUnion("object_type", [BillingPaymentIntentObservationSchema, BillingChargeObservationSchema, BillingPaymentRecordObservationSchema]);
+var subject = z41.strictObject({ type: z41.enum(["payment_intent", "charge", "payment_record"]).meta(ops12), id: id8() });
+var BillingPaymentSourceEvidenceSchema = z41.strictObject({
   header: header.meta(fin6),
   linked_charge: BillingChargeObservationSchema.optional().meta(fin6),
   allocations: billingObservedPages(BillingInvoicePaymentObservationSchema).safeExtend({ subject: subject.meta(fin6) }).meta(fin6)
@@ -9327,7 +9565,7 @@ function billingPaymentEvidenceProvenances(e) {
 
 // scaffold/src/customers/models/billing-profiles.ts
 var fin7 = { ...DataClassification.Financial, ...ServerOnly };
-var ops12 = { ...DataClassification.Operational, ...ServerOnly };
+var ops13 = { ...DataClassification.Operational, ...ServerOnly };
 var transient10 = (id14) => ({
   id: id14,
   "x-revturbine-schema-persistence": SchemaPersistence.Transient,
@@ -9338,33 +9576,33 @@ var BILLING_OCCURRENCE_IDENTITY_VERSION = 2;
 var LEGACY_BILLING_OCCURRENCE_IDENTITY_VERSION = 1;
 var BILLING_OCCURRENCE_KEY_PREFIX = "bo2";
 var BILLING_ENVIRONMENT_OCCURRENCE_KEY_PREFIX = "bo2e1";
-var isoDateTime = () => z40.iso.datetime({ offset: true });
-var providerId3 = () => z40.string().min(1).max(255);
-var signedMinor2 = () => z40.string().regex(/^-?(0|[1-9][0-9]*)$/).max(40);
-var unsignedMinor4 = () => z40.string().regex(/^(0|[1-9][0-9]*)$/).max(40);
+var isoDateTime = () => z42.iso.datetime({ offset: true });
+var providerId3 = () => z42.string().min(1).max(255);
+var signedMinor2 = () => z42.string().regex(/^-?(0|[1-9][0-9]*)$/).max(40);
+var unsignedMinor4 = () => z42.string().regex(/^(0|[1-9][0-9]*)$/).max(40);
 var currencyFields = {
   /** ISO 4217, upper case. Producers normalize Stripe's lower-case codes. */
-  currency: z40.string().regex(/^[A-Z]{3}$/).meta(ops12),
+  currency: z42.string().regex(/^[A-Z]{3}$/).meta(ops13),
   /** Minor-unit exponent of `currency` (ISO 4217: 0..4). Never assumed to be 2. */
-  currency_exponent: z40.number().int().min(0).max(4).meta(ops12)
+  currency_exponent: z42.number().int().min(0).max(4).meta(ops13)
 };
 var occurrenceCommon = {
-  identity_version: z40.literal(BILLING_OCCURRENCE_IDENTITY_VERSION).meta(ops12),
+  identity_version: z42.literal(BILLING_OCCURRENCE_IDENTITY_VERSION).meta(ops13),
   /** The logical economic occurrence. Must equal {@link deriveBillingOccurrenceKey}. */
-  occurrence_key: z40.string().min(1).max(512).meta(ops12),
+  occurrence_key: z42.string().min(1).max(512).meta(ops13),
   /** The provider revision that reported this state. Replays of it are the same revision. */
-  source_revision: z40.string().min(1).max(255).meta(ops12),
+  source_revision: z42.string().min(1).max(255).meta(ops13),
   /** Authoritative provider ordering evidence, when the source supplies one. Never delivery order. */
-  source_order: z40.number().int().min(0).nullable().optional().meta(ops12),
+  source_order: z42.number().int().min(0).nullable().optional().meta(ops13),
   /** The revision this one supersedes, when the source says so. */
-  supersedes_revision: z40.string().min(1).max(255).nullable().optional().meta(ops12),
+  supersedes_revision: z42.string().min(1).max(255).nullable().optional().meta(ops13),
   /** Transport delivery id (webhook delivery / receipt). Diagnostic only â€” never identity. */
-  delivery_id: z40.string().min(1).max(255).optional().meta(ops12),
+  delivery_id: z42.string().min(1).max(255).optional().meta(ops13),
   /** The v1 `billing_ref` of the same fact, when one exists â€” keeps conversion links and historical projections. */
-  legacy_billing_ref: z40.string().min(1).max(512).optional().meta(ops12)
+  legacy_billing_ref: z42.string().min(1).max(512).optional().meta(ops13)
 };
-var BillingOccurrenceSchema = z40.strictObject(occurrenceCommon).meta(transient10("BillingOccurrence"));
-var BillingRepeatableOccurrenceSchema = z40.strictObject({
+var BillingOccurrenceSchema = z42.strictObject(occurrenceCommon).meta(transient10("BillingOccurrence"));
+var BillingRepeatableOccurrenceSchema = z42.strictObject({
   ...occurrenceCommon,
   /**
    * The provider's identity for this one occurrence of a repeatable
@@ -9372,169 +9610,169 @@ var BillingRepeatableOccurrenceSchema = z40.strictObject({
    * subscription change, the balance-transaction id of a dispute
    * withdrawal. Two `â†’10` seat changes carry two refs.
    */
-  source_occurrence_ref: z40.string().min(1).max(255).meta(ops12)
+  source_occurrence_ref: z42.string().min(1).max(255).meta(ops13)
 }).meta(transient10("BillingRepeatableOccurrence"));
 var factTimes = {
   /** When the fact takes economic effect. Segment `timestamp` stays the capture time. */
-  effective_at: isoDateTime().meta(ops12),
+  effective_at: isoDateTime().meta(ops13),
   /** When the source recorded it (e.g. Stripe event `created`). */
-  source_recorded_at: isoDateTime().meta(ops12),
+  source_recorded_at: isoDateTime().meta(ops13),
   /** When RevTurbine observed it. Server-owned. */
-  observed_at: isoDateTime().meta(ops12)
+  observed_at: isoDateTime().meta(ops13)
 };
 var base = (profile, kind, repeatable) => ({
-  profile: z40.literal(profile).meta(ops12),
-  kind: z40.literal(kind).meta(ops12),
-  profile_version: z40.literal(BILLING_PROFILE_VERSION).meta(ops12),
-  source: BillingSourceScopeSchema.meta(ops12),
-  occurrence: (repeatable ? BillingRepeatableOccurrenceSchema : BillingOccurrenceSchema).meta(ops12),
+  profile: z42.literal(profile).meta(ops13),
+  kind: z42.literal(kind).meta(ops13),
+  profile_version: z42.literal(BILLING_PROFILE_VERSION).meta(ops13),
+  source: BillingSourceScopeSchema.meta(ops13),
+  occurrence: (repeatable ? BillingRepeatableOccurrenceSchema : BillingOccurrenceSchema).meta(ops13),
   /** Provider customer id, qualified by `source`. Never a substitute for `context.groupId`. */
   customer_ref: providerId3().meta(fin7),
   ...factTimes
 });
-var listCoverage = () => z40.enum(["complete", "partial"]).meta(ops12);
-var BillingRecurrenceSchema = z40.strictObject({
+var listCoverage = () => z42.enum(["complete", "partial"]).meta(ops13);
+var BillingRecurrenceSchema = z42.strictObject({
   /** The instant billing periods are anchored to. */
-  billing_cycle_anchor_at: isoDateTime().meta(ops12),
+  billing_cycle_anchor_at: isoDateTime().meta(ops13),
   /** How the source prorates changes. `none` means changes carry no proration lines. */
-  proration_behavior: z40.enum(["create_prorations", "always_invoice", "none"]).meta(ops12),
+  proration_behavior: z42.enum(["create_prorations", "always_invoice", "none"]).meta(ops13),
   /** Stripe billing mode; `flexible` permits mixed item intervals and changes proration math. */
-  billing_mode: z40.enum(["classic", "flexible"]).optional().meta(ops12),
-  collection_method: z40.enum(["charge_automatically", "send_invoice"]).meta(ops12),
+  billing_mode: z42.enum(["classic", "flexible"]).optional().meta(ops13),
+  collection_method: z42.enum(["charge_automatically", "send_invoice"]).meta(ops13),
   /** Days from finalization to due date for `send_invoice`; null otherwise. */
-  days_until_due: z40.number().int().min(0).nullable().optional().meta(ops12)
+  days_until_due: z42.number().int().min(0).nullable().optional().meta(ops13)
 }).meta(transient10("BillingRecurrence"));
-var BillingEconomicOwnerSchema = z40.strictObject({
+var BillingEconomicOwnerSchema = z42.strictObject({
   /** The provider account whose books own the sale. */
   owner_account_id: providerId3().meta(fin7),
   /** `platform` = no Connect involvement. */
-  charge_type: z40.enum(["platform", "direct", "destination", "separate_charges_and_transfers"]).meta(ops12),
+  charge_type: z42.enum(["platform", "direct", "destination", "separate_charges_and_transfers"]).meta(ops13),
   /** Connect `on_behalf_of`, when set. */
   on_behalf_of_account_id: providerId3().nullable().optional().meta(fin7),
   /** The transfer that moved funds between the two accounts, when there is one. It is never a second sale. */
   transfer_id: providerId3().nullable().optional().meta(fin7)
 }).meta(transient10("BillingEconomicOwner"));
 var economicOwner = { economic_owner: BillingEconomicOwnerSchema.optional().meta(fin7) };
-var BillingSubscriptionItemSnapshotSchema = z40.strictObject({
+var BillingSubscriptionItemSnapshotSchema = z42.strictObject({
   item_id: providerId3().meta(fin7),
   price: BillingRecurringPriceSchema.meta(fin7),
   /** Contracted quantity. Never negative; zero is a valid (zero-stock) state. */
-  quantity: z40.number().int().min(0).meta(fin7),
+  quantity: z42.number().int().min(0).meta(fin7),
   /** Item-level trial window, when the provider supports item trials. */
-  trial_end_at: isoDateTime().nullable().optional().meta(ops12)
+  trial_end_at: isoDateTime().nullable().optional().meta(ops13)
 }).meta(transient10("BillingSubscriptionItemSnapshot"));
 var subscriptionState = {
   subscription_id: providerId3().meta(fin7),
-  status_after: StripeSubscriptionStatusSchema.meta(ops12),
+  status_after: StripeSubscriptionStatusSchema.meta(ops13),
   /** End of this revision's effective interval `[effective_at, next_effective_at)`; null = open. */
-  next_effective_at: isoDateTime().nullable().meta(ops12),
+  next_effective_at: isoDateTime().nullable().meta(ops13),
   ...currencyFields,
-  items: z40.array(BillingSubscriptionItemSnapshotSchema).min(1).max(MAX_BILLING_PROFILE_LIST).meta(fin7),
+  items: z42.array(BillingSubscriptionItemSnapshotSchema).min(1).max(MAX_BILLING_PROFILE_LIST).meta(fin7),
   items_coverage: listCoverage(),
   /** TASK-28: exact subscription-level recurrence (anchor, proration, collection). Optional (additive). */
-  recurrence: BillingRecurrenceSchema.optional().meta(ops12)
+  recurrence: BillingRecurrenceSchema.optional().meta(ops13)
 };
 var trialWindow = {
-  trial_start_at: isoDateTime().meta(ops12),
-  trial_end_at: isoDateTime().meta(ops12)
+  trial_start_at: isoDateTime().meta(ops13),
+  trial_end_at: isoDateTime().meta(ops13)
 };
 var targetOccurrence = {
-  target_occurrence_key: z40.string().min(1).max(512).meta(ops12)
+  target_occurrence_key: z42.string().min(1).max(512).meta(ops13)
 };
-var sourceEvidence = { source_evidence: BillingSourceEvidenceSchema.optional().meta(ops12) };
+var sourceEvidence = { source_evidence: BillingSourceEvidenceSchema.optional().meta(ops13) };
 var sub = (kind) => ({ ...base("subscription", kind, true), ...sourceEvidence });
-var BillingSubscriptionProfileSchema = z40.discriminatedUnion("kind", [
+var BillingSubscriptionProfileSchema = z42.discriminatedUnion("kind", [
   /** Private custody, never a complete economic transition. */
-  z40.strictObject({
+  z42.strictObject({
     ...sub("source_observed"),
     subscription_id: providerId3().meta(fin7),
-    status_observed: StripeSubscriptionStatusSchema.optional().meta(ops12),
-    source_evidence: BillingSourceObservationEvidenceSchema.meta(ops12)
+    status_observed: StripeSubscriptionStatusSchema.optional().meta(ops13),
+    source_evidence: BillingSourceObservationEvidenceSchema.meta(ops13)
   }),
-  z40.strictObject({ ...sub("create"), ...subscriptionState }),
-  z40.strictObject({ ...sub("change"), ...subscriptionState }),
-  z40.strictObject({
+  z42.strictObject({ ...sub("create"), ...subscriptionState }),
+  z42.strictObject({ ...sub("change"), ...subscriptionState }),
+  z42.strictObject({
     ...sub("renew"),
     ...subscriptionState,
-    current_period_start_at: isoDateTime().meta(ops12),
-    current_period_end_at: isoDateTime().meta(ops12)
+    current_period_start_at: isoDateTime().meta(ops13),
+    current_period_end_at: isoDateTime().meta(ops13)
   }),
   /** Cancellation needs no price: it ends the contract at `effective_at`. */
-  z40.strictObject({
+  z42.strictObject({
     ...sub("cancel"),
     subscription_id: providerId3().meta(fin7),
-    status_after: StripeSubscriptionStatusSchema.meta(ops12),
-    cancel_mode: z40.enum(["immediate", "period_end"]).meta(ops12),
-    reason: z40.string().min(1).max(64).optional().meta(ops12)
+    status_after: StripeSubscriptionStatusSchema.meta(ops13),
+    cancel_mode: z42.enum(["immediate", "period_end"]).meta(ops13),
+    reason: z42.string().min(1).max(64).optional().meta(ops13)
   }),
   /** `collection` pauses bill collection only; the contract stays active (plan 252 A-3). */
-  z40.strictObject({
+  z42.strictObject({
     ...sub("pause"),
     subscription_id: providerId3().meta(fin7),
-    pause_mode: z40.enum(["service", "collection"]).meta(ops12),
-    resumes_at: isoDateTime().nullable().meta(ops12)
+    pause_mode: z42.enum(["service", "collection"]).meta(ops13),
+    resumes_at: isoDateTime().nullable().meta(ops13)
   }),
-  z40.strictObject({
+  z42.strictObject({
     ...sub("resume"),
     subscription_id: providerId3().meta(fin7),
-    pause_mode: z40.enum(["service", "collection"]).meta(ops12)
+    pause_mode: z42.enum(["service", "collection"]).meta(ops13)
   }),
-  z40.strictObject({ ...sub("trial_start"), ...subscriptionState, ...trialWindow }),
+  z42.strictObject({ ...sub("trial_start"), ...subscriptionState, ...trialWindow }),
   /** Conversion carries the converting items: the first positive stock after the trial. */
-  z40.strictObject({ ...sub("trial_convert"), ...subscriptionState, ...trialWindow }),
-  z40.strictObject({
+  z42.strictObject({ ...sub("trial_convert"), ...subscriptionState, ...trialWindow }),
+  z42.strictObject({
     ...sub("trial_expire"),
     subscription_id: providerId3().meta(fin7),
-    status_after: StripeSubscriptionStatusSchema.meta(ops12),
+    status_after: StripeSubscriptionStatusSchema.meta(ops13),
     ...trialWindow
   }),
-  z40.strictObject({ ...sub("retract"), subscription_id: providerId3().meta(fin7), ...targetOccurrence }),
-  z40.strictObject({ ...sub("correct"), ...subscriptionState, ...targetOccurrence })
+  z42.strictObject({ ...sub("retract"), subscription_id: providerId3().meta(fin7), ...targetOccurrence }),
+  z42.strictObject({ ...sub("correct"), ...subscriptionState, ...targetOccurrence })
 ]).meta(transient10("BillingSubscriptionProfile"));
 var sch = (kind) => ({ ...base("schedule", kind, true), ...sourceEvidence });
-var BillingScheduleProfileSchema = z40.discriminatedUnion("kind", [
+var BillingScheduleProfileSchema = z42.discriminatedUnion("kind", [
   /**
    * One authoritative future phase. `observed_through` is the watermark the
    * phase set is known to; `phases_coverage: partial` means a missing phase
    * is NOT proof of no change (revenue-accounting Â§8).
    */
   /** Source-only schedule capture, including a missing/unavailable phase set. */
-  z40.strictObject({
+  z42.strictObject({
     ...sch("source_observed"),
     schedule_id: providerId3().meta(fin7),
     subscription_id: providerId3().nullable().meta(fin7),
-    phase_context: z40.discriminatedUnion("coverage", [
-      z40.strictObject({ coverage: z40.literal("unknown").meta(ops12), reason: z40.enum(["not_hydrated", "unavailable_history", "provider_failure"]).meta(ops12) }),
-      z40.strictObject({ coverage: z40.literal("known").meta(ops12), phase_index: z40.number().int().nonnegative().meta(ops12), phase_start_at: isoDateTime().meta(ops12), phase_end_at: isoDateTime().nullable().meta(ops12) })
-    ]).meta(ops12),
-    source_evidence: BillingSourceObservationEvidenceSchema.meta(ops12)
+    phase_context: z42.discriminatedUnion("coverage", [
+      z42.strictObject({ coverage: z42.literal("unknown").meta(ops13), reason: z42.enum(["not_hydrated", "unavailable_history", "provider_failure"]).meta(ops13) }),
+      z42.strictObject({ coverage: z42.literal("known").meta(ops13), phase_index: z42.number().int().nonnegative().meta(ops13), phase_start_at: isoDateTime().meta(ops13), phase_end_at: isoDateTime().nullable().meta(ops13) })
+    ]).meta(ops13),
+    source_evidence: BillingSourceObservationEvidenceSchema.meta(ops13)
   }),
-  z40.strictObject({
+  z42.strictObject({
     ...sch("phase_declared"),
     schedule_id: providerId3().meta(fin7),
     subscription_id: providerId3().nullable().meta(fin7),
-    phase_index: z40.number().int().min(0).meta(ops12),
-    phase_start_at: isoDateTime().meta(ops12),
-    phase_end_at: isoDateTime().nullable().meta(ops12),
+    phase_index: z42.number().int().min(0).meta(ops13),
+    phase_start_at: isoDateTime().meta(ops13),
+    phase_end_at: isoDateTime().nullable().meta(ops13),
     ...currencyFields,
-    items: z40.array(BillingSubscriptionItemSnapshotSchema).min(1).max(MAX_BILLING_PROFILE_LIST).meta(fin7),
-    observed_through: isoDateTime().meta(ops12),
+    items: z42.array(BillingSubscriptionItemSnapshotSchema).min(1).max(MAX_BILLING_PROFILE_LIST).meta(fin7),
+    observed_through: isoDateTime().meta(ops13),
     phases_coverage: listCoverage(),
     /** TASK-28: the phase's recurrence (a phase may change proration or anchor). */
-    recurrence: BillingRecurrenceSchema.optional().meta(ops12)
+    recurrence: BillingRecurrenceSchema.optional().meta(ops13)
   }),
   /** A cancellation requested now for a later instant; today's stock is unchanged until `cancel_effective_at`. */
-  z40.strictObject({
+  z42.strictObject({
     ...sch("cancellation_scheduled"),
     subscription_id: providerId3().meta(fin7),
-    cancel_effective_at: isoDateTime().meta(ops12)
+    cancel_effective_at: isoDateTime().meta(ops13)
   }),
-  z40.strictObject({
+  z42.strictObject({
     ...sch("cancellation_withdrawn"),
     subscription_id: providerId3().meta(fin7),
     ...targetOccurrence
   }),
-  z40.strictObject({ ...sch("retract"), schedule_id: providerId3().meta(fin7), ...targetOccurrence })
+  z42.strictObject({ ...sch("retract"), schedule_id: providerId3().meta(fin7), ...targetOccurrence })
 ]).meta(transient10("BillingScheduleProfile"));
 var inv = (kind) => base("invoice", kind, false);
 var lineAmounts = (sign) => {
@@ -9551,50 +9789,50 @@ var lineIdentity = {
   invoice_id: providerId3().meta(fin7),
   line_id: providerId3().meta(fin7)
 };
-var InvoiceStatusSchema = z40.enum(["draft", "open", "paid", "uncollectible", "void"]).meta(transient10("InvoiceStatus"));
-var InvoiceSettlementBasisSchema = z40.enum(["payments", "zero_total", "customer_balance", "credit_note", "rollover", "out_of_band", "mixed"]).meta(transient10("InvoiceSettlementBasis"));
-var InvoicePaymentStatusSchema = z40.enum(["open", "paid", "canceled"]).meta(transient10("InvoicePaymentStatus"));
-var BillingInvoicePaymentSourceSchema = z40.discriminatedUnion("type", [
-  z40.strictObject({ type: z40.literal("payment_intent").meta(ops12), payment_id: providerId3().meta(fin7) }),
-  z40.strictObject({ type: z40.literal("charge").meta(ops12), payment_id: providerId3().meta(fin7) }),
-  z40.strictObject({ type: z40.literal("out_of_band").meta(ops12) })
+var InvoiceStatusSchema = z42.enum(["draft", "open", "paid", "uncollectible", "void"]).meta(transient10("InvoiceStatus"));
+var InvoiceSettlementBasisSchema = z42.enum(["payments", "zero_total", "customer_balance", "credit_note", "rollover", "out_of_band", "mixed"]).meta(transient10("InvoiceSettlementBasis"));
+var InvoicePaymentStatusSchema = z42.enum(["open", "paid", "canceled"]).meta(transient10("InvoicePaymentStatus"));
+var BillingInvoicePaymentSourceSchema = z42.discriminatedUnion("type", [
+  z42.strictObject({ type: z42.literal("payment_intent").meta(ops13), payment_id: providerId3().meta(fin7) }),
+  z42.strictObject({ type: z42.literal("charge").meta(ops13), payment_id: providerId3().meta(fin7) }),
+  z42.strictObject({ type: z42.literal("out_of_band").meta(ops13) })
 ]).meta(transient10("BillingInvoicePaymentSource"));
-var BillingInvoiceRecurringLineSchema = z40.strictObject({
+var BillingInvoiceRecurringLineSchema = z42.strictObject({
   ...inv("recurring_line"),
   ...lineIdentity,
   subscription_id: providerId3().meta(fin7),
   subscription_item_id: providerId3().meta(fin7),
   price: BillingRecurringPriceSchema.meta(fin7),
-  quantity: z40.number().int().min(0).meta(fin7),
-  service_period_start_at: isoDateTime().meta(ops12),
-  service_period_end_at: isoDateTime().meta(ops12),
-  proration: z40.boolean().meta(ops12),
+  quantity: z42.number().int().min(0).meta(fin7),
+  service_period_start_at: isoDateTime().meta(ops13),
+  service_period_end_at: isoDateTime().meta(ops13),
+  proration: z42.boolean().meta(ops13),
   ...lineAmounts("signed")
 });
-var BillingInvoiceProfileSchema = z40.discriminatedUnion("kind", [
+var BillingInvoiceProfileSchema = z42.discriminatedUnion("kind", [
   /** Private custody only: capture time and source evidence do not assert economic effects. */
-  z40.strictObject({
+  z42.strictObject({
     ...base("invoice", "source_observed", true),
     invoice_id: providerId3().meta(fin7),
     source_evidence: BillingInvoiceSourceEvidenceSchema.meta(fin7)
   }),
   /** The finalized header: due obligation, and whether every line page was hydrated. */
-  z40.strictObject({
+  z42.strictObject({
     ...inv("finalized"),
     invoice_id: providerId3().meta(fin7),
     subscription_id: providerId3().nullable().meta(fin7),
     ...currencyFields,
     total_minor: signedMinor2().meta(fin7),
     amount_due_minor: unsignedMinor4().meta(fin7),
-    due_at: isoDateTime().nullable().meta(ops12),
-    line_count: z40.number().int().min(0).meta(ops12),
+    due_at: isoDateTime().nullable().meta(ops13),
+    line_count: z42.number().int().min(0).meta(ops13),
     lines_coverage: listCoverage(),
     /** TASK-28: InvoicePayment edges known for this invoice, and whether every page was hydrated. */
-    payment_count: z40.number().int().min(0).optional().meta(ops12),
-    payments_coverage: listCoverage().optional().meta(ops12)
+    payment_count: z42.number().int().min(0).optional().meta(ops13),
+    payments_coverage: listCoverage().optional().meta(ops13)
   }),
   BillingInvoiceRecurringLineSchema,
-  z40.strictObject({
+  z42.strictObject({
     ...inv("trial_line"),
     ...lineIdentity,
     subscription_id: providerId3().meta(fin7),
@@ -9603,11 +9841,11 @@ var BillingInvoiceProfileSchema = z40.discriminatedUnion("kind", [
     ...lineAmounts("unsigned")
   }),
   /** A one-time line has NO recurrence fields â€” none can be invented for it. May be a negative invoice-item credit. */
-  z40.strictObject({
+  z42.strictObject({
     ...inv("one_time_line"),
     ...lineIdentity,
     price_id: providerId3().nullable().meta(fin7),
-    quantity: z40.number().int().min(0).meta(fin7),
+    quantity: z42.number().int().min(0).meta(fin7),
     ...lineAmounts("signed")
   }),
   /**
@@ -9618,18 +9856,18 @@ var BillingInvoiceProfileSchema = z40.discriminatedUnion("kind", [
    * invoices is two edges; two payments settling one invoice is two edges.
    * `amount_paid_minor` is null until the edge is `paid`.
    */
-  z40.strictObject({
+  z42.strictObject({
     ...inv("payment_allocation"),
     invoice_payment_id: providerId3().meta(fin7),
     invoice_id: providerId3().meta(fin7),
     payment: BillingInvoicePaymentSourceSchema.meta(fin7),
-    status: InvoicePaymentStatusSchema.meta(ops12),
+    status: InvoicePaymentStatusSchema.meta(ops13),
     /** Stripe `is_default`: the invoice's default payment attempt. */
-    is_default: z40.boolean().optional().meta(ops12),
+    is_default: z42.boolean().optional().meta(ops13),
     ...currencyFields,
     amount_requested_minor: unsignedMinor4().meta(fin7),
     amount_paid_minor: unsignedMinor4().nullable().meta(fin7),
-    paid_at: isoDateTime().nullable().meta(ops12),
+    paid_at: isoDateTime().nullable().meta(ops13),
     ...economicOwner
   }),
   /**
@@ -9640,21 +9878,21 @@ var BillingInvoiceProfileSchema = z40.discriminatedUnion("kind", [
    * `uncollectible â†’ paid`. A refund never appears here: it does not
    * reopen a receivable.
    */
-  z40.strictObject({
+  z42.strictObject({
     ...base("invoice", "status_transition", true),
     invoice_id: providerId3().meta(fin7),
     subscription_id: providerId3().nullable().meta(fin7),
-    from_status: InvoiceStatusSchema.meta(ops12),
-    to_status: InvoiceStatusSchema.meta(ops12),
+    from_status: InvoiceStatusSchema.meta(ops13),
+    to_status: InvoiceStatusSchema.meta(ops13),
     ...currencyFields,
     amount_due_minor: unsignedMinor4().meta(fin7),
     amount_paid_minor: unsignedMinor4().meta(fin7),
     amount_remaining_minor: unsignedMinor4().meta(fin7),
-    due_at: isoDateTime().nullable().meta(ops12),
+    due_at: isoDateTime().nullable().meta(ops13),
     /** Stripe `paid_out_of_band`: marked paid with no provider payment. */
-    paid_out_of_band: z40.boolean().meta(ops12),
+    paid_out_of_band: z42.boolean().meta(ops13),
     /** How a `â†’ paid` transition was settled; null for every other transition. */
-    settlement_basis: InvoiceSettlementBasisSchema.nullable().meta(ops12)
+    settlement_basis: InvoiceSettlementBasisSchema.nullable().meta(ops13)
   })
 ]).meta(transient10("BillingInvoiceProfile"));
 var INVOICE_RECEIVABLE_TRANSITIONS = Object.freeze({
@@ -9672,22 +9910,22 @@ function classifyInvoiceTransition(from, to) {
 var txn = (kind) => base("transaction", kind, false);
 var paymentObservation = {
   payment_id: providerId3().meta(fin7),
-  observed_object_type: z40.enum(["payment_intent", "charge", "invoice", "invoice_payment", "checkout_session"]).meta(ops12),
+  observed_object_type: z42.enum(["payment_intent", "charge", "invoice", "invoice_payment", "checkout_session"]).meta(ops13),
   observed_object_id: providerId3().meta(fin7),
   ...currencyFields,
   ...economicOwner
 };
-var BillingTransactionProfileSchema = z40.discriminatedUnion("kind", [
-  z40.strictObject({
+var BillingTransactionProfileSchema = z42.discriminatedUnion("kind", [
+  z42.strictObject({
     ...base("transaction", "source_observed", true),
-    occurrence: BillingRepeatableOccurrenceSchema.meta(ops12),
+    occurrence: BillingRepeatableOccurrenceSchema.meta(ops13),
     customer_ref: providerId3().nullable().meta(fin7),
-    observed_object_type: z40.enum(["payment_intent", "charge", "payment_record"]).meta(ops12),
+    observed_object_type: z42.enum(["payment_intent", "charge", "payment_record"]).meta(ops13),
     observed_object_id: providerId3().meta(fin7),
     source_evidence: BillingPaymentSourceEvidenceSchema.meta(fin7)
   }),
   /** Captured cash at capture time (revenue-accounting Â§6). The only kind that is a collection. */
-  z40.strictObject({
+  z42.strictObject({
     ...txn("payment_captured"),
     ...paymentObservation,
     amount_captured_minor: unsignedMinor4().meta(fin7),
@@ -9697,20 +9935,20 @@ var BillingTransactionProfileSchema = z40.discriminatedUnion("kind", [
      * hydrated. `partial` means its unapplied remainder is UNKNOWN, not the
      * difference against the edges seen.
      */
-    allocations_coverage: listCoverage().optional().meta(ops12)
+    allocations_coverage: listCoverage().optional().meta(ops13)
   }),
-  z40.strictObject({
+  z42.strictObject({
     ...txn("payment_failed"),
     ...paymentObservation,
     amount_requested_minor: unsignedMinor4().meta(fin7),
-    failure_code: z40.string().min(1).max(128).meta(ops12)
+    failure_code: z42.string().min(1).max(128).meta(ops13)
   }),
-  z40.strictObject({
+  z42.strictObject({
     ...txn("payment_pending"),
     ...paymentObservation,
     amount_requested_minor: unsignedMinor4().meta(fin7)
   }),
-  z40.strictObject({
+  z42.strictObject({
     ...txn("payment_canceled"),
     ...paymentObservation,
     amount_requested_minor: unsignedMinor4().meta(fin7)
@@ -9729,39 +9967,39 @@ function refineAllocatedPrincipalAndTax(row3, ctx) {
     ctx.addIssue({ code: "custom", message: "principal_minor plus tax_minor equals amount_minor" });
   }
 }
-var BillingAllocationSchema = z40.strictObject({
-  allocation_id: z40.string().min(1).max(255).meta(ops12),
+var BillingAllocationSchema = z42.strictObject({
+  allocation_id: z42.string().min(1).max(255).meta(ops13),
   invoice_id: providerId3().meta(fin7),
   invoice_line_id: providerId3().nullable().meta(fin7),
   amount_minor: unsignedMinor4().meta(fin7),
   ...allocatedPrincipalAndTax
 }).superRefine(refineAllocatedPrincipalAndTax).meta(transient10("BillingAllocation"));
 var rfd = (kind) => base("refund", kind, false);
-var BillingRefundProfileSchema = z40.discriminatedUnion("kind", [
+var BillingRefundProfileSchema = z42.discriminatedUnion("kind", [
   /**
    * One refund. Its statuses are REVISIONS of one occurrence; only
    * `succeeded` nets collections, and a later `failed`/`canceled` revision
    * restores it (plan 252 A-5).
    */
-  z40.strictObject({
+  z42.strictObject({
     ...rfd("refund"),
     refund_id: providerId3().meta(fin7),
     payment_id: providerId3().meta(fin7),
     /** Verified movement identity shared by duplicate provider representations. */
     balance_transaction_id: providerId3().optional().meta(fin7),
-    status: z40.enum(["pending", "requires_action", "succeeded", "failed", "canceled"]).meta(ops12),
+    status: z42.enum(["pending", "requires_action", "succeeded", "failed", "canceled"]).meta(ops13),
     ...currencyFields,
     amount_minor: unsignedMinor4().meta(fin7),
-    reason: z40.enum(["duplicate", "fraudulent", "requested_by_customer", "expired_uncaptured_charge", "other"]).nullable().meta(ops12),
+    reason: z42.enum(["duplicate", "fraudulent", "requested_by_customer", "expired_uncaptured_charge", "other"]).nullable().meta(ops13),
     credit_note_id: providerId3().nullable().meta(fin7),
-    allocations: z40.array(BillingAllocationSchema).max(MAX_BILLING_PROFILE_LIST).meta(fin7),
+    allocations: z42.array(BillingAllocationSchema).max(MAX_BILLING_PROFILE_LIST).meta(fin7),
     ...economicOwner
   }),
   /**
    * A cumulative provider total (e.g. `charge.amount_refunded`): a
    * reconciliation OBSERVATION, never a debit. Carries no refund id.
    */
-  z40.strictObject({
+  z42.strictObject({
     ...rfd("refund_total_observed"),
     payment_id: providerId3().meta(fin7),
     ...currencyFields,
@@ -9769,7 +10007,7 @@ var BillingRefundProfileSchema = z40.discriminatedUnion("kind", [
   })
 ]).meta(transient10("BillingRefundProfile"));
 var crd = (kind) => base("credit", kind, false);
-var BillingCreditNoteLineSchema = z40.strictObject({
+var BillingCreditNoteLineSchema = z42.strictObject({
   credit_line_id: providerId3().meta(fin7),
   invoice_line_id: providerId3().nullable().meta(fin7),
   amount_minor: unsignedMinor4().meta(fin7),
@@ -9780,25 +10018,25 @@ var creditNote = {
   invoice_id: providerId3().meta(fin7),
   ...currencyFields,
   total_minor: unsignedMinor4().meta(fin7),
-  reason: z40.enum(["duplicate", "fraudulent", "order_change", "product_unsatisfactory", "other"]).nullable().meta(ops12),
-  lines: z40.array(BillingCreditNoteLineSchema).max(MAX_BILLING_PROFILE_LIST).meta(fin7),
+  reason: z42.enum(["duplicate", "fraudulent", "order_change", "product_unsatisfactory", "other"]).nullable().meta(ops13),
+  lines: z42.array(BillingCreditNoteLineSchema).max(MAX_BILLING_PROFILE_LIST).meta(fin7),
   lines_coverage: listCoverage()
 };
-var BillingCreditSettlementSchema = z40.discriminatedUnion("method", [
-  z40.strictObject({ method: z40.literal("refund").meta(ops12), refund_id: providerId3().meta(fin7) }),
-  z40.strictObject({ method: z40.literal("customer_balance").meta(ops12), balance_transaction_id: providerId3().meta(fin7) }),
-  z40.strictObject({ method: z40.literal("out_of_band").meta(ops12), out_of_band_amount_minor: unsignedMinor4().meta(fin7) })
+var BillingCreditSettlementSchema = z42.discriminatedUnion("method", [
+  z42.strictObject({ method: z42.literal("refund").meta(ops13), refund_id: providerId3().meta(fin7) }),
+  z42.strictObject({ method: z42.literal("customer_balance").meta(ops13), balance_transaction_id: providerId3().meta(fin7) }),
+  z42.strictObject({ method: z42.literal("out_of_band").meta(ops13), out_of_band_amount_minor: unsignedMinor4().meta(fin7) })
 ]).meta(transient10("BillingCreditSettlement"));
-var BillingCreditProfileSchema = z40.discriminatedUnion("kind", [
+var BillingCreditProfileSchema = z42.discriminatedUnion("kind", [
   /** Reduces the receivable before payment; no cash outflow. */
-  z40.strictObject({ ...crd("issued_pre_payment"), ...creditNote }),
+  z42.strictObject({ ...crd("issued_pre_payment"), ...creditNote }),
   /** After payment: must say where the value went (refund / customer balance / out of band). */
-  z40.strictObject({
+  z42.strictObject({
     ...crd("issued_post_payment"),
     ...creditNote,
-    settlements: z40.array(BillingCreditSettlementSchema).min(1).max(MAX_BILLING_PROFILE_LIST).meta(fin7)
+    settlements: z42.array(BillingCreditSettlementSchema).min(1).max(MAX_BILLING_PROFILE_LIST).meta(fin7)
   }),
-  z40.strictObject({
+  z42.strictObject({
     ...crd("voided"),
     credit_note_id: providerId3().meta(fin7),
     invoice_id: providerId3().meta(fin7)
@@ -9808,43 +10046,43 @@ var bal = (kind, repeatable = false) => base("balance", kind, repeatable);
 var grantFields = {
   grant_id: providerId3().meta(fin7),
   /** `paid` grants were funded by the customer; `promotional` grants were not cash. */
-  category: z40.enum(["paid", "promotional"]).meta(ops12),
+  category: z42.enum(["paid", "promotional"]).meta(ops13),
   ...currencyFields
 };
-var BillingBalanceProfileSchema = z40.discriminatedUnion("kind", [
+var BillingBalanceProfileSchema = z42.discriminatedUnion("kind", [
   /** Signed customer-balance movement: negative = credit to the customer, positive = debit. */
-  z40.strictObject({
+  z42.strictObject({
     ...bal("balance_adjusted"),
     balance_transaction_id: providerId3().meta(fin7),
     ...currencyFields,
     amount_minor: signedMinor2().meta(fin7),
-    balance_type: z40.enum(["customer_balance", "invoice_credit_balance"]).meta(ops12),
+    balance_type: z42.enum(["customer_balance", "invoice_credit_balance"]).meta(ops13),
     invoice_id: providerId3().nullable().meta(fin7),
     /**
      * TASK-28: what moved the balance (Stripe customer balance transaction
      * `type`, narrowed). Applying funded balance to an invoice is not cash;
      * an overpayment credited to the balance is not a sale.
      */
-    adjustment_source: z40.enum(["invoice_applied", "invoice_unapplied", "credit_note", "overpayment", "rollover", "manual_adjustment", "migration", "other"]).optional().meta(ops12),
+    adjustment_source: z42.enum(["invoice_applied", "invoice_unapplied", "credit_note", "overpayment", "rollover", "manual_adjustment", "migration", "other"]).optional().meta(ops13),
     /** TASK-28: the credit note that credited the balance, when `adjustment_source` is `credit_note`. */
     credit_note_id: providerId3().nullable().optional().meta(fin7)
   }),
-  z40.strictObject({
+  z42.strictObject({
     ...bal("credit_grant_funded"),
     ...grantFields,
     amount_minor: unsignedMinor4().meta(fin7),
-    expires_at: isoDateTime().nullable().meta(ops12)
+    expires_at: isoDateTime().nullable().meta(ops13)
   }),
   /** Applying funded credit to an invoice is NOT fresh cash (plan 252 A-11). Repeatable per grant. */
-  z40.strictObject({
+  z42.strictObject({
     ...bal("credit_grant_applied", true),
     ...grantFields,
     invoice_id: providerId3().meta(fin7),
     amount_minor: unsignedMinor4().meta(fin7),
     /** TASK-28: the `credit_grant_funded` occurrence this application draws on (provenance, never new cash). */
-    funding_occurrence_key: z40.string().min(1).max(512).optional().meta(ops12)
+    funding_occurrence_key: z42.string().min(1).max(512).optional().meta(ops13)
   }),
-  z40.strictObject({
+  z42.strictObject({
     ...bal("credit_grant_expired"),
     ...grantFields,
     amount_minor: unsignedMinor4().meta(fin7)
@@ -9864,23 +10102,23 @@ var disputeFunds = {
   amount_minor: unsignedMinor4().meta(fin7),
   ...lossReferences
 };
-var BillingLossProfileSchema = z40.discriminatedUnion("kind", [
+var BillingLossProfileSchema = z42.discriminatedUnion("kind", [
   /** A VERIFIED withdrawal of funds; status alone never creates one. */
-  z40.strictObject({ ...loss("dispute_funds_withdrawn", true), ...disputeFunds }),
-  z40.strictObject({
+  z42.strictObject({ ...loss("dispute_funds_withdrawn", true), ...disputeFunds }),
+  z42.strictObject({
     ...loss("dispute_funds_reinstated", true),
     ...disputeFunds,
     /** TASK-28: the withdrawal occurrence this reinstatement reverses. A recovery links a recorded deduction. */
-    reverses_occurrence_key: z40.string().min(1).max(512).optional().meta(ops12)
+    reverses_occurrence_key: z42.string().min(1).max(512).optional().meta(ops13)
   }),
   /** Inquiry / status update: no verified economic movement, so no amount field exists. */
-  z40.strictObject({
+  z42.strictObject({
     ...loss("dispute_status_changed", true),
     dispute_id: providerId3().meta(fin7),
     payment_id: providerId3().meta(fin7),
-    status: z40.enum(["warning_needs_response", "warning_under_review", "warning_closed", "needs_response", "under_review", "won", "lost"]).meta(ops12)
+    status: z42.enum(["warning_needs_response", "warning_under_review", "warning_closed", "needs_response", "under_review", "won", "lost"]).meta(ops13)
   }),
-  z40.strictObject({
+  z42.strictObject({
     ...loss("payment_returned", false),
     return_id: providerId3().meta(fin7),
     payment_id: providerId3().meta(fin7),
@@ -9890,11 +10128,11 @@ var BillingLossProfileSchema = z40.discriminatedUnion("kind", [
     ...lossReferences
   }),
   /** A verified receipt reversing a recorded deduction, never a status inference. */
-  z40.strictObject({
+  z42.strictObject({
     ...loss("funds_recovered", false),
     payment_id: providerId3().meta(fin7),
     balance_transaction_id: providerId3().meta(fin7),
-    reverses_occurrence_key: z40.string().min(1).max(512).meta(ops12),
+    reverses_occurrence_key: z42.string().min(1).max(512).meta(ops13),
     ...currencyFields,
     amount_minor: unsignedMinor4().meta(fin7),
     ...lossReferences,
@@ -10208,7 +10446,7 @@ function refineTask28(p, fail) {
     fail(["economic_owner"], "a platform (non-Connect) movement has no on_behalf_of or transfer");
   }
 }
-var BillingProfileSchema = z40.discriminatedUnion("profile", [
+var BillingProfileSchema = z42.discriminatedUnion("profile", [
   BillingSubscriptionProfileSchema,
   BillingScheduleProfileSchema,
   BillingInvoiceProfileSchema,
@@ -10289,15 +10527,15 @@ function collapseBillingRevisions(profiles) {
 
 // scaffold/src/customers/models/billing-accounting.ts
 var fin8 = { ...DataClassification.Financial, ...ServerOnly };
-var ops13 = { ...DataClassification.Operational, ...ServerOnly };
+var ops14 = { ...DataClassification.Operational, ...ServerOnly };
 var transient11 = (id14) => ({
   id: id14,
   "x-revturbine-schema-persistence": SchemaPersistence.Transient,
   "x-revturbine-schema-exposure": SchemaExposure.Internal
 });
-var isoDateTime2 = () => z41.iso.datetime({ offset: true });
-var providerId4 = () => z41.string().min(1).max(255);
-var opaqueId = () => z41.string().min(1).max(128).regex(/^[A-Za-z0-9_.:-]+$/);
+var isoDateTime2 = () => z43.iso.datetime({ offset: true });
+var providerId4 = () => z43.string().min(1).max(255);
+var opaqueId = () => z43.string().min(1).max(128).regex(/^[A-Za-z0-9_.:-]+$/);
 var BILLING_ACCOUNTING_CONTRACT_VERSION = 1;
 var BILLING_OUTPUT_KEY_PREFIX = "bout1";
 var MAX_BILLING_CHECKPOINT_LIST = 250;
@@ -10314,25 +10552,25 @@ function billingSourceScopeKey(source) {
     source.simulation_id === void 0 ? "-" : `sim=${seg2(source.simulation_id)}`
   ].join(":");
 }
-var BillingAccountingRevisionSchema = z41.strictObject({
-  revision_version: z41.literal(BILLING_ACCOUNTING_CONTRACT_VERSION).meta(ops13),
-  source: BillingSourceScopeSchema.meta(ops13),
-  profile: z41.enum(BILLING_PROFILE_NAMES).meta(ops13),
-  kind: z41.string().min(1).max(64).meta(ops13),
-  occurrence_key: z41.string().min(1).max(512).meta(ops13),
-  source_revision: z41.string().min(1).max(255).meta(ops13),
+var BillingAccountingRevisionSchema = z43.strictObject({
+  revision_version: z43.literal(BILLING_ACCOUNTING_CONTRACT_VERSION).meta(ops14),
+  source: BillingSourceScopeSchema.meta(ops14),
+  profile: z43.enum(BILLING_PROFILE_NAMES).meta(ops14),
+  kind: z43.string().min(1).max(64).meta(ops14),
+  occurrence_key: z43.string().min(1).max(512).meta(ops14),
+  source_revision: z43.string().min(1).max(255).meta(ops14),
   /** `occurrence_key#rev=<source_revision>` ({@link deriveBillingRevisionKey}). */
-  revision_key: z41.string().min(1).max(800).meta(ops13),
-  source_order: z41.number().int().min(0).nullable().meta(ops13),
-  supersedes_revision: z41.string().min(1).max(255).nullable().meta(ops13),
-  effective_at: isoDateTime2().meta(ops13),
-  source_recorded_at: isoDateTime2().meta(ops13),
-  observed_at: isoDateTime2().meta(ops13),
+  revision_key: z43.string().min(1).max(800).meta(ops14),
+  source_order: z43.number().int().min(0).nullable().meta(ops14),
+  supersedes_revision: z43.string().min(1).max(255).nullable().meta(ops14),
+  effective_at: isoDateTime2().meta(ops14),
+  source_recorded_at: isoDateTime2().meta(ops14),
+  observed_at: isoDateTime2().meta(ops14),
   /** Whether the observing account owns the movement ({@link billingEconomicOwnership}). */
-  economic_ownership: z41.enum(["owner", "non_owner", "unknown"]).meta(ops13),
-  legacy_billing_ref: z41.string().min(1).max(512).nullable().meta(ops13),
+  economic_ownership: z43.enum(["owner", "non_owner", "unknown"]).meta(ops14),
+  legacy_billing_ref: z43.string().min(1).max(512).nullable().meta(ops14),
   /** Digest of the canonical fact bytes: `sha256:<64 hex>`. */
-  fact_digest: z41.string().regex(/^sha256:[0-9a-f]{64}$/).meta(ops13)
+  fact_digest: z43.string().regex(/^sha256:[0-9a-f]{64}$/).meta(ops14)
 }).superRefine((row3, ctx) => {
   const expected2 = deriveBillingRevisionKey({ occurrence: { occurrence_key: row3.occurrence_key, source_revision: row3.source_revision } });
   if (row3.revision_key !== expected2) {
@@ -10386,58 +10624,58 @@ function billingAccountBindingConfidenceOf(kind) {
 function isAutomaticBillingAccountBindingKind(kind) {
   return BILLING_ACCOUNT_BINDING_AUTO_KINDS.includes(kind);
 }
-var BillingAccountBindingActorSchema = z41.discriminatedUnion("kind", [
-  z41.strictObject({ kind: z41.literal("system").meta(ops13), process: z41.literal("payer_auto_match").meta(ops13) }),
-  z41.strictObject({
-    kind: z41.literal("user").meta(ops13),
+var BillingAccountBindingActorSchema = z43.discriminatedUnion("kind", [
+  z43.strictObject({ kind: z43.literal("system").meta(ops14), process: z43.literal("payer_auto_match").meta(ops14) }),
+  z43.strictObject({
+    kind: z43.literal("user").meta(ops14),
     /** The auth user id of the member (never an email). */
-    user_id: opaqueId().meta(ops13),
-    role: z41.string().min(1).max(64).meta(ops13),
-    via: z41.enum(["session", "api_token"]).meta(ops13)
+    user_id: opaqueId().meta(ops14),
+    role: z43.string().min(1).max(64).meta(ops14),
+    via: z43.enum(["session", "api_token"]).meta(ops14)
   })
 ]).meta(transient11("BillingAccountBindingActor"));
-var BillingAccountBindingEvidenceSchema = z41.strictObject({
-  kind: z41.enum(BILLING_ACCOUNT_BINDING_EVIDENCE_KINDS).meta(ops13),
-  confidence: z41.enum(BILLING_ACCOUNT_BINDING_CONFIDENCE).meta(ops13),
-  actor: BillingAccountBindingActorSchema.meta(ops13),
+var BillingAccountBindingEvidenceSchema = z43.strictObject({
+  kind: z43.enum(BILLING_ACCOUNT_BINDING_EVIDENCE_KINDS).meta(ops14),
+  confidence: z43.enum(BILLING_ACCOUNT_BINDING_CONFIDENCE).meta(ops14),
+  actor: BillingAccountBindingActorSchema.meta(ops14),
   /**
    * The operator's stated reason; null for automatic evidence (its kind is the
    * reason). Stored, and shown back in the history, so it holds no email and no
    * provider id, however spelled.
    */
-  reason: browserSafeTextSchema(500).nullable().meta(ops13),
+  reason: browserSafeTextSchema(500).nullable().meta(ops14),
   /**
    * The RT user the account was resolved through (metadata user, customer link,
    * checkout, email), when one was and its id is opaque: an email-shaped or a
    * provider-shaped id is never stored here (the writer records null instead).
    */
-  via_user_id: tenantSuppliedIdSchema(128).regex(/^[A-Za-z0-9_.:-]+$/).nullable().meta(ops13)
+  via_user_id: tenantSuppliedIdSchema(128).regex(/^[A-Za-z0-9_.:-]+$/).nullable().meta(ops14)
 }).meta(transient11("BillingAccountBindingEvidence"));
 var mappingCommon = {
-  mapping_version: z41.literal(BILLING_ACCOUNTING_CONTRACT_VERSION).meta(ops13),
-  source: BillingSourceScopeSchema.meta(ops13),
+  mapping_version: z43.literal(BILLING_ACCOUNTING_CONTRACT_VERSION).meta(ops14),
+  source: BillingSourceScopeSchema.meta(ops14),
   /** Provider customer id, qualified by `source`. */
   customer_ref: providerId4().meta(fin8),
   /** The RT customer account (`context.groupId`); null = explicitly unmapped from `effective_from`. */
-  rt_account_id: z41.string().min(1).max(255).nullable().meta(ops13),
+  rt_account_id: z43.string().min(1).max(255).nullable().meta(ops14),
   /** Monotonic per `(source, customer_ref)`. */
-  mapping_revision: z41.number().int().min(1).meta(ops13),
-  effective_from: isoDateTime2().meta(ops13),
+  mapping_revision: z43.number().int().min(1).meta(ops14),
+  effective_from: isoDateTime2().meta(ops14),
   /** Exclusive end; null = open. */
-  effective_to: isoDateTime2().nullable().meta(ops13),
-  observed_at: isoDateTime2().meta(ops13),
-  supersedes_mapping_revision: z41.number().int().min(1).nullable().meta(ops13),
+  effective_to: isoDateTime2().nullable().meta(ops14),
+  observed_at: isoDateTime2().meta(ops14),
+  supersedes_mapping_revision: z43.number().int().min(1).nullable().meta(ops14),
   /** Evidence, actor and reason of this revision (ST-710). Absent on revisions written before it. */
-  binding_evidence: BillingAccountBindingEvidenceSchema.optional().meta(ops13)
+  binding_evidence: BillingAccountBindingEvidenceSchema.optional().meta(ops14)
 };
-var BillingAccountMappingRevisionSchema = z41.discriminatedUnion("basis", [
-  z41.strictObject({ ...mappingCommon, basis: z41.literal("explicit_binding").meta(ops13) }),
-  z41.strictObject({ ...mappingCommon, basis: z41.literal("integration_sync").meta(ops13) }),
-  z41.strictObject({
+var BillingAccountMappingRevisionSchema = z43.discriminatedUnion("basis", [
+  z43.strictObject({ ...mappingCommon, basis: z43.literal("explicit_binding").meta(ops14) }),
+  z43.strictObject({ ...mappingCommon, basis: z43.literal("integration_sync").meta(ops14) }),
+  z43.strictObject({
     ...mappingCommon,
-    basis: z41.literal("approved_correction").meta(ops13),
-    correction_generation_id: opaqueId().meta(ops13),
-    restatement_reason: z41.enum(["merge", "split", "provider_migration", "reassignment", "error_correction"]).meta(ops13)
+    basis: z43.literal("approved_correction").meta(ops14),
+    correction_generation_id: opaqueId().meta(ops14),
+    restatement_reason: z43.enum(["merge", "split", "provider_migration", "reassignment", "error_correction"]).meta(ops14)
   })
 ]).superRefine((m, ctx) => {
   const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
@@ -10514,7 +10752,7 @@ var BILLING_OUTPUT_KINDS = [
 var SNAPSHOT_KINDS = ["stock_snapshot", "committed_snapshot", "receivable_snapshot"];
 function deriveBillingOutputKey(input) {
   const seg2 = encodeURIComponent;
-  const instant6 = (value) => {
+  const instant8 = (value) => {
     const { seconds, digits } = exactInstantParts(value);
     return new Date(seconds).toISOString().replace(".000Z", `.${digits.padEnd(3, "0")}Z`);
   };
@@ -10534,10 +10772,10 @@ function deriveBillingOutputKey(input) {
       billingSourceScopeKey(input.source),
       input.rt_account_id === null ? "account:null" : `account:${seg2(input.rt_account_id)}`,
       input.currency === null ? "currency:null" : `currency:${input.currency}`,
-      instant6(input.effective_at),
+      instant8(input.effective_at),
       `invoice=${seg2(input.invoice_id)}`,
       `p=${seg2(input.population_key)}`,
-      `k=${instant6(input.observed_cutoff)}`
+      `k=${instant8(input.observed_cutoff)}`
     ].join("|");
   }
   if (input.invoice_id !== void 0) throw new Error("Invoice identity cannot reinterpret an existing output kind");
@@ -10561,9 +10799,9 @@ function deriveBillingOutputKey(input) {
   } else if ([input.period_start, input.population_key, input.basis, input.subscription_id, input.observed_cutoff].some((value) => value !== void 0)) {
     throw new Error("New projection identity fields cannot reinterpret an existing output kind");
   }
-  const snapshot = SNAPSHOT_KINDS.includes(input.output_kind);
-  if (snapshot && input.subject !== void 0) throw new Error(`${input.output_kind} is keyed by instant, not by subject`);
-  if (!snapshot && !period && !subscription && !input.subject) throw new Error(`${input.output_kind} needs the subject it derives from`);
+  const snapshot2 = SNAPSHOT_KINDS.includes(input.output_kind);
+  if (snapshot2 && input.subject !== void 0) throw new Error(`${input.output_kind} is keyed by instant, not by subject`);
+  if (!snapshot2 && !period && !subscription && !input.subject) throw new Error(`${input.output_kind} needs the subject it derives from`);
   if ((input.output_kind === "committed_snapshot" || subscription) !== (input.horizon_at !== void 0)) {
     throw new Error("exactly committed snapshots carry a horizon");
   }
@@ -10576,21 +10814,21 @@ function deriveBillingOutputKey(input) {
     billingSourceScopeKey(input.source),
     input.rt_account_id === null ? "-" : seg2(input.rt_account_id),
     input.currency,
-    instant6(input.effective_at)
+    instant8(input.effective_at)
   ];
-  if (input.horizon_at !== void 0) parts.push(`h=${instant6(input.horizon_at)}`);
-  if (period) parts.push(`s=${instant6(input.period_start)}`, `p=${seg2(input.population_key)}`, `b=${seg2(input.basis)}`);
+  if (input.horizon_at !== void 0) parts.push(`h=${instant8(input.horizon_at)}`);
+  if (period) parts.push(`s=${instant8(input.period_start)}`, `p=${seg2(input.population_key)}`, `b=${seg2(input.basis)}`);
   if (subscription) parts.push(`sub=${seg2(input.subscription_id)}`);
-  if (period || subscription) parts.push(`k=${instant6(input.observed_cutoff)}`);
+  if (period || subscription) parts.push(`k=${instant8(input.observed_cutoff)}`);
   if (input.subject !== void 0) parts.push(seg2(input.subject));
   return parts.join("|");
 }
-var BillingOutputRowKeySchema = z41.strictObject({
-  tenant_id: z41.string().min(1).meta(ops13),
-  policy_version: opaqueId().meta(ops13),
-  generation_id: opaqueId().meta(ops13),
-  output_kind: z41.enum(BILLING_OUTPUT_KINDS).meta(ops13),
-  output_key: z41.string().min(1).max(1500).startsWith(`${BILLING_OUTPUT_KEY_PREFIX}|`).meta(ops13)
+var BillingOutputRowKeySchema = z43.strictObject({
+  tenant_id: z43.string().min(1).meta(ops14),
+  policy_version: opaqueId().meta(ops14),
+  generation_id: opaqueId().meta(ops14),
+  output_kind: z43.enum(BILLING_OUTPUT_KINDS).meta(ops14),
+  output_key: z43.string().min(1).max(1500).startsWith(`${BILLING_OUTPUT_KEY_PREFIX}|`).meta(ops14)
 }).superRefine((row3, ctx) => {
   if (row3.output_key.split("|")[1] !== row3.output_kind) {
     ctx.addIssue({ code: "custom", path: ["output_key"], message: "the output key names its own kind" });
@@ -10599,74 +10837,74 @@ var BillingOutputRowKeySchema = z41.strictObject({
     ctx.addIssue({ code: "custom", path: ["output_key"], message: "the output key belongs to the row tenant" });
   }
 }).meta(transient11("BillingOutputRowKey"));
-var BillingGenerationCheckpointSchema = z41.strictObject({
+var BillingGenerationCheckpointSchema = z43.strictObject({
   /** Last revision fully applied; null before the first. */
-  cursor_revision_key: z41.string().min(1).max(800).nullable().meta(ops13),
+  cursor_revision_key: z43.string().min(1).max(800).nullable().meta(ops14),
   /** `observed_at` of that revision; null before the first. */
-  processed_through: isoDateTime2().nullable().meta(ops13),
-  processed_revisions: z41.number().int().min(0).meta(ops13),
+  processed_through: isoDateTime2().nullable().meta(ops14),
+  processed_revisions: z43.number().int().min(0).meta(ops14),
   /** True once every revision up to the input watermark is applied. */
-  completed: z41.boolean().meta(ops13)
+  completed: z43.boolean().meta(ops14)
 }).meta(transient11("BillingGenerationCheckpoint"));
-var BillingReconciliationSchema = z41.discriminatedUnion("state", [
-  z41.strictObject({ state: z41.literal("pending").meta(ops13) }),
-  z41.strictObject({
-    state: z41.literal("passed").meta(ops13),
-    checked_at: isoDateTime2().meta(ops13),
-    compared_with_generation_id: opaqueId().nullable().meta(ops13),
-    unresolved_residuals: z41.number().int().min(0).meta(ops13)
+var BillingReconciliationSchema = z43.discriminatedUnion("state", [
+  z43.strictObject({ state: z43.literal("pending").meta(ops14) }),
+  z43.strictObject({
+    state: z43.literal("passed").meta(ops14),
+    checked_at: isoDateTime2().meta(ops14),
+    compared_with_generation_id: opaqueId().nullable().meta(ops14),
+    unresolved_residuals: z43.number().int().min(0).meta(ops14)
   }),
-  z41.strictObject({
-    state: z41.literal("failed").meta(ops13),
-    checked_at: isoDateTime2().meta(ops13),
-    compared_with_generation_id: opaqueId().nullable().meta(ops13),
-    failure_codes: z41.array(z41.enum(["stock_equation", "collection_conservation", "allocation_conservation", "receivable_conservation", "source_totals", "shadow_divergence"])).min(1).max(MAX_BILLING_CHECKPOINT_LIST).meta(ops13)
+  z43.strictObject({
+    state: z43.literal("failed").meta(ops14),
+    checked_at: isoDateTime2().meta(ops14),
+    compared_with_generation_id: opaqueId().nullable().meta(ops14),
+    failure_codes: z43.array(z43.enum(["stock_equation", "collection_conservation", "allocation_conservation", "receivable_conservation", "source_totals", "shadow_divergence"])).min(1).max(MAX_BILLING_CHECKPOINT_LIST).meta(ops14)
   })
 ]).meta(transient11("BillingReconciliation"));
 var generationCommon = {
-  lifecycle: BillingLifecyclePayloadSchema.optional().meta(ops13),
-  generation_version: z41.literal(BILLING_ACCOUNTING_CONTRACT_VERSION).meta(ops13),
-  tenant_id: z41.string().min(1).meta(ops13),
-  generation_id: opaqueId().meta(ops13),
-  source: BillingSourceScopeSchema.meta(ops13),
+  lifecycle: BillingLifecyclePayloadSchema.optional().meta(ops14),
+  generation_version: z43.literal(BILLING_ACCOUNTING_CONTRACT_VERSION).meta(ops14),
+  tenant_id: z43.string().min(1).meta(ops14),
+  generation_id: opaqueId().meta(ops14),
+  source: BillingSourceScopeSchema.meta(ops14),
   /** The pinned policy set's identity (part of every output row key tuple). */
-  policy_version: opaqueId().meta(ops13),
+  policy_version: opaqueId().meta(ops14),
   /** The individual policies it pins, e.g. `{ recognition: 1, movement: 1 }` — compatibility is per dependency (revenue-accounting §9). */
-  policy_pins: z41.record(z41.string().regex(/^[a-z][a-z0-9_]{0,63}$/), z41.number().int().min(1)).meta(ops13),
+  policy_pins: z43.record(z43.string().regex(/^[a-z][a-z0-9_]{0,63}$/), z43.number().int().min(1)).meta(ops14),
   /** Observation cutoff `k`: only revisions observed at or before it are inputs. */
-  input_watermark: isoDateTime2().meta(ops13),
-  created_at: isoDateTime2().meta(ops13),
-  checkpoint: BillingGenerationCheckpointSchema.meta(ops13)
+  input_watermark: isoDateTime2().meta(ops14),
+  created_at: isoDateTime2().meta(ops14),
+  checkpoint: BillingGenerationCheckpointSchema.meta(ops14)
 };
 var BillingCompletedGenerationCheckpointSchema = BillingGenerationCheckpointSchema.extend({
-  completed: z41.literal(true).meta(ops13)
+  completed: z43.literal(true).meta(ops14)
 }).meta(transient11("BillingCompletedGenerationCheckpoint"));
 var completedCheckpoint = BillingCompletedGenerationCheckpointSchema;
 var passedReconciliation = BillingReconciliationSchema.options[1];
-var BillingGenerationSchema = z41.discriminatedUnion("status", [
-  z41.strictObject({ ...generationCommon, status: z41.literal("building").meta(ops13), reconciliation: BillingReconciliationSchema.meta(ops13) }),
-  z41.strictObject({ ...generationCommon, status: z41.literal("shadow").meta(ops13), reconciliation: BillingReconciliationSchema.meta(ops13) }),
-  z41.strictObject({
+var BillingGenerationSchema = z43.discriminatedUnion("status", [
+  z43.strictObject({ ...generationCommon, status: z43.literal("building").meta(ops14), reconciliation: BillingReconciliationSchema.meta(ops14) }),
+  z43.strictObject({ ...generationCommon, status: z43.literal("shadow").meta(ops14), reconciliation: BillingReconciliationSchema.meta(ops14) }),
+  z43.strictObject({
     ...generationCommon,
-    status: z41.literal("active").meta(ops13),
-    checkpoint: completedCheckpoint.meta(ops13),
-    reconciliation: passedReconciliation.meta(ops13),
-    activated_at: isoDateTime2().meta(ops13)
+    status: z43.literal("active").meta(ops14),
+    checkpoint: completedCheckpoint.meta(ops14),
+    reconciliation: passedReconciliation.meta(ops14),
+    activated_at: isoDateTime2().meta(ops14)
   }),
-  z41.strictObject({
+  z43.strictObject({
     ...generationCommon,
-    status: z41.literal("superseded").meta(ops13),
-    checkpoint: completedCheckpoint.meta(ops13),
-    reconciliation: passedReconciliation.meta(ops13),
-    activated_at: isoDateTime2().meta(ops13),
-    superseded_at: isoDateTime2().meta(ops13),
-    superseded_by_generation_id: opaqueId().meta(ops13)
+    status: z43.literal("superseded").meta(ops14),
+    checkpoint: completedCheckpoint.meta(ops14),
+    reconciliation: passedReconciliation.meta(ops14),
+    activated_at: isoDateTime2().meta(ops14),
+    superseded_at: isoDateTime2().meta(ops14),
+    superseded_by_generation_id: opaqueId().meta(ops14)
   }),
-  z41.strictObject({
+  z43.strictObject({
     ...generationCommon,
-    status: z41.literal("failed").meta(ops13),
-    reconciliation: BillingReconciliationSchema.meta(ops13),
-    failure_code: z41.string().min(1).max(128).meta(ops13)
+    status: z43.literal("failed").meta(ops14),
+    reconciliation: BillingReconciliationSchema.meta(ops14),
+    failure_code: z43.string().min(1).max(128).meta(ops14)
   })
 ]).superRefine((g, ctx) => {
   const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
@@ -10714,48 +10952,48 @@ var BILLING_COVERAGE_FAMILIES = [
   "account_mappings",
   "cohort_membership"
 ];
-var BillingOpeningSeedSchema = z41.strictObject({
-  as_of: isoDateTime2().meta(ops13),
-  basis: z41.enum(["imported_opening_balance", "verified_snapshot"]).meta(ops13)
+var BillingOpeningSeedSchema = z43.strictObject({
+  as_of: isoDateTime2().meta(ops14),
+  basis: z43.enum(["imported_opening_balance", "verified_snapshot"]).meta(ops14)
 }).meta(transient11("BillingOpeningSeed"));
-var BillingCoverageGapReasonSchema = z41.enum(["partial_hydration", "missing_history", "ambiguous_revision", "missing_price_terms", "unmapped_customer", "missing_linkage", "missing_ownership", "provider_error", "retention_window"]).meta(transient11("BillingCoverageGapReason"));
-var BillingCoverageUnavailableReasonSchema = z41.enum(["uninitialized", "not_connected", "hydration_in_progress", "history_unavailable", "provider_error"]).meta(transient11("BillingCoverageUnavailableReason"));
-var BillingCoverageGapRangeSchema = z41.strictObject({
-  from: isoDateTime2().meta(ops13),
-  to: isoDateTime2().nullable().meta(ops13),
-  reason: BillingCoverageGapReasonSchema.meta(ops13)
+var BillingCoverageGapReasonSchema = z43.enum(["partial_hydration", "missing_history", "ambiguous_revision", "missing_price_terms", "unmapped_customer", "missing_linkage", "missing_ownership", "provider_error", "retention_window"]).meta(transient11("BillingCoverageGapReason"));
+var BillingCoverageUnavailableReasonSchema = z43.enum(["uninitialized", "not_connected", "hydration_in_progress", "history_unavailable", "provider_error"]).meta(transient11("BillingCoverageUnavailableReason"));
+var BillingCoverageGapRangeSchema = z43.strictObject({
+  from: isoDateTime2().meta(ops14),
+  to: isoDateTime2().nullable().meta(ops14),
+  reason: BillingCoverageGapReasonSchema.meta(ops14)
 }).meta(transient11("BillingCoverageGapRange"));
 var coverageCommon = {
-  checkpoint_version: z41.literal(BILLING_ACCOUNTING_CONTRACT_VERSION).meta(ops13),
-  source: BillingSourceScopeSchema.meta(ops13),
+  checkpoint_version: z43.literal(BILLING_ACCOUNTING_CONTRACT_VERSION).meta(ops14),
+  source: BillingSourceScopeSchema.meta(ops14),
   /** Null = the whole source scope; else one RT account. */
-  rt_account_id: z41.string().min(1).max(255).nullable().meta(ops13),
-  family: z41.enum(BILLING_COVERAGE_FAMILIES).meta(ops13),
-  recorded_at: isoDateTime2().meta(ops13)
+  rt_account_id: z43.string().min(1).max(255).nullable().meta(ops14),
+  family: z43.enum(BILLING_COVERAGE_FAMILIES).meta(ops14),
+  recorded_at: isoDateTime2().meta(ops14)
 };
-var BillingCoverageCheckpointSchema = z41.discriminatedUnion("state", [
-  z41.strictObject({
+var BillingCoverageCheckpointSchema = z43.discriminatedUnion("state", [
+  z43.strictObject({
     ...coverageCommon,
-    state: z41.literal("complete").meta(ops13),
+    state: z43.literal("complete").meta(ops14),
     /** Complete coverage starts here; earlier history is outside it, not zero. */
-    earliest_complete_at: isoDateTime2().meta(ops13),
+    earliest_complete_at: isoDateTime2().meta(ops14),
     /** Observation watermark the family is complete through. */
-    covered_through: isoDateTime2().meta(ops13),
-    opening_seed: BillingOpeningSeedSchema.nullable().meta(ops13)
+    covered_through: isoDateTime2().meta(ops14),
+    opening_seed: BillingOpeningSeedSchema.nullable().meta(ops14)
   }),
-  z41.strictObject({
+  z43.strictObject({
     ...coverageCommon,
-    state: z41.literal("partial").meta(ops13),
-    earliest_complete_at: isoDateTime2().nullable().meta(ops13),
-    covered_through: isoDateTime2().meta(ops13),
-    opening_seed: BillingOpeningSeedSchema.nullable().meta(ops13),
-    gaps: z41.array(BillingCoverageGapRangeSchema).min(1).max(MAX_BILLING_CHECKPOINT_LIST).meta(ops13)
+    state: z43.literal("partial").meta(ops14),
+    earliest_complete_at: isoDateTime2().nullable().meta(ops14),
+    covered_through: isoDateTime2().meta(ops14),
+    opening_seed: BillingOpeningSeedSchema.nullable().meta(ops14),
+    gaps: z43.array(BillingCoverageGapRangeSchema).min(1).max(MAX_BILLING_CHECKPOINT_LIST).meta(ops14)
   }),
-  z41.strictObject({
+  z43.strictObject({
     ...coverageCommon,
-    state: z41.literal("unavailable").meta(ops13),
-    reason: BillingCoverageUnavailableReasonSchema.meta(ops13),
-    last_observed_at: isoDateTime2().nullable().meta(ops13)
+    state: z43.literal("unavailable").meta(ops14),
+    reason: BillingCoverageUnavailableReasonSchema.meta(ops14),
+    last_observed_at: isoDateTime2().nullable().meta(ops14)
   })
 ]).superRefine((c, ctx) => {
   const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
@@ -10781,20 +11019,20 @@ function summarizeInvoicePaymentAllocations(profiles) {
   const collections = /* @__PURE__ */ new Map();
   const nonOwner = [];
   const paymentEntry = (scope3, paymentId, currency8) => {
-    const key4 = `${scope3}|${paymentId}`;
-    let entry = payments.get(key4);
+    const key6 = `${scope3}|${paymentId}`;
+    let entry = payments.get(key6);
     if (!entry) {
       entry = { scope: scope3, payment_id: paymentId, currency: currency8, captured_minor: null, allocated_minor: "0", unapplied_minor: null, allocations_coverage: "unknown" };
-      payments.set(key4, entry);
+      payments.set(key6, entry);
     }
     return entry;
   };
   const invoiceEntry = (scope3, invoiceId, currency8) => {
-    const key4 = `${scope3}|${invoiceId}`;
-    let entry = invoices.get(key4);
+    const key6 = `${scope3}|${invoiceId}`;
+    let entry = invoices.get(key6);
     if (!entry) {
       entry = { scope: scope3, invoice_id: invoiceId, currency: currency8, allocated_from_payments_minor: "0", out_of_band_minor: "0", payments_coverage: "unknown" };
-      invoices.set(key4, entry);
+      invoices.set(key6, entry);
     }
     return entry;
   };
@@ -10844,43 +11082,43 @@ function summarizeInvoicePaymentAllocations(profiles) {
 }
 
 // scaffold/src/customers/models/billing-movements.ts
-import { z as z43 } from "zod";
+import { z as z45 } from "zod";
 
 // scaffold/src/customers/models/billing-recurring.ts
-import { z as z42 } from "zod";
+import { z as z44 } from "zod";
 var fin9 = { ...DataClassification.Financial, ...ServerOnly };
-var ops14 = { ...DataClassification.Operational, ...ServerOnly };
+var ops15 = { ...DataClassification.Operational, ...ServerOnly };
 var transient12 = (id14) => ({ id: id14, "x-revturbine-schema-persistence": SchemaPersistence.Transient, "x-revturbine-schema-exposure": SchemaExposure.Internal });
-var id9 = () => z42.string().min(1).max(255);
-var at5 = () => z42.iso.datetime({ offset: true });
+var id9 = () => z44.string().min(1).max(255);
+var at5 = () => z44.iso.datetime({ offset: true });
 var amount2 = BillingSettlementAmountSchema.shape.amount_minor;
 var currency4 = BillingSettlementAmountSchema.shape.currency;
 var exponent2 = BillingSettlementAmountSchema.shape.currency_exponent;
 var BillingRecurringNormalizationItemSchema = BillingSubscriptionItemSnapshotSchema.extend({
-  item_state: z42.enum(["present", "removed"]).meta(ops14),
+  item_state: z44.enum(["present", "removed"]).meta(ops15),
   /** Only authoritative recurring contract economics. For metered prices this
    * is the fixed minimum, NOT finalized total usage. null verifies no minimum;
    * omission leaves metered commitment coverage unknown. For licensed prices
    * it may carry the provider's already-discounted recurring contract amount. */
-  contract_amount: z42.strictObject({
+  contract_amount: z44.strictObject({
     amount_minor: amount2,
-    embedded_discount_ids: z42.array(id9()).max(MAX_BILLING_PROFILE_LIST)
+    embedded_discount_ids: z44.array(id9()).max(MAX_BILLING_PROFILE_LIST)
   }).nullable().optional().meta(fin9),
   /** Kept separate; never added to the minimum or used as stock. */
-  billed_usage: z42.strictObject({ amount_minor: amount2, includes_minimum: z42.boolean() }).optional().meta(fin9)
+  billed_usage: z44.strictObject({ amount_minor: amount2, includes_minimum: z44.boolean() }).optional().meta(fin9)
 }).meta(transient12("BillingRecurringNormalizationItem"));
-var BillingRecurringNormalizationInputSchema = z42.strictObject({
-  at: at5().meta(ops14),
+var BillingRecurringNormalizationInputSchema = z44.strictObject({
+  at: at5().meta(ops15),
   currency: currency4,
   currency_exponent: exponent2,
-  status: StripeSubscriptionStatusSchema.meta(ops14),
-  service_active_from: at5().meta(ops14),
-  service_ends_at: at5().nullable().meta(ops14),
-  collection_paused: z42.boolean().meta(ops14),
-  items: z42.array(BillingRecurringNormalizationItemSchema).max(MAX_BILLING_PROFILE_LIST).meta(fin9),
-  items_coverage: z42.enum(["complete", "partial"]).meta(ops14),
-  discounts: z42.array(BillingRecurringDiscountSchema).max(MAX_BILLING_PROFILE_LIST).meta(fin9),
-  discounts_coverage: z42.enum(["complete", "partial"]).meta(ops14)
+  status: StripeSubscriptionStatusSchema.meta(ops15),
+  service_active_from: at5().meta(ops15),
+  service_ends_at: at5().nullable().meta(ops15),
+  collection_paused: z44.boolean().meta(ops15),
+  items: z44.array(BillingRecurringNormalizationItemSchema).max(MAX_BILLING_PROFILE_LIST).meta(fin9),
+  items_coverage: z44.enum(["complete", "partial"]).meta(ops15),
+  discounts: z44.array(BillingRecurringDiscountSchema).max(MAX_BILLING_PROFILE_LIST).meta(fin9),
+  discounts_coverage: z44.enum(["complete", "partial"]).meta(ops15)
 }).superRefine((input, ctx) => {
   for (const field2 of ["items", "discounts"]) {
     const ids = field2 === "items" ? input.items.map((i) => i.item_id) : input.discounts.map((d) => d.discount_id);
@@ -10896,45 +11134,45 @@ var metadata2 = (id14) => ({
   ...ServerOnly,
   ...DataClassification.Financial
 });
-var id10 = () => z43.string().min(1).max(512);
-var time4 = () => z43.iso.datetime({ offset: true });
-var currency5 = z43.string().regex(/^[A-Z]{3}$/);
-var money = z43.string().max(512).regex(/^(0|[1-9][0-9]*)(\/[1-9][0-9]*)?$/);
+var id10 = () => z45.string().min(1).max(512);
+var time4 = () => z45.iso.datetime({ offset: true });
+var currency5 = z45.string().regex(/^[A-Z]{3}$/);
+var money = z45.string().max(512).regex(/^(0|[1-9][0-9]*)(\/[1-9][0-9]*)?$/);
 var dimensions = {
   plan_id: id10().nullable(),
   variation_id: id10().nullable(),
   billing_period: id10().nullable(),
-  segment_ids: z43.array(id10()).max(250).nullable()
+  segment_ids: z45.array(id10()).max(250).nullable()
 };
-var BillingRecurringOpeningItemSchema = z43.strictObject({
+var BillingRecurringOpeningItemSchema = z45.strictObject({
   subscription_id: id10(),
   item_id: id10(),
   rt_account_id: id10(),
   currency: currency5,
-  currency_exponent: z43.number().int().min(0).max(6),
+  currency_exponent: z45.number().int().min(0).max(6),
   mrr_minor: money,
-  subscribed: z43.boolean(),
+  subscribed: z45.boolean(),
   ...dimensions
 }).meta(metadata2("BillingRecurringOpeningItem"));
-var BillingRecurringMovementContractSchema = z43.strictObject({
+var BillingRecurringMovementContractSchema = z45.strictObject({
   subscription_id: id10(),
   rt_account_id: id10(),
-  mapping_revision: z43.number().int().min(1),
-  mapping_basis: z43.enum(["verified_link", "approved_correction"]),
-  segment_ids: z43.array(id10()).max(250).nullable(),
+  mapping_revision: z45.number().int().min(1),
+  mapping_basis: z45.enum(["verified_link", "approved_correction"]),
+  segment_ids: z45.array(id10()).max(250).nullable(),
   normalization: BillingRecurringNormalizationInputSchema,
-  item_bindings: z43.array(z43.strictObject({ item_id: id10(), plan_id: id10().nullable(), variation_id: id10().nullable() })).max(1e3)
+  item_bindings: z45.array(z45.strictObject({ item_id: id10(), plan_id: id10().nullable(), variation_id: id10().nullable() })).max(1e3)
 }).superRefine((value, ctx) => {
   const keys = value.item_bindings.map((item) => item.item_id);
-  if (new Set(keys).size !== keys.length || value.normalization.items.some((item) => !keys.includes(item.item_id)) || keys.some((key4) => !value.normalization.items.some((item) => item.item_id === key4))) {
+  if (new Set(keys).size !== keys.length || value.normalization.items.some((item) => !keys.includes(item.item_id)) || keys.some((key6) => !value.normalization.items.some((item) => item.item_id === key6))) {
     ctx.addIssue({ code: "custom", path: ["item_bindings"], message: "exactly one binding per normalized item is required" });
   }
 }).meta(metadata2("BillingRecurringMovementContract"));
-var BillingRecurringMovementOccurrenceSchema = z43.strictObject({
+var BillingRecurringMovementOccurrenceSchema = z45.strictObject({
   revision: BillingAccountingRevisionSchema,
-  action: z43.enum(["apply", "retract"]),
-  atomicity: z43.enum(["single_contract", "source_confirmed"]),
-  cause: z43.enum([
+  action: z45.enum(["apply", "retract"]),
+  atomicity: z45.enum(["single_contract", "source_confirmed"]),
+  cause: z45.enum([
     "activation",
     "quantity",
     "price",
@@ -10950,7 +11188,7 @@ var BillingRecurringMovementOccurrenceSchema = z43.strictObject({
     "identity_transfer",
     "other"
   ]),
-  contracts: z43.array(BillingRecurringMovementContractSchema).max(1e3)
+  contracts: z45.array(BillingRecurringMovementContractSchema).max(1e3)
 }).superRefine((value, ctx) => {
   if (value.action === "apply" && value.contracts.length === 0 || value.action === "retract" && value.contracts.length !== 0) {
     ctx.addIssue({ code: "custom", path: ["contracts"], message: "apply carries complete contract replacements; retract carries none" });
@@ -10966,7 +11204,7 @@ var BillingRecurringMovementOccurrenceSchema = z43.strictObject({
     }
   }
 }).meta(metadata2("BillingRecurringMovementOccurrence"));
-var BillingRecurringMovementInputSchema = z43.strictObject({
+var BillingRecurringMovementInputSchema = z45.strictObject({
   source: BillingSourceScopeSchema,
   generation_id: id10(),
   mapping_generation_id: id10(),
@@ -10974,18 +11212,18 @@ var BillingRecurringMovementInputSchema = z43.strictObject({
   end: time4(),
   observed_cutoff: time4(),
   opening: BillingOpeningSeedSchema,
-  opening_items: z43.array(BillingRecurringOpeningItemSchema).max(1e4),
-  opening_history: z43.array(z43.strictObject({
+  opening_items: z45.array(BillingRecurringOpeningItemSchema).max(1e4),
+  opening_history: z45.array(z45.strictObject({
     rt_account_id: id10(),
     currency: currency5,
-    ever_paid: z43.enum(["yes", "no", "unknown"]),
-    first_paid_basis: z43.enum(["known", "before_series_start", "never", "unknown"]),
+    ever_paid: z45.enum(["yes", "no", "unknown"]),
+    first_paid_basis: z45.enum(["known", "before_series_start", "never", "unknown"]),
     first_paid_at: time4().nullable()
   })).max(1e4),
-  history_coverage: z43.enum(["complete", "partial"]),
-  occurrences: z43.array(BillingRecurringMovementOccurrenceSchema).max(1e4),
+  history_coverage: z45.enum(["complete", "partial"]),
+  occurrences: z45.array(BillingRecurringMovementOccurrenceSchema).max(1e4),
   calendar_version: id10(),
-  daily_closes: z43.array(time4()).min(1).max(1e4),
+  daily_closes: z45.array(time4()).min(1).max(1e4),
   opening_segment_id: id10().nullable()
 }).superRefine((input, ctx) => {
   const valid = [input.start, input.end, input.opening.as_of, ...input.daily_closes].every((value) => time4().safeParse(value).success);
@@ -11008,9 +11246,9 @@ var BillingRecurringMovementInputSchema = z43.strictObject({
 }).meta(metadata2("BillingRecurringMovementInput"));
 
 // scaffold/src/customers/models/billing-committed.ts
-import { z as z44 } from "zod";
-var id11 = () => z44.string().min(1).max(512);
-var at6 = () => z44.iso.datetime({ offset: true });
+import { z as z46 } from "zod";
+var id11 = () => z46.string().min(1).max(512);
+var at6 = () => z46.iso.datetime({ offset: true });
 var metadata3 = (id14) => ({
   id: id14,
   ...DataClassification.Financial,
@@ -11018,13 +11256,13 @@ var metadata3 = (id14) => ({
   "x-revturbine-schema-persistence": SchemaPersistence.Transient,
   "x-revturbine-schema-exposure": SchemaExposure.Internal
 });
-var binding = z44.strictObject({
-  normalization_key: z44.string().min(1).max(255),
+var binding = z46.strictObject({
+  normalization_key: z46.string().min(1).max(255),
   source_identity: BillingSourceComponentIdentitySchema
 });
-var contract = z44.strictObject({
+var contract = z46.strictObject({
   normalization: BillingRecurringNormalizationInputSchema,
-  component_bindings: z44.array(binding).max(1e3)
+  component_bindings: z46.array(binding).max(1e3)
 }).superRefine((value, ctx) => {
   const keys = value.component_bindings.map((b) => b.normalization_key);
   const items = value.normalization.items.map((i) => i.item_id);
@@ -11037,11 +11275,11 @@ var contract = z44.strictObject({
     ctx.addIssue({ code: "custom", message: "actual items retain their provider item identity" });
   }
 });
-var actual = z44.strictObject({
+var actual = z46.strictObject({
   revision: BillingAccountingRevisionSchema,
   subscription_id: id11(),
   rt_account_id: id11(),
-  action: z44.enum(["apply", "retract"]),
+  action: z46.enum(["apply", "retract"]),
   contract: contract.nullable()
 }).superRefine((value, ctx) => {
   if (value.action === "apply" !== (value.contract !== null)) ctx.addIssue({ code: "custom", message: "only apply carries contract terms" });
@@ -11051,7 +11289,7 @@ var actual = z44.strictObject({
     if (value.contract.component_bindings.some((b) => b.source_identity.kind !== "subscription_item")) ctx.addIssue({ code: "custom", message: "actual stock requires real subscription item identities" });
   }
 });
-var phase = z44.strictObject({
+var phase = z46.strictObject({
   phase_occurrence_key: id11(),
   starts_at: at6(),
   ends_at: at6().nullable(),
@@ -11061,14 +11299,14 @@ var phase = z44.strictObject({
   if (compareValidatedBillingInstants(value.contract.normalization.at, value.starts_at) !== 0) ctx.addIssue({ code: "custom", message: "phase terms match phase start" });
   for (const b of value.contract.component_bindings) if (b.source_identity.kind !== "schedule_component" || b.source_identity.phase_occurrence_key !== value.phase_occurrence_key) ctx.addIssue({ code: "custom", message: "future components are revision-local phase components, not provider items" });
 });
-var schedule = z44.strictObject({
+var schedule = z46.strictObject({
   revision: BillingAccountingRevisionSchema,
   subscription_id: id11(),
   rt_account_id: id11(),
   schedule_id: id11(),
-  action: z44.enum(["apply", "retract"]),
-  phases: z44.array(phase).max(1e3),
-  phases_coverage: z44.enum(["complete", "partial"])
+  action: z46.enum(["apply", "retract"]),
+  phases: z46.array(phase).max(1e3),
+  phases_coverage: z46.enum(["complete", "partial"])
 }).superRefine((value, ctx) => {
   if (value.revision.profile !== "schedule" || value.revision.kind === "source_observed") ctx.addIssue({ code: "custom", message: "projection needs economic schedule evidence" });
   if (value.action === "retract" && value.phases.length !== 0) ctx.addIssue({ code: "custom", message: "retraction carries no phases" });
@@ -11080,66 +11318,66 @@ var schedule = z44.strictObject({
     }
   }
 });
-var BillingCommittedInputSchema = z44.strictObject({
+var BillingCommittedInputSchema = z46.strictObject({
   source: BillingSourceScopeSchema,
   subscription_id: id11(),
   rt_account_id: id11(),
-  currency: z44.string().regex(/^[A-Z]{3}$/),
-  currency_exponent: z44.number().int().min(0).max(6),
-  policy_version: z44.literal("committed-recurring-exact-v1"),
+  currency: z46.string().regex(/^[A-Z]{3}$/),
+  currency_exponent: z46.number().int().min(0).max(6),
+  policy_version: z46.literal("committed-recurring-exact-v1"),
   generation_id: id11(),
   mapping_generation_id: id11(),
   effective_base: at6(),
   horizon: at6(),
   observed_cutoff: at6(),
-  actual: z44.array(actual).max(1e4),
-  schedules: z44.array(schedule).max(1e3),
-  coverage: z44.strictObject({
+  actual: z46.array(actual).max(1e4),
+  schedules: z46.array(schedule).max(1e3),
+  coverage: z46.strictObject({
     observed_at: at6(),
-    history: z44.enum(["complete", "partial"]),
-    schedules: z44.enum(["complete", "partial"]),
+    history: z46.enum(["complete", "partial"]),
+    schedules: z46.enum(["complete", "partial"]),
     known_through: at6().nullable(),
-    carry_forward: z44.literal("known_contract_terms_only")
+    carry_forward: z46.literal("known_contract_terms_only")
   })
 }).superRefine((value, ctx) => {
   if (compareValidatedBillingInstants(value.horizon, value.effective_base) < 0) ctx.addIssue({ code: "custom", path: ["horizon"], message: "horizon cannot precede effective base" });
 }).meta(metadata3("BillingCommittedInput"));
-var money2 = z44.string().max(512).regex(/^(0|[1-9][0-9]*)(\/[1-9][0-9]*)?$/);
-var BillingCommittedResultSchema = z44.strictObject({
+var money2 = z46.string().max(512).regex(/^(0|[1-9][0-9]*)(\/[1-9][0-9]*)?$/);
+var BillingCommittedResultSchema = z46.strictObject({
   source: BillingSourceScopeSchema,
   subscription_id: id11(),
   rt_account_id: id11(),
-  currency: z44.string().regex(/^[A-Z]{3}$/),
-  currency_exponent: z44.number().int().min(0).max(6),
-  policy_version: z44.literal("committed-recurring-exact-v1"),
-  normalization_policy: z44.literal("recurring-contract-exact-v1"),
+  currency: z46.string().regex(/^[A-Z]{3}$/),
+  currency_exponent: z46.number().int().min(0).max(6),
+  policy_version: z46.literal("committed-recurring-exact-v1"),
+  normalization_policy: z46.literal("recurring-contract-exact-v1"),
   generation_id: id11(),
   mapping_generation_id: id11(),
   effective_base: at6(),
   horizon: at6(),
   observed_cutoff: at6(),
-  status: z44.enum(["complete", "partial", "unavailable"]),
+  status: z46.enum(["complete", "partial", "unavailable"]),
   actual_mrr_minor: money2.nullable(),
   actual_arr_minor: money2.nullable(),
   committed_mrr_minor: money2.nullable(),
   committed_arr_minor: money2.nullable(),
   known_committed_mrr_minor: money2.nullable(),
   known_committed_arr_minor: money2.nullable(),
-  carry_forward: z44.literal("known_contract_terms_only"),
+  carry_forward: z46.literal("known_contract_terms_only"),
   known_through: at6().nullable(),
-  base_revision_key: z44.string().max(800).nullable(),
-  schedule_revision_keys: z44.array(z44.string().max(800)).max(1e3),
-  applied_phase_keys: z44.array(id11()).max(1e3),
-  projected_component_bindings: z44.array(binding).max(1e3),
-  gaps: z44.array(z44.strictObject({ reason: id11(), key: z44.string().max(4096) })).max(2e4)
+  base_revision_key: z46.string().max(800).nullable(),
+  schedule_revision_keys: z46.array(z46.string().max(800)).max(1e3),
+  applied_phase_keys: z46.array(id11()).max(1e3),
+  projected_component_bindings: z46.array(binding).max(1e3),
+  gaps: z46.array(z46.strictObject({ reason: id11(), key: z46.string().max(4096) })).max(2e4)
 }).meta(metadata3("BillingCommittedResult"));
 
 // scaffold/src/analytics/models/generation-schema.ts
-import { z as z46 } from "zod";
+import { z as z48 } from "zod";
 
 // scaffold/src/analytics/models/time-grain-schema.ts
-import { z as z45 } from "zod";
-var AnalyticsTimeGrainSchema = z45.enum(["hour", "day", "week", "month", "quarter"]).meta({
+import { z as z47 } from "zod";
+var AnalyticsTimeGrainSchema = z47.enum(["hour", "day", "week", "month", "quarter"]).meta({
   id: "AnalyticsTimeGrain",
   "x-revturbine-schema-persistence": SchemaPersistence.Transient,
   "x-revturbine-schema-exposure": SchemaExposure.Internal
@@ -11147,7 +11385,7 @@ var AnalyticsTimeGrainSchema = z45.enum(["hour", "day", "week", "month", "quarte
 
 // scaffold/src/analytics/models/generation-schema.ts
 var { Unrestricted: Unrestricted19 } = DataClassification;
-var AnalyticsAnnotationGenerationSchema = z46.strictObject({
+var AnalyticsAnnotationGenerationSchema = z48.strictObject({
   policy_version: BillingOutputRowKeySchema.shape.policy_version.meta(Unrestricted19),
   calendar_version: BillingRecurringMovementInputSchema.shape.calendar_version.meta(Unrestricted19),
   series_grain: AnalyticsTimeGrainSchema.meta(Unrestricted19),
@@ -11159,16 +11397,16 @@ var AnalyticsAnnotationGenerationSchema = z46.strictObject({
 });
 
 // scaffold/src/analytics/models/metric-semantics.ts
-import { z as z47 } from "zod";
+import { z as z49 } from "zod";
 var { Unrestricted: Unrestricted20 } = DataClassification;
-var meta5 = (id14) => ({
+var meta7 = (id14) => ({
   id: id14,
   "x-revturbine-schema-persistence": SchemaPersistence.Transient,
   "x-revturbine-schema-exposure": SchemaExposure.Internal
 });
 var METRIC_TIMEZONE_SETTING = "tenant_configs.timezone";
-var AnalyticsMetricWindowAlignmentSchema = z47.enum(["trailing", "calendar", "as_of"]).meta(meta5("AnalyticsMetricWindowAlignment"));
-var AnalyticsMetricWindowPeriodSchema = z47.enum(["day", "week", "month", "quarter"]).meta(meta5("AnalyticsMetricWindowPeriod"));
+var AnalyticsMetricWindowAlignmentSchema = z49.enum(["trailing", "calendar", "as_of"]).meta(meta7("AnalyticsMetricWindowAlignment"));
+var AnalyticsMetricWindowPeriodSchema = z49.enum(["day", "week", "month", "quarter"]).meta(meta7("AnalyticsMetricWindowPeriod"));
 var APPROXIMATE_DAYS = {
   hour: 1 / 24,
   day: 1,
@@ -11176,11 +11414,11 @@ var APPROXIMATE_DAYS = {
   month: 28,
   quarter: 90
 };
-var AnalyticsMetricWindowSchema = z47.strictObject({
+var AnalyticsMetricWindowSchema = z49.strictObject({
   period: AnalyticsMetricWindowPeriodSchema.meta(Unrestricted20),
   alignment: AnalyticsMetricWindowAlignmentSchema.meta(Unrestricted20),
   /** How many periods a reader shows by default. */
-  default_count: z47.number().int().min(1).max(400).meta(Unrestricted20)
+  default_count: z49.number().int().min(1).max(400).meta(Unrestricted20)
 }).superRefine((span, ctx) => {
   if (span.alignment === "as_of" && span.default_count !== 1) {
     ctx.addIssue({
@@ -11190,15 +11428,15 @@ var AnalyticsMetricWindowSchema = z47.strictObject({
       message: "an 'as_of' window is one point in time: default_count must be 1"
     });
   }
-}).meta(meta5("AnalyticsMetricWindow"));
-var AnalyticsMetricCurrencyPolicySchema = z47.enum(["not_monetary", "per_currency", "reporting_currency"]).meta(meta5("AnalyticsMetricCurrencyPolicy"));
-var AnalyticsMetricSemanticsSchema = z47.strictObject({
+}).meta(meta7("AnalyticsMetricWindow"));
+var AnalyticsMetricCurrencyPolicySchema = z49.enum(["not_monetary", "per_currency", "reporting_currency"]).meta(meta7("AnalyticsMetricCurrencyPolicy"));
+var AnalyticsMetricSemanticsSchema = z49.strictObject({
   /** The default time bucket a series of this metric is drawn at. */
   grain: AnalyticsTimeGrainSchema.meta(Unrestricted20),
   window: AnalyticsMetricWindowSchema.meta(Unrestricted20),
   currency: AnalyticsMetricCurrencyPolicySchema.meta(Unrestricted20),
   /** Always the tenant setting: windows are built from `tenant_configs.timezone` (D11), never a per-metric zone. */
-  timezone: z47.literal(METRIC_TIMEZONE_SETTING).meta(Unrestricted20)
+  timezone: z49.literal(METRIC_TIMEZONE_SETTING).meta(Unrestricted20)
 }).superRefine((semantics, ctx) => {
   if (semantics.window.alignment === "as_of") return;
   const windowDays = APPROXIMATE_DAYS[semantics.window.period] * semantics.window.default_count;
@@ -11210,7 +11448,7 @@ var AnalyticsMetricSemanticsSchema = z47.strictObject({
       message: `a '${semantics.grain}' bucket does not fit in a ${semantics.window.default_count}-${semantics.window.period} window`
     });
   }
-}).meta(meta5("AnalyticsMetricSemantics"));
+}).meta(meta7("AnalyticsMetricSemantics"));
 var PRESET_UNIT = {
   day: "d",
   week: "w",
@@ -11226,35 +11464,35 @@ function metricWindowPreset(span) {
 var { Unrestricted: Unrestricted21 } = DataClassification;
 var { Transient: Transient14 } = SchemaPersistence;
 var { Internal: Internal13 } = SchemaExposure;
-var meta6 = (id14) => ({
+var meta8 = (id14) => ({
   id: id14,
   "x-revturbine-schema-persistence": Transient14,
   "x-revturbine-schema-exposure": Internal13
 });
 var SEMANTIC_ID_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 var VIEW_ELEMENT_ID_PATTERN = /^[a-z][a-z0-9_-]{0,99}$/;
-var SemanticIdField = z48.string().regex(SEMANTIC_ID_PATTERN).max(120);
-var ElementIdField = z48.string().regex(VIEW_ELEMENT_ID_PATTERN);
-var AnalyticsSemanticIdSchema = SemanticIdField.meta(meta6("AnalyticsSemanticId"));
-var AnalyticsAnalyticalUnitSchema = z48.enum(["account", "user", "billing_unit", "organization"]).meta(meta6("AnalyticsAnalyticalUnit"));
-var AnalyticsQueryFamilySchema = z48.enum(["scalar", "timeseries", "breakdown", "funnel", "table", "timeline"]).meta(meta6("AnalyticsQueryFamily"));
-var AnalyticsSourceScopeSchema = z48.enum(["total", "account_matched", "revturbine_tracked", "revturbine_influenced"]).meta(meta6("AnalyticsSourceScope"));
-var AnalyticsHistoricalModeSchema = z48.enum(["as_of_event", "current"]).meta(meta6("AnalyticsHistoricalMode"));
+var SemanticIdField = z50.string().regex(SEMANTIC_ID_PATTERN).max(120);
+var ElementIdField = z50.string().regex(VIEW_ELEMENT_ID_PATTERN);
+var AnalyticsSemanticIdSchema = SemanticIdField.meta(meta8("AnalyticsSemanticId"));
+var AnalyticsAnalyticalUnitSchema = z50.enum(["account", "user", "billing_unit", "organization"]).meta(meta8("AnalyticsAnalyticalUnit"));
+var AnalyticsQueryFamilySchema = z50.enum(["scalar", "timeseries", "breakdown", "funnel", "table", "timeline"]).meta(meta8("AnalyticsQueryFamily"));
+var AnalyticsSourceScopeSchema = z50.enum(["total", "account_matched", "revturbine_tracked", "revturbine_influenced"]).meta(meta8("AnalyticsSourceScope"));
+var AnalyticsHistoricalModeSchema = z50.enum(["as_of_event", "current"]).meta(meta8("AnalyticsHistoricalMode"));
 var ANALYTICS_PERIOD_COMPARE_MODES = ["none", "previous_period", "previous_year", "custom_period"];
-var AnalyticsPeriodCompareModeSchema = z48.enum(ANALYTICS_PERIOD_COMPARE_MODES).meta(meta6("AnalyticsPeriodCompareMode"));
-var AnalyticsCompareModeSchema = z48.enum([...ANALYTICS_PERIOD_COMPARE_MODES, "segment", "variant", "scope", "intervention"]).meta(meta6("AnalyticsCompareMode"));
-var AnalyticsCompareDeltaSchema = z48.enum(["absolute", "percentage"]).meta(meta6("AnalyticsCompareDelta"));
-var AnalyticsFilterOperatorSchema = z48.enum(["eq", "neq", "in", "not_in", "between", "gte", "lte", "is_null", "is_not_null", "contains"]).meta(meta6("AnalyticsFilterOperator"));
-var AnalyticsFilterControlSchema = z48.enum(["date_range", "single_select", "multi_select", "search_select", "number_range", "entity_picker", "toggle"]).meta(meta6("AnalyticsFilterControl"));
-var AnalyticsCardinalityClassSchema = z48.enum(["low", "medium", "high"]).meta(meta6("AnalyticsCardinalityClass"));
-var AnalyticsFieldTypeSchema = z48.enum(["string", "number", "currency", "percent", "date", "datetime", "boolean"]).meta(meta6("AnalyticsFieldType"));
-var AnalyticsMetricDirectionSchema = z48.enum(["increase", "decrease", "neutral"]).meta(meta6("AnalyticsMetricDirection"));
-var AnalyticsMetricStatisticalTypeSchema = z48.enum(["binary", "count", "continuous", "ratio", "revenue"]).meta(meta6("AnalyticsMetricStatisticalType"));
-var AnalyticsMetricAggregationSemanticsSchema = z48.enum(["additive", "semi_additive", "non_additive"]).meta(meta6("AnalyticsMetricAggregationSemantics"));
-var AnalyticsDimensionTypeSchema = z48.enum(["string", "number", "boolean", "date", "datetime", "id", "enum"]).meta(meta6("AnalyticsDimensionType"));
-var AnalyticsDimensionCapabilitySchema = z48.enum(["filter", "group", "split", "sort"]).meta(meta6("AnalyticsDimensionCapability"));
-var AnalyticsViewVisibilitySchema = z48.enum(["private", "team", "tenant"]).meta(meta6("AnalyticsViewVisibility"));
-var AnalyticsCustomizationCapabilitySchema = z48.enum([
+var AnalyticsPeriodCompareModeSchema = z50.enum(ANALYTICS_PERIOD_COMPARE_MODES).meta(meta8("AnalyticsPeriodCompareMode"));
+var AnalyticsCompareModeSchema = z50.enum([...ANALYTICS_PERIOD_COMPARE_MODES, "segment", "variant", "scope", "intervention"]).meta(meta8("AnalyticsCompareMode"));
+var AnalyticsCompareDeltaSchema = z50.enum(["absolute", "percentage"]).meta(meta8("AnalyticsCompareDelta"));
+var AnalyticsFilterOperatorSchema = z50.enum(["eq", "neq", "in", "not_in", "between", "gte", "lte", "is_null", "is_not_null", "contains"]).meta(meta8("AnalyticsFilterOperator"));
+var AnalyticsFilterControlSchema = z50.enum(["date_range", "single_select", "multi_select", "search_select", "number_range", "entity_picker", "toggle"]).meta(meta8("AnalyticsFilterControl"));
+var AnalyticsCardinalityClassSchema = z50.enum(["low", "medium", "high"]).meta(meta8("AnalyticsCardinalityClass"));
+var AnalyticsFieldTypeSchema = z50.enum(["string", "number", "currency", "percent", "date", "datetime", "boolean"]).meta(meta8("AnalyticsFieldType"));
+var AnalyticsMetricDirectionSchema = z50.enum(["increase", "decrease", "neutral"]).meta(meta8("AnalyticsMetricDirection"));
+var AnalyticsMetricStatisticalTypeSchema = z50.enum(["binary", "count", "continuous", "ratio", "revenue"]).meta(meta8("AnalyticsMetricStatisticalType"));
+var AnalyticsMetricAggregationSemanticsSchema = z50.enum(["additive", "semi_additive", "non_additive"]).meta(meta8("AnalyticsMetricAggregationSemantics"));
+var AnalyticsDimensionTypeSchema = z50.enum(["string", "number", "boolean", "date", "datetime", "id", "enum"]).meta(meta8("AnalyticsDimensionType"));
+var AnalyticsDimensionCapabilitySchema = z50.enum(["filter", "group", "split", "sort"]).meta(meta8("AnalyticsDimensionCapability"));
+var AnalyticsViewVisibilitySchema = z50.enum(["private", "team", "tenant"]).meta(meta8("AnalyticsViewVisibility"));
+var AnalyticsCustomizationCapabilitySchema = z50.enum([
   "title",
   "filter_defaults",
   "metric_selection",
@@ -11272,35 +11510,35 @@ var AnalyticsCustomizationCapabilitySchema = z48.enum([
   // view offers filter-to/exclude gestures only when its policy allows
   // this capability (plan 218 REQ-5/REQ-12).
   "cross_filter"
-]).meta(meta6("AnalyticsCustomizationCapability"));
-var AnalyticsClassificationSchema = z48.enum(["unrestricted", "pii", "financial", "operational"]).meta(meta6("AnalyticsClassification"));
-var LocalizedTextSchema = z48.strictObject({
-  value: z48.string().min(1).max(300).meta(Unrestricted21),
-  key: z48.string().max(120).optional().meta(Unrestricted21)
-}).meta(meta6("LocalizedText"));
-var FilterScalar = z48.union([z48.string().max(200), z48.number(), z48.boolean(), z48.null()]);
-var AnalyticsFilterValueSchema = z48.union([
+]).meta(meta8("AnalyticsCustomizationCapability"));
+var AnalyticsClassificationSchema = z50.enum(["unrestricted", "pii", "financial", "operational"]).meta(meta8("AnalyticsClassification"));
+var LocalizedTextSchema = z50.strictObject({
+  value: z50.string().min(1).max(300).meta(Unrestricted21),
+  key: z50.string().max(120).optional().meta(Unrestricted21)
+}).meta(meta8("LocalizedText"));
+var FilterScalar = z50.union([z50.string().max(200), z50.number(), z50.boolean(), z50.null()]);
+var AnalyticsFilterValueSchema = z50.union([
   FilterScalar,
-  z48.array(FilterScalar).max(100),
-  z48.strictObject({
-    preset: z48.string().regex(/^[a-z0-9_]{1,20}$/).meta(Unrestricted21),
+  z50.array(FilterScalar).max(100),
+  z50.strictObject({
+    preset: z50.string().regex(/^[a-z0-9_]{1,20}$/).meta(Unrestricted21),
     compare: AnalyticsPeriodCompareModeSchema.optional().meta(Unrestricted21),
     // `custom_period` comparisons carry their own ISO-date window. Optional
     // and absent otherwise, so pre-existing documents keep their canonical
     // bytes (and therefore their content hashes) unchanged.
-    compare_start: z48.string().date().optional().meta(Unrestricted21),
-    compare_end: z48.string().date().optional().meta(Unrestricted21)
+    compare_start: z50.string().date().optional().meta(Unrestricted21),
+    compare_end: z50.string().date().optional().meta(Unrestricted21)
   }),
-  z48.strictObject({
-    min: z48.number().optional().meta(Unrestricted21),
-    max: z48.number().optional().meta(Unrestricted21)
+  z50.strictObject({
+    min: z50.number().optional().meta(Unrestricted21),
+    max: z50.number().optional().meta(Unrestricted21)
   }),
-  z48.strictObject({
-    type: z48.literal("date_range").meta(Unrestricted21),
-    start: z48.string().date().meta(Unrestricted21),
-    end: z48.string().date().meta(Unrestricted21)
+  z50.strictObject({
+    type: z50.literal("date_range").meta(Unrestricted21),
+    start: z50.string().date().meta(Unrestricted21),
+    end: z50.string().date().meta(Unrestricted21)
   })
-]).meta(meta6("AnalyticsFilterValue"));
+]).meta(meta8("AnalyticsFilterValue"));
 var ANALYTICS_DATE_RANGE_FILTER_VALUE_TYPE = "date_range";
 function isAnalyticsDateRangeFilterValue(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value) && value.type === ANALYTICS_DATE_RANGE_FILTER_VALUE_TYPE;
@@ -11309,77 +11547,77 @@ var ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 function isLegacyDateRangeArray(value) {
   return Array.isArray(value) && value.length === 2 && typeof value[0] === "string" && typeof value[1] === "string" && ISO_DATE_PATTERN.test(value[0]) && ISO_DATE_PATTERN.test(value[1]);
 }
-var AnalyticsSemanticFilterSchema = z48.strictObject({
+var AnalyticsSemanticFilterSchema = z50.strictObject({
   dimension: SemanticIdField.meta(Unrestricted21),
   operator: AnalyticsFilterOperatorSchema.meta(Unrestricted21),
   value: AnalyticsFilterValueSchema.optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsSemanticFilter"));
-var AnalyticsCompareSegmentSchema = z48.strictObject({
+}).meta(meta8("AnalyticsSemanticFilter"));
+var AnalyticsCompareSegmentSchema = z50.strictObject({
   dimension: SemanticIdField.meta(Unrestricted21),
   baseline: FilterScalar.meta(Unrestricted21),
   against: FilterScalar.meta(Unrestricted21)
-}).meta(meta6("AnalyticsCompareSegment"));
-var AnalyticsCompareExperimentSchema = z48.strictObject({
-  experiment: z48.string().min(1).max(100).meta(Unrestricted21),
-  baseline: z48.string().min(1).max(100).optional().meta(Unrestricted21),
-  against: z48.string().min(1).max(100).optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsCompareExperiment"));
-var AnalyticsFormatSpecSchema = z48.strictObject({
-  type: z48.enum(["number", "currency", "percent", "duration"]).meta(Unrestricted21),
-  decimals: z48.number().int().min(0).max(6).optional().meta(Unrestricted21),
-  compact: z48.boolean().optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsFormatSpec"));
-var AnalyticsSafeChartOptionsSchema = z48.strictObject({
-  legend: z48.enum(["none", "top", "right", "bottom", "left"]).optional().meta(Unrestricted21),
-  value_labels: z48.boolean().optional().meta(Unrestricted21),
-  reference_lines: z48.array(z48.strictObject({
-    value: z48.number().meta(Unrestricted21),
+}).meta(meta8("AnalyticsCompareSegment"));
+var AnalyticsCompareExperimentSchema = z50.strictObject({
+  experiment: z50.string().min(1).max(100).meta(Unrestricted21),
+  baseline: z50.string().min(1).max(100).optional().meta(Unrestricted21),
+  against: z50.string().min(1).max(100).optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsCompareExperiment"));
+var AnalyticsFormatSpecSchema = z50.strictObject({
+  type: z50.enum(["number", "currency", "percent", "duration"]).meta(Unrestricted21),
+  decimals: z50.number().int().min(0).max(6).optional().meta(Unrestricted21),
+  compact: z50.boolean().optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsFormatSpec"));
+var AnalyticsSafeChartOptionsSchema = z50.strictObject({
+  legend: z50.enum(["none", "top", "right", "bottom", "left"]).optional().meta(Unrestricted21),
+  value_labels: z50.boolean().optional().meta(Unrestricted21),
+  reference_lines: z50.array(z50.strictObject({
+    value: z50.number().meta(Unrestricted21),
     label: LocalizedTextSchema.optional().meta(Unrestricted21)
   })).max(5).optional().meta(Unrestricted21),
   x_axis_format: AnalyticsFormatSpecSchema.optional().meta(Unrestricted21),
   y_axis_format: AnalyticsFormatSpecSchema.optional().meta(Unrestricted21),
-  empty_state: z48.enum(["blank", "message"]).optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsSafeChartOptions"));
-var CatalogDeprecation = z48.object({
-  deprecated: z48.boolean().meta(Unrestricted21),
+  empty_state: z50.enum(["blank", "message"]).optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsSafeChartOptions"));
+var CatalogDeprecation = z50.object({
+  deprecated: z50.boolean().meta(Unrestricted21),
   replaced_by: SemanticIdField.optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsCatalogDeprecation"));
+}).meta(meta8("AnalyticsCatalogDeprecation"));
 var AnalyticsCatalogDeprecationSchema = CatalogDeprecation;
-var AnalyticsCatalogDimensionSchema = z48.object({
+var AnalyticsCatalogDimensionSchema = z50.object({
   id: SemanticIdField.meta(Unrestricted21),
-  label: z48.string().min(1).max(120).meta(Unrestricted21),
-  description: z48.string().max(500).optional().meta(Unrestricted21),
-  when_to_use: z48.string().max(500).optional().meta(Unrestricted21),
-  do_not_use_for: z48.string().max(500).optional().meta(Unrestricted21),
+  label: z50.string().min(1).max(120).meta(Unrestricted21),
+  description: z50.string().max(500).optional().meta(Unrestricted21),
+  when_to_use: z50.string().max(500).optional().meta(Unrestricted21),
+  do_not_use_for: z50.string().max(500).optional().meta(Unrestricted21),
   type: AnalyticsDimensionTypeSchema.meta(Unrestricted21),
-  operators: z48.array(AnalyticsFilterOperatorSchema).min(1).meta(Unrestricted21),
+  operators: z50.array(AnalyticsFilterOperatorSchema).min(1).meta(Unrestricted21),
   control: AnalyticsFilterControlSchema.meta(Unrestricted21),
-  capabilities: z48.array(AnalyticsDimensionCapabilitySchema).min(1).meta(Unrestricted21),
+  capabilities: z50.array(AnalyticsDimensionCapabilitySchema).min(1).meta(Unrestricted21),
   cardinality: AnalyticsCardinalityClassSchema.meta(Unrestricted21),
   classification: AnalyticsClassificationSchema.default("unrestricted").meta(Unrestricted21),
   historical_mode: AnalyticsHistoricalModeSchema.optional().meta(Unrestricted21),
-  allowed_concepts: z48.array(SemanticIdField).optional().meta(Unrestricted21),
-  exclude_from_segment_picker: z48.boolean().default(false).meta(Unrestricted21),
+  allowed_concepts: z50.array(SemanticIdField).optional().meta(Unrestricted21),
+  exclude_from_segment_picker: z50.boolean().default(false).meta(Unrestricted21),
   deprecation: CatalogDeprecation.optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsCatalogDimension"));
-var AnalyticsMetricDerivationKindSchema = z48.enum(["derived", "observed", "unavailable"]).meta(meta6("AnalyticsMetricDerivationKind"));
-var AnalyticsIngestedInputOriginSchema = z48.enum(["platform", "customer_authored", "mixed", "none"]).meta(meta6("AnalyticsIngestedInputOrigin"));
-var IngestedEventName = z48.string().regex(/^[a-z][a-z0-9_]*$/).max(120);
-var IngestedDatasourceName = z48.string().regex(/^[a-z][a-z0-9_]*$/).max(120);
-var AnalyticsMetricDerivationSchema = z48.object({
+}).meta(meta8("AnalyticsCatalogDimension"));
+var AnalyticsMetricDerivationKindSchema = z50.enum(["derived", "observed", "unavailable"]).meta(meta8("AnalyticsMetricDerivationKind"));
+var AnalyticsIngestedInputOriginSchema = z50.enum(["platform", "customer_authored", "mixed", "none"]).meta(meta8("AnalyticsIngestedInputOrigin"));
+var IngestedEventName = z50.string().regex(/^[a-z][a-z0-9_]*$/).max(120);
+var IngestedDatasourceName = z50.string().regex(/^[a-z][a-z0-9_]*$/).max(120);
+var AnalyticsMetricDerivationSchema = z50.object({
   input_origin: AnalyticsIngestedInputOriginSchema.meta(Unrestricted21),
   /**
    * Ingested EVENT names this metric is computed from. Cross-checked
    * against the platform event taxonomy when `input_origin` is `platform`,
    * which is what turns a typo or a retired name into a failed check.
    */
-  ingested_events: z48.array(IngestedEventName).max(20).meta(Unrestricted21),
+  ingested_events: z50.array(IngestedEventName).max(20).meta(Unrestricted21),
   /**
    * Non-clickstream inputs — Tinybird datasources or control-plane tables.
    * Some products are computed from rows rather than events
    * (`placement_presentations`, `events_billing`, experiment results).
    */
-  ingested_datasources: z48.array(IngestedDatasourceName).max(20).optional().meta(Unrestricted21),
+  ingested_datasources: z50.array(IngestedDatasourceName).max(20).optional().meta(Unrestricted21),
   /**
    * Pipes that CARRY this metric (plan 228 REQ-4/TASK-3): the base pipe
    * names whose output includes it — simulation-family twins are implied,
@@ -11391,103 +11629,103 @@ var AnalyticsMetricDerivationSchema = z48.object({
    * server. Empty means neither carries it (older Postgres-backed
    * executors, or nothing at all).
    */
-  carried_by: z48.array(z48.string().regex(/^[a-z][a-z0-9_]*$/).max(120)).max(10).optional().meta(Unrestricted21),
+  carried_by: z50.array(z50.string().regex(/^[a-z][a-z0-9_]*$/).max(120)).max(10).optional().meta(Unrestricted21),
   /**
    * Required when `kind` is `unavailable`: the real blocker, so the gap is
    * reviewable. Optional elsewhere for caveats worth carrying.
    */
-  note: z48.string().max(600).optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsMetricDerivation"));
-var AnalyticsMetricLayerSchema = z48.enum(["primitive", "derived"]).meta(meta6("AnalyticsMetricLayer"));
-var AnalyticsCatalogStatusSchema = z48.enum(["declared", "bound", "validated", "tested", "unavailable"]).meta(meta6("AnalyticsCatalogStatus"));
-var AnalyticsFactKindSchema = z48.enum(["transaction", "periodic_snapshot", "accumulating_snapshot"]).meta(meta6("AnalyticsFactKind"));
-var AnalyticsConceptProducerSchema = z48.enum(["platform", "customer_authored", "simulation"]).meta(meta6("AnalyticsConceptProducer"));
-var AnalyticsRecordDedupSchema = z48.enum(["deduplicated_on_record_id", "summed_on_sorting_key", "append_only", "upsert_on_primary_key", "recomputed_at_query", "unknown"]).meta(meta6("AnalyticsRecordDedup"));
-var AnalyticsRecordRevisionSchema = z48.enum(["immutable", "re_emit_higher_version", "in_place_update", "recomputed_from_source", "unknown"]).meta(meta6("AnalyticsRecordRevision"));
-var AnalyticsRecordLateArrivalSchema = z48.enum(["accepted", "accepted_within_retention", "rejected", "unknown"]).meta(meta6("AnalyticsRecordLateArrival"));
-var AnalyticsRecordContractSchema = z48.object({
+  note: z50.string().max(600).optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsMetricDerivation"));
+var AnalyticsMetricLayerSchema = z50.enum(["primitive", "derived"]).meta(meta8("AnalyticsMetricLayer"));
+var AnalyticsCatalogStatusSchema = z50.enum(["declared", "bound", "validated", "tested", "unavailable"]).meta(meta8("AnalyticsCatalogStatus"));
+var AnalyticsFactKindSchema = z50.enum(["transaction", "periodic_snapshot", "accumulating_snapshot"]).meta(meta8("AnalyticsFactKind"));
+var AnalyticsConceptProducerSchema = z50.enum(["platform", "customer_authored", "simulation"]).meta(meta8("AnalyticsConceptProducer"));
+var AnalyticsRecordDedupSchema = z50.enum(["deduplicated_on_record_id", "summed_on_sorting_key", "append_only", "upsert_on_primary_key", "recomputed_at_query", "unknown"]).meta(meta8("AnalyticsRecordDedup"));
+var AnalyticsRecordRevisionSchema = z50.enum(["immutable", "re_emit_higher_version", "in_place_update", "recomputed_from_source", "unknown"]).meta(meta8("AnalyticsRecordRevision"));
+var AnalyticsRecordLateArrivalSchema = z50.enum(["accepted", "accepted_within_retention", "rejected", "unknown"]).meta(meta8("AnalyticsRecordLateArrival"));
+var AnalyticsRecordContractSchema = z50.object({
   /** The columns whose tuple is the stable record id. Identity resolution is never part of it (R2). */
-  record_id: z48.array(z48.string().min(1).max(120)).min(1).max(8).meta(Unrestricted21),
+  record_id: z50.array(z50.string().min(1).max(120)).min(1).max(8).meta(Unrestricted21),
   /** Where the rows come from: `stripe`, `sdk_clickstream`, `revturbine_control_plane`. */
-  source_namespace: z48.string().min(1).max(120).meta(Unrestricted21),
+  source_namespace: z50.string().min(1).max(120).meta(Unrestricted21),
   /** Occurred (effective) time. */
-  occurred_time_field: z48.string().min(1).max(120).meta(Unrestricted21),
+  occurred_time_field: z50.string().min(1).max(120).meta(Unrestricted21),
   /** Received (observation) time; absent when the source records none. */
-  received_time_field: z48.string().min(1).max(120).optional().meta(Unrestricted21),
+  received_time_field: z50.string().min(1).max(120).optional().meta(Unrestricted21),
   dedup: AnalyticsRecordDedupSchema.meta(Unrestricted21),
   revision: AnalyticsRecordRevisionSchema.meta(Unrestricted21),
   late_arrival: AnalyticsRecordLateArrivalSchema.meta(Unrestricted21),
-  correlation_keys: z48.array(z48.string().min(1).max(120)).max(12).optional().meta(Unrestricted21),
+  correlation_keys: z50.array(z50.string().min(1).max(120)).max(12).optional().meta(Unrestricted21),
   /**
    * The field carrying Stripe live/test mode. R2 requires it on every
    * billing fact; a billing concept that declares `livemode_qualified: true`
    * must name it, and one that cannot is `livemode_qualified: false` with
    * the gap stated in `note`.
    */
-  livemode_field: z48.string().min(1).max(120).optional().meta(Unrestricted21),
+  livemode_field: z50.string().min(1).max(120).optional().meta(Unrestricted21),
   /** Stamped policy-version fields (R2/R9). Empty or absent = none stamped. */
-  policy_version_fields: z48.array(z48.string().min(1).max(120)).max(8).optional().meta(Unrestricted21),
-  note: z48.string().max(400).optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsRecordContract"));
-var AnalyticsKeyResolutionSchema = z48.enum(["source", "enriched", "absent"]).meta(meta6("AnalyticsKeyResolution"));
-var AnalyticsConceptKeySchema = z48.object({
-  key: z48.string().regex(/^[a-z][a-z0-9_]{0,49}$/).meta(Unrestricted21),
+  policy_version_fields: z50.array(z50.string().min(1).max(120)).max(8).optional().meta(Unrestricted21),
+  note: z50.string().max(400).optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsRecordContract"));
+var AnalyticsKeyResolutionSchema = z50.enum(["source", "enriched", "absent"]).meta(meta8("AnalyticsKeyResolution"));
+var AnalyticsConceptKeySchema = z50.object({
+  key: z50.string().regex(/^[a-z][a-z0-9_]{0,49}$/).meta(Unrestricted21),
   /** `column:<name>`, `payload:<field>`, `envelope:<field>` - or `-` when absent. */
-  path: z48.string().min(1).max(200).meta(Unrestricted21),
+  path: z50.string().min(1).max(200).meta(Unrestricted21),
   resolution: AnalyticsKeyResolutionSchema.meta(Unrestricted21),
-  note: z48.string().max(400).optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsConceptKey"));
-var AnalyticsMeasureUnitSchema = z48.enum(["currency_minor", "count", "seconds", "ratio", "timestamp", "usage_unit", "polymorphic"]).meta(meta6("AnalyticsMeasureUnit"));
-var AnalyticsMeasureTemporalSchema = z48.enum(["stock", "flow", "gauge"]).meta(meta6("AnalyticsMeasureTemporal"));
-var AnalyticsMeasureSignSchema = z48.enum(["signed", "positive_magnitude", "unsigned"]).meta(meta6("AnalyticsMeasureSign"));
-var AnalyticsConceptMeasureSchema = z48.object({
-  name: z48.string().regex(/^[a-z][a-z0-9_]{0,63}$/).meta(Unrestricted21),
+  note: z50.string().max(400).optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsConceptKey"));
+var AnalyticsMeasureUnitSchema = z50.enum(["currency_minor", "count", "seconds", "ratio", "timestamp", "usage_unit", "polymorphic"]).meta(meta8("AnalyticsMeasureUnit"));
+var AnalyticsMeasureTemporalSchema = z50.enum(["stock", "flow", "gauge"]).meta(meta8("AnalyticsMeasureTemporal"));
+var AnalyticsMeasureSignSchema = z50.enum(["signed", "positive_magnitude", "unsigned"]).meta(meta8("AnalyticsMeasureSign"));
+var AnalyticsConceptMeasureSchema = z50.object({
+  name: z50.string().regex(/^[a-z][a-z0-9_]{0,63}$/).meta(Unrestricted21),
   /** `column:<name>` or `row_count` - a transaction fact whose measure IS its row count. */
-  source: z48.string().min(1).max(200).meta(Unrestricted21),
+  source: z50.string().min(1).max(200).meta(Unrestricted21),
   unit: AnalyticsMeasureUnitSchema.meta(Unrestricted21),
   temporal: AnalyticsMeasureTemporalSchema.meta(Unrestricted21),
   sign: AnalyticsMeasureSignSchema.meta(Unrestricted21),
   aggregation_semantics: AnalyticsMetricAggregationSemanticsSchema.meta(Unrestricted21),
-  note: z48.string().max(400).optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsConceptMeasure"));
-var AnalyticsConceptEventAttributeSchema = z48.object({
-  name: z48.string().regex(/^[a-z][a-z0-9_]{0,63}$/).meta(Unrestricted21),
+  note: z50.string().max(400).optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsConceptMeasure"));
+var AnalyticsConceptEventAttributeSchema = z50.object({
+  name: z50.string().regex(/^[a-z][a-z0-9_]{0,63}$/).meta(Unrestricted21),
   /** `column:<name>`, `payload:<field>` or `envelope:<field>`. */
-  path: z48.string().min(1).max(200).meta(Unrestricted21),
-  note: z48.string().max(400).optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsConceptEventAttribute"));
-var AnalyticsConceptSourceKindSchema = z48.enum(["ingested_event", "datasource", "control_plane_table", "build", "unavailable"]).meta(meta6("AnalyticsConceptSourceKind"));
-var AnalyticsConceptSourceSchema = z48.object({
+  path: z50.string().min(1).max(200).meta(Unrestricted21),
+  note: z50.string().max(400).optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsConceptEventAttribute"));
+var AnalyticsConceptSourceKindSchema = z50.enum(["ingested_event", "datasource", "control_plane_table", "build", "unavailable"]).meta(meta8("AnalyticsConceptSourceKind"));
+var AnalyticsConceptSourceSchema = z50.object({
   kind: AnalyticsConceptSourceKindSchema.meta(Unrestricted21),
-  ref: z48.string().min(1).max(200).meta(Unrestricted21),
+  ref: z50.string().min(1).max(200).meta(Unrestricted21),
   /** Required when `kind` is `unavailable`: what has to ship before rows exist. */
-  blocker: z48.string().max(400).optional().meta(Unrestricted21),
-  note: z48.string().max(400).optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsConceptSource"));
-var AnalyticsConceptBuildSchema = z48.object({
-  kind: z48.enum(["pipe", "materialized_view", "worker", "query_time", "unavailable"]).meta(Unrestricted21),
-  ref: z48.string().min(1).max(200).meta(Unrestricted21),
-  inputs: z48.array(z48.string().min(1).max(200)).min(1).max(12).meta(Unrestricted21),
-  blocker: z48.string().max(400).optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsConceptBuild"));
-var AnalyticsConceptMaturitySchema = z48.object({
-  status: z48.enum(["declared", "unavailable"]).meta(Unrestricted21),
-  horizon_field: z48.string().min(1).max(120).optional().meta(Unrestricted21),
-  observed_through_field: z48.string().min(1).max(120).optional().meta(Unrestricted21),
-  blocker: z48.string().max(400).optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsConceptMaturity"));
-var AnalyticsOracleFamilySchema = z48.enum(["gate", "presentation", "revenue", "attribution", "event_count", "cohort", "funnel", "lifecycle", "recurring", "recurring_exact", "receivable_exact", "captured_payment_exact", "read_through", "none"]).meta(meta6("AnalyticsOracleFamily"));
-var AnalyticsConceptOracleFamilySchema = z48.object({
+  blocker: z50.string().max(400).optional().meta(Unrestricted21),
+  note: z50.string().max(400).optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsConceptSource"));
+var AnalyticsConceptBuildSchema = z50.object({
+  kind: z50.enum(["pipe", "materialized_view", "worker", "query_time", "unavailable"]).meta(Unrestricted21),
+  ref: z50.string().min(1).max(200).meta(Unrestricted21),
+  inputs: z50.array(z50.string().min(1).max(200)).min(1).max(12).meta(Unrestricted21),
+  blocker: z50.string().max(400).optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsConceptBuild"));
+var AnalyticsConceptMaturitySchema = z50.object({
+  status: z50.enum(["declared", "unavailable"]).meta(Unrestricted21),
+  horizon_field: z50.string().min(1).max(120).optional().meta(Unrestricted21),
+  observed_through_field: z50.string().min(1).max(120).optional().meta(Unrestricted21),
+  blocker: z50.string().max(400).optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsConceptMaturity"));
+var AnalyticsOracleFamilySchema = z50.enum(["gate", "presentation", "revenue", "attribution", "event_count", "cohort", "funnel", "lifecycle", "recurring", "recurring_exact", "receivable_exact", "captured_payment_exact", "read_through", "signup_cohort", "monetization_reached", "none"]).meta(meta8("AnalyticsOracleFamily"));
+var AnalyticsConceptOracleFamilySchema = z50.object({
   family: AnalyticsOracleFamilySchema.meta(Unrestricted21),
-  blocker: z48.string().max(400).optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsConceptOracleFamily"));
-var AnalyticsPolicyKindSchema = z48.enum(["mrr", "attribution", "lifecycle", "engagement", "reporting_currency"]).meta(meta6("AnalyticsPolicyKind"));
-var AnalyticsConceptPolicyDependencySchema = z48.object({
+  blocker: z50.string().max(400).optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsConceptOracleFamily"));
+var AnalyticsPolicyKindSchema = z50.enum(["mrr", "attribution", "lifecycle", "engagement", "reporting_currency"]).meta(meta8("AnalyticsPolicyKind"));
+var AnalyticsConceptPolicyDependencySchema = z50.object({
   kind: AnalyticsPolicyKindSchema.meta(Unrestricted21),
-  stamped: z48.boolean().meta(Unrestricted21),
-  blocker: z48.string().max(400).optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsConceptPolicyDependency"));
-var AnalyticsGroundingAnchorSchema = z48.enum([
+  stamped: z50.boolean().meta(Unrestricted21),
+  blocker: z50.string().max(400).optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsConceptPolicyDependency"));
+var AnalyticsGroundingAnchorSchema = z50.enum([
   "fact_time",
   "period_opening",
   "touch_time",
@@ -11497,12 +11735,12 @@ var AnalyticsGroundingAnchorSchema = z48.enum([
   "carried_version",
   "fixed",
   "current"
-]).meta(meta6("AnalyticsGroundingAnchor"));
-var AnalyticsDimensionGroundingKindSchema = z48.enum(["stamped", "membership_join", "config_join", "derived"]).meta(meta6("AnalyticsDimensionGroundingKind"));
-var AnalyticsDimensionGroundingSchema = z48.object({
+]).meta(meta8("AnalyticsGroundingAnchor"));
+var AnalyticsDimensionGroundingKindSchema = z50.enum(["stamped", "membership_join", "config_join", "derived"]).meta(meta8("AnalyticsDimensionGroundingKind"));
+var AnalyticsDimensionGroundingSchema = z50.object({
   kind: AnalyticsDimensionGroundingKindSchema.meta(Unrestricted21),
-  source: z48.string().min(1).max(200).meta(Unrestricted21),
-  note: z48.string().max(400).optional().meta(Unrestricted21),
+  source: z50.string().min(1).max(200).meta(Unrestricted21),
+  note: z50.string().max(400).optional().meta(Unrestricted21),
   /**
    * The instant this grounding resolves its attribute at (D-9). Optional
    * while the concepts are being migrated; required once a concept
@@ -11515,9 +11753,9 @@ var AnalyticsDimensionGroundingSchema = z48.object({
    * are tenant-global, so a lifecycle slice over a billing metric must name
    * the product and environment it reads, or the join fans out.
    */
-  selection: z48.object({
-    product: z48.string().max(120).optional().meta(Unrestricted21),
-    environment: z48.string().max(120).optional().meta(Unrestricted21)
+  selection: z50.object({
+    product: z50.string().max(120).optional().meta(Unrestricted21),
+    environment: z50.string().max(120).optional().meta(Unrestricted21)
   }).optional().meta(Unrestricted21),
   /**
    * Whether grouping by this attribute PARTITIONS the fact rows. Multivalued
@@ -11525,14 +11763,14 @@ var AnalyticsDimensionGroundingSchema = z48.object({
    * the grouped values SUM to the total is a property of the metric's
    * `aggregation_semantics`, not of the grouping.
    */
-  partitions: z48.boolean().optional().meta(Unrestricted21),
+  partitions: z50.boolean().optional().meta(Unrestricted21),
   /**
    * A grounding carries its OWN status and blocker, so "MRR available, plan
    * slice unavailable" is expressible instead of being hidden in a
    * hand-maintained denial list.
    */
   catalog_status: AnalyticsCatalogStatusSchema.optional().meta(Unrestricted21),
-  blocker: z48.string().max(400).optional().meta(Unrestricted21),
+  blocker: z50.string().max(400).optional().meta(Unrestricted21),
   /**
    * The metrics this slice is servable for (ST-430). A grounding is a
    * property of the fact, but a cut is served by a CARRIER, and a concept's
@@ -11542,22 +11780,22 @@ var AnalyticsDimensionGroundingSchema = z48.object({
    * metric reads the slice as `unavailable` with {@link unserved_blocker}.
    * Absent: the grounding's own status applies to every metric.
    */
-  served_metrics: z48.array(SemanticIdField).min(1).max(50).optional().meta(Unrestricted21),
+  served_metrics: z50.array(SemanticIdField).min(1).max(50).optional().meta(Unrestricted21),
   /** Why the concept's other metrics cannot be cut by this dimension: the carrier they lack. Required with `served_metrics`. */
-  unserved_blocker: z48.string().max(400).optional().meta(Unrestricted21),
+  unserved_blocker: z50.string().max(400).optional().meta(Unrestricted21),
   /** Part of the V1 slice set tested on every P0 metric whose fact carries the key. */
-  v1: z48.boolean().optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsDimensionGrounding"));
-var AnalyticsMetricAccountingSchema = z48.strictObject({
+  v1: z50.boolean().optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsDimensionGrounding"));
+var AnalyticsMetricAccountingSchema = z50.strictObject({
   economic_basis: HandleField.regex(HANDLE_PATTERN).meta(Unrestricted21),
   population: HandleField.regex(HANDLE_PATTERN).meta(Unrestricted21)
-}).meta(meta6("AnalyticsMetricAccounting"));
-var AnalyticsCatalogMetricSchema = z48.object({
+}).meta(meta8("AnalyticsMetricAccounting"));
+var AnalyticsCatalogMetricSchema = z50.object({
   id: SemanticIdField.meta(Unrestricted21),
-  label: z48.string().min(1).max(120).meta(Unrestricted21),
-  description: z48.string().max(500).optional().meta(Unrestricted21),
-  when_to_use: z48.string().max(500).optional().meta(Unrestricted21),
-  do_not_use_for: z48.string().max(500).optional().meta(Unrestricted21),
+  label: z50.string().min(1).max(120).meta(Unrestricted21),
+  description: z50.string().max(500).optional().meta(Unrestricted21),
+  when_to_use: z50.string().max(500).optional().meta(Unrestricted21),
+  do_not_use_for: z50.string().max(500).optional().meta(Unrestricted21),
   value_type: AnalyticsFieldTypeSchema.meta(Unrestricted21),
   format: AnalyticsFormatSpecSchema.optional().meta(Unrestricted21),
   source_scope: AnalyticsSourceScopeSchema.optional().meta(Unrestricted21),
@@ -11599,15 +11837,15 @@ var AnalyticsCatalogMetricSchema = z48.object({
    */
   catalog_status: AnalyticsCatalogStatusSchema.optional().meta(Unrestricted21),
   /** Earliest complete effective date, when known; omission never invents history. */
-  first_valid_date: z48.iso.date().optional().meta(Unrestricted21),
+  first_valid_date: z50.iso.date().optional().meta(Unrestricted21),
   /** Producer, binding and conformance required before release; never an availability switch. */
-  release_condition: z48.string().trim().min(1).max(1e3).optional().meta(Unrestricted21),
+  release_condition: z50.string().trim().min(1).max(1e3).optional().meta(Unrestricted21),
   deprecation: CatalogDeprecation.optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsCatalogMetric"));
+}).meta(meta8("AnalyticsCatalogMetric"));
 var AnalyticsCatalogMetricValidatedSchema = AnalyticsCatalogMetricSchema.superRefine(
-  (metric, ctx) => {
-    if (metric.statistical_type === "ratio") {
-      if (!metric.numerator_metric || !metric.denominator_metric) {
+  (metric2, ctx) => {
+    if (metric2.statistical_type === "ratio") {
+      if (!metric2.numerator_metric || !metric2.denominator_metric) {
         ctx.addIssue({
           code: "custom",
           path: ["statistical_type"],
@@ -11618,7 +11856,7 @@ var AnalyticsCatalogMetricValidatedSchema = AnalyticsCatalogMetricSchema.superRe
       return;
     }
     for (const field2 of ["numerator_metric", "denominator_metric"]) {
-      if (metric[field2] !== void 0) {
+      if (metric2[field2] !== void 0) {
         ctx.addIssue({
           code: "custom",
           path: [field2],
@@ -11628,8 +11866,8 @@ var AnalyticsCatalogMetricValidatedSchema = AnalyticsCatalogMetricSchema.superRe
       }
     }
   }
-).superRefine((metric, ctx) => {
-  const derivation = metric.derivation;
+).superRefine((metric2, ctx) => {
+  const derivation = metric2.derivation;
   if (!derivation) {
     ctx.addIssue({
       code: "custom",
@@ -11640,7 +11878,7 @@ var AnalyticsCatalogMetricValidatedSchema = AnalyticsCatalogMetricSchema.superRe
     return;
   }
   const hasInputs = derivation.ingested_events.length > 0 || (derivation.ingested_datasources?.length ?? 0) > 0;
-  if (metric.catalog_status === "unavailable") {
+  if (metric2.catalog_status === "unavailable") {
     if (hasInputs) {
       ctx.addIssue({
         code: "custom",
@@ -11672,7 +11910,7 @@ var AnalyticsCatalogMetricValidatedSchema = AnalyticsCatalogMetricSchema.superRe
       code: "custom",
       path: ["derivation", "ingested_events"],
       params: { code: "produced_metric_without_inputs" },
-      message: `catalog_status='${metric.catalog_status ?? "unset"}' must name at least one ingested event or datasource \u2014 a metric with no inputs is catalog_status='unavailable'`
+      message: `catalog_status='${metric2.catalog_status ?? "unset"}' must name at least one ingested event or datasource \u2014 a metric with no inputs is catalog_status='unavailable'`
     });
   }
   if (derivation.input_origin === "none") {
@@ -11683,8 +11921,8 @@ var AnalyticsCatalogMetricValidatedSchema = AnalyticsCatalogMetricSchema.superRe
       message: "input_origin='none' is only valid with catalog_status='unavailable'"
     });
   }
-}).superRefine((metric, ctx) => {
-  if (!metric.semantics) {
+}).superRefine((metric2, ctx) => {
+  if (!metric2.semantics) {
     ctx.addIssue({
       code: "custom",
       path: ["semantics"],
@@ -11693,7 +11931,7 @@ var AnalyticsCatalogMetricValidatedSchema = AnalyticsCatalogMetricSchema.superRe
     });
     return;
   }
-  if (metric.value_type === "currency" && metric.semantics.currency === "not_monetary") {
+  if (metric2.value_type === "currency" && metric2.semantics.currency === "not_monetary") {
     ctx.addIssue({
       code: "custom",
       path: ["semantics", "currency"],
@@ -11701,21 +11939,21 @@ var AnalyticsCatalogMetricValidatedSchema = AnalyticsCatalogMetricSchema.superRe
       message: "a currency-valued metric must declare 'per_currency' or 'reporting_currency'"
     });
   }
-}).meta(meta6("AnalyticsCatalogMetricValidated"));
-var AnalyticsCatalogConceptSchema = z48.object({
+}).meta(meta8("AnalyticsCatalogMetricValidated"));
+var AnalyticsCatalogConceptSchema = z50.object({
   id: SemanticIdField.meta(Unrestricted21),
-  version: z48.number().int().min(1).meta(Unrestricted21),
-  label: z48.string().min(1).max(120).meta(Unrestricted21),
-  description: z48.string().max(500).optional().meta(Unrestricted21),
-  when_to_use: z48.string().max(500).optional().meta(Unrestricted21),
-  do_not_use_for: z48.string().max(500).optional().meta(Unrestricted21),
-  grain: z48.array(z48.string().regex(/^[a-z][a-z0-9_]{0,49}$/)).min(1).meta(Unrestricted21),
-  analytical_units: z48.array(AnalyticsAnalyticalUnitSchema).min(1).meta(Unrestricted21),
+  version: z50.number().int().min(1).meta(Unrestricted21),
+  label: z50.string().min(1).max(120).meta(Unrestricted21),
+  description: z50.string().max(500).optional().meta(Unrestricted21),
+  when_to_use: z50.string().max(500).optional().meta(Unrestricted21),
+  do_not_use_for: z50.string().max(500).optional().meta(Unrestricted21),
+  grain: z50.array(z50.string().regex(/^[a-z][a-z0-9_]{0,49}$/)).min(1).meta(Unrestricted21),
+  analytical_units: z50.array(AnalyticsAnalyticalUnitSchema).min(1).meta(Unrestricted21),
   primary_time_dimension: SemanticIdField.meta(Unrestricted21),
   historical_mode: AnalyticsHistoricalModeSchema.meta(Unrestricted21),
-  dimensions: z48.array(SemanticIdField).min(1).meta(Unrestricted21),
-  metrics: z48.array(SemanticIdField).min(1).meta(Unrestricted21),
-  query_families: z48.array(AnalyticsQueryFamilySchema).min(1).meta(Unrestricted21),
+  dimensions: z50.array(SemanticIdField).min(1).meta(Unrestricted21),
+  metrics: z50.array(SemanticIdField).min(1).meta(Unrestricted21),
+  query_families: z50.array(AnalyticsQueryFamilySchema).min(1).meta(Unrestricted21),
   source_scope: AnalyticsSourceScopeSchema.meta(Unrestricted21),
   coverage_metric: SemanticIdField.optional().meta(Unrestricted21),
   /**
@@ -11724,7 +11962,7 @@ var AnalyticsCatalogConceptSchema = z48.object({
    * in-memory integrity check requires totality — one grounding per
    * declared non-time dimension, no extras.
    */
-  dimension_groundings: z48.record(SemanticIdField, AnalyticsDimensionGroundingSchema).optional().meta(Unrestricted21),
+  dimension_groundings: z50.record(SemanticIdField, AnalyticsDimensionGroundingSchema).optional().meta(Unrestricted21),
   /**
    * CONCEPT = FACT TABLE (plan 252 TASK-58, workspace decision D-9). There
    * is no separate fact-table object: a concept IS its fact table seen from
@@ -11745,32 +11983,32 @@ var AnalyticsCatalogConceptSchema = z48.object({
    * of those served definitions (BL-0504).
    */
   fact_kind: AnalyticsFactKindSchema.optional().meta(Unrestricted21),
-  family: z48.enum(["billing", "behavioral"]).optional().meta(Unrestricted21),
-  primary_key: z48.array(z48.string().min(1).max(120)).max(12).optional().meta(Unrestricted21),
+  family: z50.enum(["billing", "behavioral"]).optional().meta(Unrestricted21),
+  primary_key: z50.array(z50.string().min(1).max(120)).max(12).optional().meta(Unrestricted21),
   /** Who writes the rows — replaces the retired `derivation.kind: 'observed'`. */
   producer: AnalyticsConceptProducerSchema.optional().meta(Unrestricted21),
   /** Physical serving choice; several tables or a pre-aggregating pipe may serve one concept. */
-  materialization: z48.object({
-    mode: z48.enum(["raw", "rollup", "logical"]).meta(Unrestricted21),
+  materialization: z50.object({
+    mode: z50.enum(["raw", "rollup", "logical"]).meta(Unrestricted21),
     rollup_grain: AnalyticsTimeGrainSchema.optional().meta(Unrestricted21)
   }).optional().meta(Unrestricted21),
   /** Billing facts carry Stripe live/test mode; without it live and test revenue are indistinguishable. */
-  livemode_qualified: z48.boolean().optional().meta(Unrestricted21),
+  livemode_qualified: z50.boolean().optional().meta(Unrestricted21),
   /** The record contract the rows obey (R2). */
   record_contract: AnalyticsRecordContractSchema.optional().meta(Unrestricted21),
   /** Every entity key the fact carries, and the path it resolves through (R1). */
-  keys: z48.array(AnalyticsConceptKeySchema).max(24).optional().meta(Unrestricted21),
+  keys: z50.array(AnalyticsConceptKeySchema).max(24).optional().meta(Unrestricted21),
   /**
    * The stored measures. May be EMPTY for a concept every one of whose
    * metrics is `catalog_status: 'unavailable'` — there is no measure to
    * declare until the fact exists. The in-memory integrity check enforces
    * that pairing, so an empty list cannot hide a served metric.
    */
-  measures: z48.array(AnalyticsConceptMeasureSchema).max(32).optional().meta(Unrestricted21),
+  measures: z50.array(AnalyticsConceptMeasureSchema).max(32).optional().meta(Unrestricted21),
   /** Non-key attributes carried on the row (R7). */
-  event_attributes: z48.array(AnalyticsConceptEventAttributeSchema).max(32).optional().meta(Unrestricted21),
+  event_attributes: z50.array(AnalyticsConceptEventAttributeSchema).max(32).optional().meta(Unrestricted21),
   /** Where the rows come from (R1/R5). */
-  sources: z48.array(AnalyticsConceptSourceSchema).min(1).max(12).optional().meta(Unrestricted21),
+  sources: z50.array(AnalyticsConceptSourceSchema).min(1).max(12).optional().meta(Unrestricted21),
   /** How snapshot rows are built (R5); required for both snapshot kinds. */
   build: AnalyticsConceptBuildSchema.optional().meta(Unrestricted21),
   /** Horizon / `observed_through` right-censoring (R5); required for accumulating snapshots. */
@@ -11778,11 +12016,11 @@ var AnalyticsCatalogConceptSchema = z48.object({
   /** The pure oracle family that derives this concept's metrics (R6). */
   oracle_family: AnalyticsConceptOracleFamilySchema.optional().meta(Unrestricted21),
   /** The versioned policy kinds the rows depend on, and whether the version is stamped (R9). */
-  policy_dependencies: z48.array(AnalyticsConceptPolicyDependencySchema).max(8).optional().meta(Unrestricted21),
+  policy_dependencies: z50.array(AnalyticsConceptPolicyDependencySchema).max(8).optional().meta(Unrestricted21),
   deprecation: CatalogDeprecation.optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsCatalogConcept"));
+}).meta(meta8("AnalyticsCatalogConcept"));
 var AnalyticsCatalogConceptValidatedSchema = AnalyticsCatalogConceptSchema.superRefine(
-  (concept, ctx) => {
+  (concept2, ctx) => {
     const problem = (path, code, message2) => {
       ctx.addIssue({ code: "custom", path, params: { code }, message: message2 });
     };
@@ -11795,7 +12033,7 @@ var AnalyticsCatalogConceptValidatedSchema = AnalyticsCatalogConceptSchema.super
       }
       return [...dupes].sort();
     };
-    if (concept.fact_kind === void 0) {
+    if (concept2.fact_kind === void 0) {
       for (const field2 of [
         "family",
         "primary_key",
@@ -11809,7 +12047,7 @@ var AnalyticsCatalogConceptValidatedSchema = AnalyticsCatalogConceptSchema.super
         "build",
         "maturity"
       ]) {
-        if (concept[field2] !== void 0) {
+        if (concept2[field2] !== void 0) {
           problem(
             [field2],
             "fact_table_field_without_fact_kind",
@@ -11817,7 +12055,7 @@ var AnalyticsCatalogConceptValidatedSchema = AnalyticsCatalogConceptSchema.super
           );
         }
       }
-      for (const [index, source] of (concept.sources ?? []).entries()) {
+      for (const [index, source] of (concept2.sources ?? []).entries()) {
         if (source.kind !== "unavailable") {
           problem(
             ["sources", index, "kind"],
@@ -11842,7 +12080,7 @@ var AnalyticsCatalogConceptValidatedSchema = AnalyticsCatalogConceptSchema.super
         "policy_dependencies"
       ];
       for (const field2 of required) {
-        if (concept[field2] === void 0) {
+        if (concept2[field2] === void 0) {
           problem(
             [field2],
             "mapped_concept_missing_fact_table_field",
@@ -11850,10 +12088,10 @@ var AnalyticsCatalogConceptValidatedSchema = AnalyticsCatalogConceptSchema.super
           );
         }
       }
-      if (concept.keys !== void 0 && concept.keys.length === 0) {
+      if (concept2.keys !== void 0 && concept2.keys.length === 0) {
         problem(["keys"], "mapped_concept_without_keys", "a fact carries at least one entity key (R1)");
       }
-      for (const [dimensionId, grounding] of Object.entries(concept.dimension_groundings ?? {})) {
+      for (const [dimensionId, grounding] of Object.entries(concept2.dimension_groundings ?? {})) {
         if (grounding.anchor === void 0) {
           problem(
             ["dimension_groundings", dimensionId, "anchor"],
@@ -11862,21 +12100,21 @@ var AnalyticsCatalogConceptValidatedSchema = AnalyticsCatalogConceptSchema.super
           );
         }
       }
-      if (concept.fact_kind === "accumulating_snapshot" && concept.maturity === void 0) {
+      if (concept2.fact_kind === "accumulating_snapshot" && concept2.maturity === void 0) {
         problem(
           ["maturity"],
           "accumulating_snapshot_without_maturity",
           "an accumulating snapshot must declare maturity \u2014 status 'unavailable' with a blocker when right-censoring is not implemented (R5)"
         );
       }
-      if (concept.fact_kind !== "transaction" && concept.build === void 0) {
+      if (concept2.fact_kind !== "transaction" && concept2.build === void 0) {
         problem(["build"], "snapshot_without_build", "a snapshot fact must declare the build that produces its rows (R5)");
       }
-      if (concept.fact_kind === "transaction" && concept.maturity !== void 0) {
+      if (concept2.fact_kind === "transaction" && concept2.maturity !== void 0) {
         problem(["maturity"], "transaction_with_maturity", "maturity is a snapshot property; a transaction fact has no horizon (R5)");
       }
     }
-    for (const [dimensionId, grounding] of Object.entries(concept.dimension_groundings ?? {})) {
+    for (const [dimensionId, grounding] of Object.entries(concept2.dimension_groundings ?? {})) {
       if (grounding.catalog_status === "unavailable" && !grounding.blocker?.trim()) {
         problem(
           ["dimension_groundings", dimensionId, "blocker"],
@@ -11913,17 +12151,17 @@ var AnalyticsCatalogConceptValidatedSchema = AnalyticsCatalogConceptSchema.super
         );
       }
       for (const metricId of grounding.served_metrics ?? []) {
-        if (!concept.metrics.includes(metricId)) {
+        if (!concept2.metrics.includes(metricId)) {
           problem(
             ["dimension_groundings", dimensionId, "served_metrics"],
             "served_metric_not_in_concept",
-            `grounding for ${dimensionId} serves ${metricId}, which concept ${concept.id} does not carry`
+            `grounding for ${dimensionId} serves ${metricId}, which concept ${concept2.id} does not carry`
           );
         }
       }
       if (grounding.kind !== "config_join" && grounding.kind !== "membership_join") continue;
       if (grounding.catalog_status === "unavailable") continue;
-      const joined = (concept.sources ?? []).some(
+      const joined = (concept2.sources ?? []).some(
         (source) => source.ref === grounding.source && source.kind !== "unavailable"
       );
       if (!joined) {
@@ -11934,37 +12172,37 @@ var AnalyticsCatalogConceptValidatedSchema = AnalyticsCatalogConceptSchema.super
         );
       }
     }
-    if (concept.materialization?.mode === "rollup" && concept.materialization.rollup_grain === void 0) {
+    if (concept2.materialization?.mode === "rollup" && concept2.materialization.rollup_grain === void 0) {
       problem(["materialization", "rollup_grain"], "rollup_without_grain", "materialization mode 'rollup' must name its rollup_grain");
     }
-    if (concept.materialization && concept.materialization.mode !== "rollup" && concept.materialization.rollup_grain !== void 0) {
+    if (concept2.materialization && concept2.materialization.mode !== "rollup" && concept2.materialization.rollup_grain !== void 0) {
       problem(["materialization", "rollup_grain"], "rollup_grain_without_rollup", "rollup_grain is only meaningful when mode is 'rollup'");
     }
-    if (concept.family === "billing" && concept.livemode_qualified === void 0) {
+    if (concept2.family === "billing" && concept2.livemode_qualified === void 0) {
       problem(["livemode_qualified"], "billing_concept_without_livemode", "a billing fact must state whether it is live/test qualified (R2)");
     }
-    if (concept.livemode_qualified === true && concept.record_contract?.livemode_field === void 0) {
+    if (concept2.livemode_qualified === true && concept2.record_contract?.livemode_field === void 0) {
       problem(
         ["record_contract", "livemode_field"],
         "livemode_qualified_without_field",
         "livemode_qualified: true must name the field carrying Stripe live/test mode (R2)"
       );
     }
-    for (const [index, key4] of (concept.keys ?? []).entries()) {
-      if (key4.resolution === "absent" && !key4.note?.trim()) {
+    for (const [index, key6] of (concept2.keys ?? []).entries()) {
+      if (key6.resolution === "absent" && !key6.note?.trim()) {
         problem(["keys", index, "note"], "absent_key_without_note", "resolution 'absent' must state why the key is not carried (R1)");
       }
-      if (key4.resolution === "absent" && key4.path !== "-") {
+      if (key6.resolution === "absent" && key6.path !== "-") {
         problem(["keys", index, "path"], "absent_key_with_path", "resolution 'absent' must carry path '-' \u2014 there is no path to read");
       }
-      if (key4.resolution !== "absent" && key4.path === "-") {
+      if (key6.resolution !== "absent" && key6.path === "-") {
         problem(["keys", index, "path"], "resolved_key_without_path", "a source or enriched key must name the path it resolves through");
       }
     }
-    for (const duplicate of duplicates((concept.keys ?? []).map((key4) => key4.key))) {
+    for (const duplicate of duplicates((concept2.keys ?? []).map((key6) => key6.key))) {
       problem(["keys"], "duplicate_key", `duplicate entity key: ${duplicate}`);
     }
-    for (const [index, measure] of (concept.measures ?? []).entries()) {
+    for (const [index, measure] of (concept2.measures ?? []).entries()) {
       if (measure.temporal === "stock" && measure.aggregation_semantics !== "semi_additive") {
         problem(
           ["measures", index, "aggregation_semantics"],
@@ -11992,13 +12230,13 @@ var AnalyticsCatalogConceptValidatedSchema = AnalyticsCatalogConceptSchema.super
         problem(["measures", index, "sign"], "signed_count_measure", "a count is unsigned; a signed change is a currency or usage delta (R3)");
       }
     }
-    for (const duplicate of duplicates((concept.measures ?? []).map((measure) => measure.name))) {
+    for (const duplicate of duplicates((concept2.measures ?? []).map((measure) => measure.name))) {
       problem(["measures"], "duplicate_measure", `duplicate measure name: ${duplicate}`);
     }
-    for (const duplicate of duplicates((concept.event_attributes ?? []).map((attribute) => attribute.name))) {
+    for (const duplicate of duplicates((concept2.event_attributes ?? []).map((attribute) => attribute.name))) {
       problem(["event_attributes"], "duplicate_event_attribute", `duplicate event attribute: ${duplicate}`);
     }
-    for (const [index, source] of (concept.sources ?? []).entries()) {
+    for (const [index, source] of (concept2.sources ?? []).entries()) {
       if (source.kind === "unavailable" && !source.blocker?.trim()) {
         problem(["sources", index, "blocker"], "unavailable_source_without_blocker", "source kind 'unavailable' must name the blocker");
       }
@@ -12006,42 +12244,42 @@ var AnalyticsCatalogConceptValidatedSchema = AnalyticsCatalogConceptSchema.super
         problem(["sources", index, "blocker"], "available_source_with_blocker", "a real source carries no blocker \u2014 use note");
       }
     }
-    const sourceKinds = new Set((concept.sources ?? []).map((source) => source.kind));
+    const sourceKinds = new Set((concept2.sources ?? []).map((source) => source.kind));
     if (sourceKinds.has("unavailable") && sourceKinds.size > 1) {
       problem(["sources"], "mixed_unavailable_sources", "a concept with an 'unavailable' source declares no other source");
     }
-    if (sourceKinds.has("unavailable") && (concept.measures?.length ?? 0) > 0) {
+    if (sourceKinds.has("unavailable") && (concept2.measures?.length ?? 0) > 0) {
       problem(["measures"], "unavailable_source_with_measures", "a concept with no fact declares no measures");
     }
-    if (concept.build?.kind === "unavailable" && !concept.build.blocker?.trim()) {
+    if (concept2.build?.kind === "unavailable" && !concept2.build.blocker?.trim()) {
       problem(["build", "blocker"], "unavailable_build_without_blocker", "build kind 'unavailable' must name the blocker");
     }
-    if (concept.build && concept.build.kind !== "unavailable" && concept.build.blocker !== void 0) {
+    if (concept2.build && concept2.build.kind !== "unavailable" && concept2.build.blocker !== void 0) {
       problem(["build", "blocker"], "available_build_with_blocker", "a real build carries no blocker");
     }
-    if (concept.maturity) {
-      if (concept.maturity.status === "declared") {
+    if (concept2.maturity) {
+      if (concept2.maturity.status === "declared") {
         for (const field2 of ["horizon_field", "observed_through_field"]) {
-          if (concept.maturity[field2] === void 0) {
+          if (concept2.maturity[field2] === void 0) {
             problem(["maturity", field2], "declared_maturity_missing_field", `maturity status 'declared' must name ${field2} (R5)`);
           }
         }
-        if (concept.maturity.blocker !== void 0) {
+        if (concept2.maturity.blocker !== void 0) {
           problem(["maturity", "blocker"], "declared_maturity_with_blocker", "maturity status 'declared' carries no blocker");
         }
-      } else if (!concept.maturity.blocker?.trim()) {
+      } else if (!concept2.maturity.blocker?.trim()) {
         problem(["maturity", "blocker"], "unavailable_maturity_without_blocker", "maturity status 'unavailable' must name the blocker");
       }
     }
-    if (concept.oracle_family) {
-      if (concept.oracle_family.family === "none" && !concept.oracle_family.blocker?.trim()) {
+    if (concept2.oracle_family) {
+      if (concept2.oracle_family.family === "none" && !concept2.oracle_family.blocker?.trim()) {
         problem(["oracle_family", "blocker"], "no_oracle_without_blocker", "oracle_family 'none' must name why no oracle covers this concept (R6)");
       }
-      if (concept.oracle_family.family !== "none" && concept.oracle_family.blocker !== void 0) {
+      if (concept2.oracle_family.family !== "none" && concept2.oracle_family.blocker !== void 0) {
         problem(["oracle_family", "blocker"], "oracle_family_with_blocker", "a concept with an oracle family carries no blocker");
       }
     }
-    for (const [index, dependency] of (concept.policy_dependencies ?? []).entries()) {
+    for (const [index, dependency] of (concept2.policy_dependencies ?? []).entries()) {
       if (!dependency.stamped && !dependency.blocker?.trim()) {
         problem(
           ["policy_dependencies", index, "blocker"],
@@ -12053,11 +12291,11 @@ var AnalyticsCatalogConceptValidatedSchema = AnalyticsCatalogConceptSchema.super
         problem(["policy_dependencies", index, "blocker"], "stamped_policy_with_blocker", "a stamped policy dependency carries no blocker");
       }
     }
-    for (const duplicate of duplicates((concept.policy_dependencies ?? []).map((dependency) => dependency.kind))) {
+    for (const duplicate of duplicates((concept2.policy_dependencies ?? []).map((dependency) => dependency.kind))) {
       problem(["policy_dependencies"], "duplicate_policy_dependency", `duplicate policy dependency: ${duplicate}`);
     }
-    const stampedPolicies = (concept.policy_dependencies ?? []).filter((dependency) => dependency.stamped);
-    if (stampedPolicies.length > 0 && (concept.record_contract?.policy_version_fields?.length ?? 0) === 0) {
+    const stampedPolicies = (concept2.policy_dependencies ?? []).filter((dependency) => dependency.stamped);
+    if (stampedPolicies.length > 0 && (concept2.record_contract?.policy_version_fields?.length ?? 0) === 0) {
       problem(
         ["record_contract", "policy_version_fields"],
         "stamped_policy_without_version_field",
@@ -12065,24 +12303,24 @@ var AnalyticsCatalogConceptValidatedSchema = AnalyticsCatalogConceptSchema.super
       );
     }
   }
-).meta(meta6("AnalyticsCatalogConceptValidated"));
-var OrderBy = z48.strictObject({
+).meta(meta8("AnalyticsCatalogConceptValidated"));
+var OrderBy = z50.strictObject({
   field: SemanticIdField.meta(Unrestricted21),
-  direction: z48.enum(["asc", "desc"]).meta(Unrestricted21)
+  direction: z50.enum(["asc", "desc"]).meta(Unrestricted21)
 });
-var QueryTime = z48.strictObject({
+var QueryTime = z50.strictObject({
   dimension: SemanticIdField.meta(Unrestricted21),
   grain: AnalyticsTimeGrainSchema.meta(Unrestricted21)
 });
 var MAX_ANALYTICS_GROUP_BY_FIELDS = 8;
-var AnalyticsViewQuerySchema = z48.strictObject({
+var AnalyticsViewQuerySchema = z50.strictObject({
   concept: SemanticIdField.meta(Unrestricted21),
   family: AnalyticsQueryFamilySchema.meta(Unrestricted21),
-  metrics: z48.array(SemanticIdField).min(1).max(10).meta(Unrestricted21),
-  group_by: z48.array(SemanticIdField).max(MAX_ANALYTICS_GROUP_BY_FIELDS).optional().meta(Unrestricted21),
+  metrics: z50.array(SemanticIdField).min(1).max(10).meta(Unrestricted21),
+  group_by: z50.array(SemanticIdField).max(MAX_ANALYTICS_GROUP_BY_FIELDS).optional().meta(Unrestricted21),
   time: QueryTime.optional().meta(Unrestricted21),
-  filters_from: z48.array(ElementIdField).max(20).optional().meta(Unrestricted21),
-  fixed_filters: z48.array(AnalyticsSemanticFilterSchema).max(20).optional().meta(Unrestricted21),
+  filters_from: z50.array(ElementIdField).max(20).optional().meta(Unrestricted21),
+  fixed_filters: z50.array(AnalyticsSemanticFilterSchema).max(20).optional().meta(Unrestricted21),
   compare: AnalyticsCompareModeSchema.optional().meta(Unrestricted21),
   // Comparison targets and presentation (plan 219 TASK-1). All OPTIONAL and
   // never defaulted, so pre-existing documents keep their canonical bytes.
@@ -12092,255 +12330,255 @@ var AnalyticsViewQuerySchema = z48.strictObject({
   compare_experiment: AnalyticsCompareExperimentSchema.optional().meta(Unrestricted21),
   compare_scope: AnalyticsSourceScopeSchema.optional().meta(Unrestricted21),
   /** Intervention anchor: the instant an annotation marks; before/after windows derive from it. */
-  compare_anchor: z48.string().datetime().optional().meta(Unrestricted21),
-  order_by: z48.array(OrderBy).max(3).optional().meta(Unrestricted21),
-  limit: z48.number().int().min(1).max(1e3).optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsViewQuery"));
-var AnalyticsRenderMetricSchema = z48.strictObject({
-  type: z48.literal("metric").meta(Unrestricted21),
+  compare_anchor: z50.string().datetime().optional().meta(Unrestricted21),
+  order_by: z50.array(OrderBy).max(3).optional().meta(Unrestricted21),
+  limit: z50.number().int().min(1).max(1e3).optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsViewQuery"));
+var AnalyticsRenderMetricSchema = z50.strictObject({
+  type: z50.literal("metric").meta(Unrestricted21),
   value: SemanticIdField.meta(Unrestricted21),
   comparison: SemanticIdField.optional().meta(Unrestricted21),
   format: AnalyticsFormatSpecSchema.optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsRenderMetric"));
-var AnalyticsRenderCartesianSchema = z48.strictObject({
-  type: z48.literal("cartesian").meta(Unrestricted21),
+}).meta(meta8("AnalyticsRenderMetric"));
+var AnalyticsRenderCartesianSchema = z50.strictObject({
+  type: z50.literal("cartesian").meta(Unrestricted21),
   /**
    * `marimekko` (ST-430, Kent Q-3): a variable-width share-of-share bar. x is
    * the column dimension (width = its share of the facet total), color the
    * segment dimension (height = its share within the column), y one measure;
    * breakdown queries only. Semantic validation holds those rules.
    */
-  mark: z48.enum(["line", "area", "bar", "stacked_bar", "scatter", "marimekko"]).meta(Unrestricted21),
-  encoding: z48.strictObject({
+  mark: z50.enum(["line", "area", "bar", "stacked_bar", "scatter", "marimekko"]).meta(Unrestricted21),
+  encoding: z50.strictObject({
     x: SemanticIdField.meta(Unrestricted21),
-    y: z48.union([SemanticIdField, z48.array(SemanticIdField).min(1).max(5)]).meta(Unrestricted21),
+    y: z50.union([SemanticIdField, z50.array(SemanticIdField).min(1).max(5)]).meta(Unrestricted21),
     color: SemanticIdField.optional().meta(Unrestricted21),
     facet: SemanticIdField.optional().meta(Unrestricted21)
   }).meta(Unrestricted21),
   options: AnalyticsSafeChartOptionsSchema.optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsRenderCartesian"));
-var AnalyticsRenderFunnelSchema = z48.strictObject({
-  type: z48.literal("funnel").meta(Unrestricted21),
-  stages: z48.array(SemanticIdField).min(2).max(10).meta(Unrestricted21),
+}).meta(meta8("AnalyticsRenderCartesian"));
+var AnalyticsRenderFunnelSchema = z50.strictObject({
+  type: z50.literal("funnel").meta(Unrestricted21),
+  stages: z50.array(SemanticIdField).min(2).max(10).meta(Unrestricted21),
   split_by: SemanticIdField.optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsRenderFunnel"));
-var AnalyticsRenderTableSchema = z48.strictObject({
-  type: z48.literal("table").meta(Unrestricted21),
-  columns: z48.array(SemanticIdField).min(1).max(20).meta(Unrestricted21)
-}).meta(meta6("AnalyticsRenderTable"));
-var AnalyticsRenderTimelineSchema = z48.strictObject({
-  type: z48.literal("timeline").meta(Unrestricted21),
+}).meta(meta8("AnalyticsRenderFunnel"));
+var AnalyticsRenderTableSchema = z50.strictObject({
+  type: z50.literal("table").meta(Unrestricted21),
+  columns: z50.array(SemanticIdField).min(1).max(20).meta(Unrestricted21)
+}).meta(meta8("AnalyticsRenderTable"));
+var AnalyticsRenderTimelineSchema = z50.strictObject({
+  type: z50.literal("timeline").meta(Unrestricted21),
   timestamp: SemanticIdField.meta(Unrestricted21),
   event_type: SemanticIdField.meta(Unrestricted21)
-}).meta(meta6("AnalyticsRenderTimeline"));
-var AnalyticsRenderRecommendationsSchema = z48.strictObject({
-  type: z48.literal("recommendations").meta(Unrestricted21),
-  presentation: z48.enum(["list", "ranked_cards"]).meta(Unrestricted21)
-}).meta(meta6("AnalyticsRenderRecommendations"));
-var AnalyticsRenderSpecSchema = z48.discriminatedUnion("type", [
+}).meta(meta8("AnalyticsRenderTimeline"));
+var AnalyticsRenderRecommendationsSchema = z50.strictObject({
+  type: z50.literal("recommendations").meta(Unrestricted21),
+  presentation: z50.enum(["list", "ranked_cards"]).meta(Unrestricted21)
+}).meta(meta8("AnalyticsRenderRecommendations"));
+var AnalyticsRenderSpecSchema = z50.discriminatedUnion("type", [
   AnalyticsRenderMetricSchema,
   AnalyticsRenderCartesianSchema,
   AnalyticsRenderFunnelSchema,
   AnalyticsRenderTableSchema,
   AnalyticsRenderTimelineSchema,
   AnalyticsRenderRecommendationsSchema
-]).meta(meta6("AnalyticsRenderSpec"));
-var AnalyticsViewFilterSchema = z48.strictObject({
+]).meta(meta8("AnalyticsRenderSpec"));
+var AnalyticsViewFilterSchema = z50.strictObject({
   id: ElementIdField.meta(Unrestricted21),
   dimension: SemanticIdField.meta(Unrestricted21),
   control: AnalyticsFilterControlSchema.meta(Unrestricted21),
   label: LocalizedTextSchema.optional().meta(Unrestricted21),
-  operators: z48.array(AnalyticsFilterOperatorSchema).min(1).meta(Unrestricted21),
+  operators: z50.array(AnalyticsFilterOperatorSchema).min(1).meta(Unrestricted21),
   default_value: AnalyticsFilterValueSchema.optional().meta(Unrestricted21),
-  required: z48.boolean().default(false).meta(Unrestricted21),
-  pinned: z48.boolean().default(false).meta(Unrestricted21),
-  applies_to: z48.union([z48.literal("all"), z48.array(ElementIdField).min(1).max(24)]).default("all").meta(Unrestricted21),
+  required: z50.boolean().default(false).meta(Unrestricted21),
+  pinned: z50.boolean().default(false).meta(Unrestricted21),
+  applies_to: z50.union([z50.literal("all"), z50.array(ElementIdField).min(1).max(24)]).default("all").meta(Unrestricted21),
   // Explore-mode facets (plan 217 TASK-2). Both are OPTIONAL, never
   // defaulted: a defaulted key would join the canonical bytes of every
   // reparsed document and shift shipped content hashes.
   /** Cascading dependency: this filter's options narrow under the named filter's value. */
   depends_on: ElementIdField.optional().meta(Unrestricted21),
   /** When false, the serialized share-link omits this filter's value. Absent means safe. */
-  url_safe: z48.boolean().optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsViewFilter"));
-var AnalyticsViewLayoutSchema = z48.strictObject({
-  type: z48.literal("grid").meta(Unrestricted21),
-  columns: z48.number().int().min(1).max(24).default(12).meta(Unrestricted21),
-  items: z48.array(z48.strictObject({
+  url_safe: z50.boolean().optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsViewFilter"));
+var AnalyticsViewLayoutSchema = z50.strictObject({
+  type: z50.literal("grid").meta(Unrestricted21),
+  columns: z50.number().int().min(1).max(24).default(12).meta(Unrestricted21),
+  items: z50.array(z50.strictObject({
     block_id: ElementIdField.meta(Unrestricted21),
-    x: z48.number().int().min(0).meta(Unrestricted21),
-    y: z48.number().int().min(0).meta(Unrestricted21),
-    w: z48.number().int().min(1).max(24).meta(Unrestricted21),
-    h: z48.number().int().min(1).max(24).meta(Unrestricted21)
+    x: z50.number().int().min(0).meta(Unrestricted21),
+    y: z50.number().int().min(0).meta(Unrestricted21),
+    w: z50.number().int().min(1).max(24).meta(Unrestricted21),
+    h: z50.number().int().min(1).max(24).meta(Unrestricted21)
   })).max(24).meta(Unrestricted21)
-}).meta(meta6("AnalyticsViewLayout"));
-var AnalyticsViewBlockSchema = z48.strictObject({
+}).meta(meta8("AnalyticsViewLayout"));
+var AnalyticsViewBlockSchema = z50.strictObject({
   id: ElementIdField.meta(Unrestricted21),
   title: LocalizedTextSchema.optional().meta(Unrestricted21),
   description: LocalizedTextSchema.optional().meta(Unrestricted21),
   query: AnalyticsViewQuerySchema.meta(Unrestricted21),
   render: AnalyticsRenderSpecSchema.meta(Unrestricted21)
-}).meta(meta6("AnalyticsViewBlock"));
-var AnalyticsViewHandoffSchema = z48.strictObject({
+}).meta(meta8("AnalyticsViewBlock"));
+var AnalyticsViewHandoffSchema = z50.strictObject({
   id: ElementIdField.meta(Unrestricted21),
   label: LocalizedTextSchema.meta(Unrestricted21),
   target: SemanticIdField.meta(Unrestricted21),
-  bindings: z48.record(z48.string().regex(/^[a-z][a-z0-9_]{0,49}$/), z48.string().min(1).max(200)).default({}).meta(Unrestricted21)
-}).meta(meta6("AnalyticsViewHandoff"));
-var AnalyticsCustomizationPolicySchema = z48.strictObject({
-  allow: z48.array(AnalyticsCustomizationCapabilitySchema).default([]).meta(Unrestricted21),
-  deny: z48.array(AnalyticsCustomizationCapabilitySchema).default([]).meta(Unrestricted21)
-}).meta(meta6("AnalyticsCustomizationPolicy"));
+  bindings: z50.record(z50.string().regex(/^[a-z][a-z0-9_]{0,49}$/), z50.string().min(1).max(200)).default({}).meta(Unrestricted21)
+}).meta(meta8("AnalyticsViewHandoff"));
+var AnalyticsCustomizationPolicySchema = z50.strictObject({
+  allow: z50.array(AnalyticsCustomizationCapabilitySchema).default([]).meta(Unrestricted21),
+  deny: z50.array(AnalyticsCustomizationCapabilitySchema).default([]).meta(Unrestricted21)
+}).meta(meta8("AnalyticsCustomizationPolicy"));
 var ANALYTICS_VIEW_SCHEMA_VERSION = "1.0";
-var SchemaVersionField = z48.string().regex(/^\d+\.\d+$/);
-var AnalyticsViewSchema = z48.strictObject({
-  kind: z48.literal("revturbine.analytics-view").meta(Unrestricted21),
+var SchemaVersionField = z50.string().regex(/^\d+\.\d+$/);
+var AnalyticsViewSchema = z50.strictObject({
+  kind: z50.literal("revturbine.analytics-view").meta(Unrestricted21),
   schema_version: SchemaVersionField.meta(Unrestricted21),
   id: ElementIdField.meta(Unrestricted21),
-  revision: z48.number().int().min(1).meta(Unrestricted21),
+  revision: z50.number().int().min(1).meta(Unrestricted21),
   title: LocalizedTextSchema.meta(Unrestricted21),
   description: LocalizedTextSchema.optional().meta(Unrestricted21),
   analytical_unit: AnalyticsAnalyticalUnitSchema.meta(Unrestricted21),
-  base_template: z48.strictObject({
+  base_template: z50.strictObject({
     id: ElementIdField.meta(Unrestricted21),
-    version: z48.number().int().min(1).meta(Unrestricted21)
+    version: z50.number().int().min(1).meta(Unrestricted21)
   }).optional().meta(Unrestricted21),
-  catalog_version: z48.string().min(1).max(64).meta(Unrestricted21),
-  filters: z48.array(AnalyticsViewFilterSchema).max(20).meta(Unrestricted21),
+  catalog_version: z50.string().min(1).max(64).meta(Unrestricted21),
+  filters: z50.array(AnalyticsViewFilterSchema).max(20).meta(Unrestricted21),
   layout: AnalyticsViewLayoutSchema.meta(Unrestricted21),
-  blocks: z48.array(AnalyticsViewBlockSchema).min(1).max(24).meta(Unrestricted21),
-  handoffs: z48.array(AnalyticsViewHandoffSchema).max(10).optional().meta(Unrestricted21),
+  blocks: z50.array(AnalyticsViewBlockSchema).min(1).max(24).meta(Unrestricted21),
+  handoffs: z50.array(AnalyticsViewHandoffSchema).max(10).optional().meta(Unrestricted21),
   customization_policy: AnalyticsCustomizationPolicySchema.meta(Unrestricted21)
-}).meta(meta6("AnalyticsView"));
-var AnalyticsViewFilterDraftSchema = z48.strictObject({
+}).meta(meta8("AnalyticsView"));
+var AnalyticsViewFilterDraftSchema = z50.strictObject({
   id: ElementIdField.optional().meta(Unrestricted21),
   dimension: SemanticIdField.meta(Unrestricted21),
   control: AnalyticsFilterControlSchema.optional().meta(Unrestricted21),
   label: LocalizedTextSchema.optional().meta(Unrestricted21),
-  operators: z48.array(AnalyticsFilterOperatorSchema).min(1).optional().meta(Unrestricted21),
+  operators: z50.array(AnalyticsFilterOperatorSchema).min(1).optional().meta(Unrestricted21),
   default_value: AnalyticsFilterValueSchema.optional().meta(Unrestricted21),
-  required: z48.boolean().optional().meta(Unrestricted21),
-  pinned: z48.boolean().optional().meta(Unrestricted21),
-  applies_to: z48.union([z48.literal("all"), z48.array(ElementIdField).min(1).max(24)]).optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsViewFilterDraft"));
-var AnalyticsViewBlockDraftSchema = z48.strictObject({
+  required: z50.boolean().optional().meta(Unrestricted21),
+  pinned: z50.boolean().optional().meta(Unrestricted21),
+  applies_to: z50.union([z50.literal("all"), z50.array(ElementIdField).min(1).max(24)]).optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsViewFilterDraft"));
+var AnalyticsViewBlockDraftSchema = z50.strictObject({
   id: ElementIdField.optional().meta(Unrestricted21),
   title: LocalizedTextSchema.optional().meta(Unrestricted21),
   concept: SemanticIdField.meta(Unrestricted21),
   family: AnalyticsQueryFamilySchema.meta(Unrestricted21),
-  metrics: z48.array(SemanticIdField).min(1).max(10).meta(Unrestricted21),
-  group_by: z48.array(SemanticIdField).max(MAX_ANALYTICS_GROUP_BY_FIELDS).optional().meta(Unrestricted21),
+  metrics: z50.array(SemanticIdField).min(1).max(10).meta(Unrestricted21),
+  group_by: z50.array(SemanticIdField).max(MAX_ANALYTICS_GROUP_BY_FIELDS).optional().meta(Unrestricted21),
   time: QueryTime.optional().meta(Unrestricted21),
-  filters_from: z48.array(ElementIdField).max(20).optional().meta(Unrestricted21),
-  fixed_filters: z48.array(AnalyticsSemanticFilterSchema).max(20).optional().meta(Unrestricted21),
+  filters_from: z50.array(ElementIdField).max(20).optional().meta(Unrestricted21),
+  fixed_filters: z50.array(AnalyticsSemanticFilterSchema).max(20).optional().meta(Unrestricted21),
   compare: AnalyticsCompareModeSchema.optional().meta(Unrestricted21),
   compare_delta: AnalyticsCompareDeltaSchema.optional().meta(Unrestricted21),
   compare_segment: AnalyticsCompareSegmentSchema.optional().meta(Unrestricted21),
   compare_experiment: AnalyticsCompareExperimentSchema.optional().meta(Unrestricted21),
   compare_scope: AnalyticsSourceScopeSchema.optional().meta(Unrestricted21),
-  compare_anchor: z48.string().datetime().optional().meta(Unrestricted21),
-  order_by: z48.array(OrderBy).max(3).optional().meta(Unrestricted21),
-  limit: z48.number().int().min(1).max(1e3).optional().meta(Unrestricted21),
-  render: z48.union([z48.literal("auto"), AnalyticsRenderSpecSchema]).optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsViewBlockDraft"));
-var AnalyticsViewHandoffDraftSchema = z48.strictObject({
+  compare_anchor: z50.string().datetime().optional().meta(Unrestricted21),
+  order_by: z50.array(OrderBy).max(3).optional().meta(Unrestricted21),
+  limit: z50.number().int().min(1).max(1e3).optional().meta(Unrestricted21),
+  render: z50.union([z50.literal("auto"), AnalyticsRenderSpecSchema]).optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsViewBlockDraft"));
+var AnalyticsViewHandoffDraftSchema = z50.strictObject({
   id: ElementIdField.optional().meta(Unrestricted21),
   label: LocalizedTextSchema.optional().meta(Unrestricted21),
   target: SemanticIdField.meta(Unrestricted21),
-  bindings: z48.record(z48.string().regex(/^[a-z][a-z0-9_]{0,49}$/), z48.string().min(1).max(200)).optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsViewHandoffDraft"));
-var AnalyticsViewDraftSchema = z48.strictObject({
-  kind: z48.literal("revturbine.analytics-view-draft").meta(Unrestricted21),
+  bindings: z50.record(z50.string().regex(/^[a-z][a-z0-9_]{0,49}$/), z50.string().min(1).max(200)).optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsViewHandoffDraft"));
+var AnalyticsViewDraftSchema = z50.strictObject({
+  kind: z50.literal("revturbine.analytics-view-draft").meta(Unrestricted21),
   schema_version: SchemaVersionField.meta(Unrestricted21),
   title: LocalizedTextSchema.meta(Unrestricted21),
   analytical_unit: AnalyticsAnalyticalUnitSchema.optional().meta(Unrestricted21),
-  filters: z48.union([z48.literal("recommended"), z48.array(AnalyticsViewFilterDraftSchema).max(20)]).optional().meta(Unrestricted21),
-  layout: z48.union([z48.literal("auto"), AnalyticsViewLayoutSchema]).optional().meta(Unrestricted21),
-  blocks: z48.array(AnalyticsViewBlockDraftSchema).min(1).max(24).meta(Unrestricted21),
-  handoffs: z48.union([z48.literal("recommended"), z48.array(AnalyticsViewHandoffDraftSchema).max(10)]).optional().meta(Unrestricted21),
+  filters: z50.union([z50.literal("recommended"), z50.array(AnalyticsViewFilterDraftSchema).max(20)]).optional().meta(Unrestricted21),
+  layout: z50.union([z50.literal("auto"), AnalyticsViewLayoutSchema]).optional().meta(Unrestricted21),
+  blocks: z50.array(AnalyticsViewBlockDraftSchema).min(1).max(24).meta(Unrestricted21),
+  handoffs: z50.union([z50.literal("recommended"), z50.array(AnalyticsViewHandoffDraftSchema).max(10)]).optional().meta(Unrestricted21),
   visibility: AnalyticsViewVisibilitySchema.optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsViewDraft"));
-var JsonPointerField = z48.string().regex(/^(\/[^/]*)*$/).max(300);
-var AnalyticsSuggestedPatchOpSchema = z48.strictObject({
-  op: z48.enum(["add", "replace", "remove"]).meta(Unrestricted21),
+}).meta(meta8("AnalyticsViewDraft"));
+var JsonPointerField = z50.string().regex(/^(\/[^/]*)*$/).max(300);
+var AnalyticsSuggestedPatchOpSchema = z50.strictObject({
+  op: z50.enum(["add", "replace", "remove"]).meta(Unrestricted21),
   path: JsonPointerField.meta(Unrestricted21),
-  value: z48.unknown().optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsSuggestedPatchOp"));
-var AnalyticsWarningSchema = z48.object({
-  code: z48.string().regex(/^[A-Z][A-Z0-9_]{2,79}$/).meta(Unrestricted21),
-  message: z48.string().min(1).max(500).meta(Unrestricted21)
-}).meta(meta6("AnalyticsWarning"));
-var AnalyticsValidationIssueSchema = z48.object({
-  code: z48.string().regex(/^[A-Z][A-Z0-9_]{2,79}$/).meta(Unrestricted21),
+  value: z50.unknown().optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsSuggestedPatchOp"));
+var AnalyticsWarningSchema = z50.object({
+  code: z50.string().regex(/^[A-Z][A-Z0-9_]{2,79}$/).meta(Unrestricted21),
+  message: z50.string().min(1).max(500).meta(Unrestricted21)
+}).meta(meta8("AnalyticsWarning"));
+var AnalyticsValidationIssueSchema = z50.object({
+  code: z50.string().regex(/^[A-Z][A-Z0-9_]{2,79}$/).meta(Unrestricted21),
   path: JsonPointerField.meta(Unrestricted21),
-  message: z48.string().min(1).max(500).meta(Unrestricted21),
-  actual: z48.unknown().optional().meta(Unrestricted21),
-  allowed: z48.array(FilterScalar).max(50).optional().meta(Unrestricted21),
-  suggested_patch: z48.array(AnalyticsSuggestedPatchOpSchema).max(10).optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsValidationIssue"));
-var AnalyticsCompileResolutionSchema = z48.object({
+  message: z50.string().min(1).max(500).meta(Unrestricted21),
+  actual: z50.unknown().optional().meta(Unrestricted21),
+  allowed: z50.array(FilterScalar).max(50).optional().meta(Unrestricted21),
+  suggested_patch: z50.array(AnalyticsSuggestedPatchOpSchema).max(10).optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsValidationIssue"));
+var AnalyticsCompileResolutionSchema = z50.object({
   path: JsonPointerField.meta(Unrestricted21),
-  rule: z48.string().min(1).max(120).meta(Unrestricted21),
-  value: z48.unknown().optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsCompileResolution"));
-var AnalyticsValidationResultSchema = z48.object({
-  valid: z48.boolean().meta(Unrestricted21),
-  errors: z48.array(AnalyticsValidationIssueSchema).default([]).meta(Unrestricted21),
-  warnings: z48.array(AnalyticsWarningSchema).default([]).meta(Unrestricted21),
-  catalog_version: z48.string().min(1).max(64).meta(Unrestricted21)
-}).meta(meta6("AnalyticsValidationResult"));
-var AnalyticsResultFieldSchema = z48.object({
+  rule: z50.string().min(1).max(120).meta(Unrestricted21),
+  value: z50.unknown().optional().meta(Unrestricted21)
+}).meta(meta8("AnalyticsCompileResolution"));
+var AnalyticsValidationResultSchema = z50.object({
+  valid: z50.boolean().meta(Unrestricted21),
+  errors: z50.array(AnalyticsValidationIssueSchema).default([]).meta(Unrestricted21),
+  warnings: z50.array(AnalyticsWarningSchema).default([]).meta(Unrestricted21),
+  catalog_version: z50.string().min(1).max(64).meta(Unrestricted21)
+}).meta(meta8("AnalyticsValidationResult"));
+var AnalyticsResultFieldSchema = z50.object({
   id: SemanticIdField.meta(Unrestricted21),
   type: AnalyticsFieldTypeSchema.meta(Unrestricted21),
-  nullable: z48.boolean().meta(Unrestricted21)
-}).meta(meta6("AnalyticsResultField"));
-var AnalyticsCoverageSchema = z48.object({
-  numerator: z48.number().int().min(0).meta(Unrestricted21),
-  denominator: z48.number().int().min(0).meta(Unrestricted21),
-  rate: z48.number().min(0).max(1).meta(Unrestricted21)
-}).meta(meta6("AnalyticsCoverage"));
+  nullable: z50.boolean().meta(Unrestricted21)
+}).meta(meta8("AnalyticsResultField"));
+var AnalyticsCoverageSchema = z50.object({
+  numerator: z50.number().int().min(0).meta(Unrestricted21),
+  denominator: z50.number().int().min(0).meta(Unrestricted21),
+  rate: z50.number().min(0).max(1).meta(Unrestricted21)
+}).meta(meta8("AnalyticsCoverage"));
 var ANALYTICS_FX_RATE_EVIDENCE_LIMIT = 8e3;
-var AnalyticsFxRateEvidenceSchema = z48.strictObject({
+var AnalyticsFxRateEvidenceSchema = z50.strictObject({
   provider: FxProviderSchema.meta(Unrestricted21),
-  requested_fact_date: z48.iso.date().meta(Unrestricted21),
-  selected_rate_date: z48.iso.date().meta(Unrestricted21),
-  stored_rate_id: z48.string().regex(/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i).meta(Unrestricted21)
+  requested_fact_date: z50.iso.date().meta(Unrestricted21),
+  selected_rate_date: z50.iso.date().meta(Unrestricted21),
+  stored_rate_id: z50.string().regex(/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i).meta(Unrestricted21)
 }).refine((entry) => entry.selected_rate_date <= entry.requested_fact_date, {
   path: ["selected_rate_date"],
   message: "selected rate date cannot follow the requested fact date"
-}).meta(meta6("AnalyticsFxRateEvidence"));
-var AnalyticsFxRateEvidenceSetSchema = z48.discriminatedUnion("status", [
-  z48.strictObject({
-    status: z48.literal("complete"),
-    entries: z48.array(AnalyticsFxRateEvidenceSchema).max(ANALYTICS_FX_RATE_EVIDENCE_LIMIT)
+}).meta(meta8("AnalyticsFxRateEvidence"));
+var AnalyticsFxRateEvidenceSetSchema = z50.discriminatedUnion("status", [
+  z50.strictObject({
+    status: z50.literal("complete"),
+    entries: z50.array(AnalyticsFxRateEvidenceSchema).max(ANALYTICS_FX_RATE_EVIDENCE_LIMIT)
   }).refine(
     ({ entries }) => new Set(entries.map((entry) => `${entry.provider}|${entry.requested_fact_date}|${entry.selected_rate_date}|${entry.stored_rate_id}`)).size === entries.length,
     { path: ["entries"], message: "rate evidence entries must be unique" }
   ),
-  z48.strictObject({
-    status: z48.literal("overflow"),
-    required_entries: z48.number().int().min(ANALYTICS_FX_RATE_EVIDENCE_LIMIT + 1).max(Number.MAX_SAFE_INTEGER),
-    limit: z48.literal(ANALYTICS_FX_RATE_EVIDENCE_LIMIT)
+  z50.strictObject({
+    status: z50.literal("overflow"),
+    required_entries: z50.number().int().min(ANALYTICS_FX_RATE_EVIDENCE_LIMIT + 1).max(Number.MAX_SAFE_INTEGER),
+    limit: z50.literal(ANALYTICS_FX_RATE_EVIDENCE_LIMIT)
   })
-]).meta(meta6("AnalyticsFxRateEvidenceSet"));
-var AnalyticsReportingCurrencyMetaSchema = z48.object({
+]).meta(meta8("AnalyticsFxRateEvidenceSet"));
+var AnalyticsReportingCurrencyMetaSchema = z50.object({
   /** ISO 4217, lower-case: the currency every amount in the result is stated in. */
-  currency: z48.string().regex(/^[a-z]{3}$/).meta(Unrestricted21),
-  policy_version: z48.string().min(1).max(120).meta(Unrestricted21),
-  rate_source: z48.string().min(1).max(120).meta(Unrestricted21),
-  date_basis: z48.string().min(1).max(120).meta(Unrestricted21),
+  currency: z50.string().regex(/^[a-z]{3}$/).meta(Unrestricted21),
+  policy_version: z50.string().min(1).max(120).meta(Unrestricted21),
+  rate_source: z50.string().min(1).max(120).meta(Unrestricted21),
+  date_basis: z50.string().min(1).max(120).meta(Unrestricted21),
   /** Absent on legacy results; new consumers disclose complete evidence or overflow. */
   rate_evidence: AnalyticsFxRateEvidenceSetSchema.optional().meta(Unrestricted21)
-}).meta(meta6("AnalyticsReportingCurrencyMeta"));
+}).meta(meta8("AnalyticsReportingCurrencyMeta"));
 var accountingInstant = BillingAccountingRevisionSchema.shape.effective_at;
-var AnalyticsRecurringMovementBasisSchema = z48.enum(["atomic_occurrence", "daily_series_net", "interval_net"]).meta(meta6("AnalyticsRecurringMovementBasis"));
-var AnalyticsResultAccountingSchema = z48.strictObject({
+var AnalyticsRecurringMovementBasisSchema = z50.enum(["atomic_occurrence", "daily_series_net", "interval_net"]).meta(meta8("AnalyticsRecurringMovementBasis"));
+var AnalyticsResultAccountingSchema = z50.strictObject({
   metric: SemanticIdField.meta(Unrestricted21),
   /** Absent means this metric has one homogeneous context across the result. */
-  row_index: z48.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional().meta(Unrestricted21),
+  row_index: z50.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional().meta(Unrestricted21),
   definition: AnalyticsMetricAccountingSchema.meta(Unrestricted21),
   generation: AnalyticsAnnotationGenerationSchema.meta(Unrestricted21),
-  calendar: z48.strictObject({
+  calendar: z50.strictObject({
     timezone: TenantConfigSchema.shape.timezone.removeDefault(),
     day_boundary_hour: TenantConfigSchema.shape.reporting_day_boundary_hour.removeDefault()
   }).superRefine((calendar, ctx) => {
@@ -12356,21 +12594,21 @@ var AnalyticsResultAccountingSchema = z48.strictObject({
   currency_exponent: BillingCommittedInputSchema.shape.currency_exponent.meta(Unrestricted21),
   effective_cutoff: accountingInstant.meta(Unrestricted21),
   observed_cutoff: BillingAccountingRevisionSchema.shape.observed_at.meta(Unrestricted21),
-  selection: z48.discriminatedUnion("kind", [
-    z48.strictObject({
-      kind: z48.literal("period"),
+  selection: z50.discriminatedUnion("kind", [
+    z50.strictObject({
+      kind: z50.literal("period"),
       start: accountingInstant,
       end: accountingInstant,
-      stock_basis: z48.enum(["opening", "closing"]).optional(),
+      stock_basis: z50.enum(["opening", "closing"]).optional(),
       movement_basis: AnalyticsRecurringMovementBasisSchema.optional()
     }).superRefine((period, ctx) => {
       if (accountingInstant.safeParse(period.start).success && accountingInstant.safeParse(period.end).success && compareExactInstants(period.start, period.end) >= 0) {
         ctx.addIssue({ code: "custom", message: "A reporting period must have start strictly before end" });
       }
     }),
-    z48.strictObject({ kind: z48.literal("point"), at: accountingInstant }),
-    z48.strictObject({
-      kind: z48.literal("committed_projection"),
+    z50.strictObject({ kind: z50.literal("point"), at: accountingInstant }),
+    z50.strictObject({
+      kind: z50.literal("committed_projection"),
       base: BillingCommittedInputSchema.shape.effective_base,
       horizon: BillingCommittedInputSchema.shape.horizon
     }).superRefine((selection, ctx) => {
@@ -12395,34 +12633,36 @@ var AnalyticsResultAccountingSchema = z48.strictObject({
   if (selection.kind === "committed_projection" && accountingInstant.safeParse(accounting.effective_cutoff).success && accountingInstant.safeParse(selection.base).success && compareExactInstants(accounting.effective_cutoff, selection.base) !== 0) {
     ctx.addIssue({ code: "custom", path: ["effective_cutoff"], message: "Committed effective cutoff must equal its historical base" });
   }
-}).meta(meta6("AnalyticsResultAccounting"));
-var AnalyticsResultMetaSchema = z48.object({
-  query_hash: z48.string().min(1).max(128).meta(Unrestricted21),
+}).meta(meta8("AnalyticsResultAccounting"));
+var AnalyticsResultMetaSchema = z50.object({
+  query_hash: z50.string().min(1).max(128).meta(Unrestricted21),
   concept: SemanticIdField.meta(Unrestricted21),
   analytical_unit: AnalyticsAnalyticalUnitSchema.meta(Unrestricted21),
   source_scope: AnalyticsSourceScopeSchema.meta(Unrestricted21),
   coverage: AnalyticsCoverageSchema.optional().meta(Unrestricted21),
-  as_of: z48.string().datetime().meta(Unrestricted21),
-  freshness_seconds: z48.number().int().min(0).meta(Unrestricted21),
+  as_of: z50.string().datetime().meta(Unrestricted21),
+  freshness_seconds: z50.number().int().min(0).meta(Unrestricted21),
+  signup_cohort: SignupCohortResultSchema.optional().meta(Unrestricted21),
+  monetization_reached: MonetizationReachedResultSchema.optional().meta(Unrestricted21),
   /** Configured snapshot and actual application are separate; omitted by legacy producers. */
   gate_settings: AnalyticsGateSettingsMetaSchema.optional().meta(Unrestricted21),
   /** Readiness of a served attribution block (ST-912): settled, policy versions, gate touch rule and disclosures. Omitted by other carriers. */
   attribution: AnalyticsAttributionMetaSchema.optional().meta(Unrestricted21),
   /** Gate outcomes declare their own observation window, sample counts and bounded drill-in. */
   gate_outcomes: AnalyticsGateOutcomesMetaSchema.optional().meta(Unrestricted21),
-  applied_filters: z48.array(AnalyticsSemanticFilterSchema).default([]).meta(Unrestricted21),
-  next_cursor: z48.string().max(500).optional().meta(Unrestricted21),
-  warnings: z48.array(AnalyticsWarningSchema).default([]).meta(Unrestricted21),
+  applied_filters: z50.array(AnalyticsSemanticFilterSchema).default([]).meta(Unrestricted21),
+  next_cursor: z50.string().max(500).optional().meta(Unrestricted21),
+  warnings: z50.array(AnalyticsWarningSchema).default([]).meta(Unrestricted21),
   /** Present only when amounts were converted into a reporting currency; absent, every amount is native and partitioned by revenue.currency. */
   reporting_currency: AnalyticsReportingCurrencyMetaSchema.optional().meta(Unrestricted21),
-  accounting: z48.array(AnalyticsResultAccountingSchema).min(1).max(1e3).optional().meta(Unrestricted21),
+  accounting: z50.array(AnalyticsResultAccountingSchema).min(1).max(1e3).optional().meta(Unrestricted21),
   /** Actual base-unit evidence, independent of a financial ratio's monetary denominator. Omitted by legacy producers. */
-  samples: z48.array(z48.strictObject({
+  samples: z50.array(z50.strictObject({
     metric: SemanticIdField,
-    unit: z48.enum(["account", "user", "presentation", "episode", "invoice"]),
-    count: z48.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable(),
-    minimum: z48.number().int().min(1).max(2147483647),
-    status: z48.enum(["available", "below_minimum", "unknown", "unavailable", "not_applicable"])
+    unit: z50.enum(["account", "user", "presentation", "episode", "invoice"]),
+    count: z50.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable(),
+    minimum: z50.number().int().min(1).max(2147483647),
+    status: z50.enum(["available", "below_minimum", "unknown", "unavailable", "not_applicable"])
   }).superRefine((sample, ctx) => {
     if (sample.status === "available" && (sample.count === null || sample.count < sample.minimum) || sample.status === "below_minimum" && (sample.count === null || sample.count >= sample.minimum)) {
       ctx.addIssue({ code: "custom", message: "Sample status must agree with the actual count and minimum" });
@@ -12438,10 +12678,10 @@ var AnalyticsResultMetaSchema = z48.object({
     targets.add(entry.row_index);
     seen.set(entry.metric, targets);
   }
-}).meta(meta6("AnalyticsResultMeta"));
-var AnalyticsResultSchema = z48.object({
-  data: z48.array(z48.record(z48.string(), z48.unknown())).meta(Unrestricted21),
-  fields: z48.array(AnalyticsResultFieldSchema).meta(Unrestricted21),
+}).meta(meta8("AnalyticsResultMeta"));
+var AnalyticsResultSchema = z50.object({
+  data: z50.array(z50.record(z50.string(), z50.unknown())).meta(Unrestricted21),
+  fields: z50.array(AnalyticsResultFieldSchema).meta(Unrestricted21),
   meta: AnalyticsResultMetaSchema.meta(Unrestricted21)
 }).superRefine((result, ctx) => {
   for (const [index, entry] of (result.meta.accounting ?? []).entries()) {
@@ -12452,26 +12692,26 @@ var AnalyticsResultSchema = z48.object({
       ctx.addIssue({ code: "custom", path: ["meta", "accounting", index, "row_index"], message: "Accounting row target is outside the result" });
     }
   }
-}).meta(meta6("AnalyticsResult"));
+}).meta(meta8("AnalyticsResult"));
 
 // scaffold/src/analytics/models/cash-read.ts
 var { Unrestricted: Unrestricted22, Financial: Financial3 } = DataClassification;
-var meta7 = (id14) => ({
+var meta9 = (id14) => ({
   id: id14,
   "x-revturbine-schema-persistence": SchemaPersistence.Transient,
   "x-revturbine-schema-exposure": SchemaExposure.Internal
 });
-var minor2 = z49.string().regex(/^-?\d+$/).max(40);
-var unsignedMinor5 = z49.string().regex(/^\d+$/).max(40);
+var minor2 = z51.string().regex(/^-?\d+$/).max(40);
+var unsignedMinor5 = z51.string().regex(/^\d+$/).max(40);
 var currency6 = billingCurrencyFields.currency;
 var exponent3 = billingCurrencyFields.currency_exponent;
-var count4 = z49.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
-var localDate = z49.iso.date();
+var count5 = z51.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+var localDate = z51.iso.date();
 var CASH_READ_POLICY = "cash-net-received-v1";
 var CASH_PERIODS = ["monthly", "annual", "custom", "one_time", "unknown"];
-var CashPeriodSchema = z49.enum(CASH_PERIODS).meta(meta7("CashPeriod"));
-var CashCoverageSchema = z49.enum(["complete", "partial", "unknown"]).meta(meta7("CashCoverage"));
-var CashDayRowSchema = z49.strictObject({
+var CashPeriodSchema = z51.enum(CASH_PERIODS).meta(meta9("CashPeriod"));
+var CashCoverageSchema = z51.enum(["complete", "partial", "unknown"]).meta(meta9("CashCoverage"));
+var CashDayRowSchema = z51.strictObject({
   /** Tenant-local reporting day. */
   date: localDate.meta(Unrestricted22),
   currency: currency6.meta(Unrestricted22),
@@ -12479,9 +12719,9 @@ var CashDayRowSchema = z49.strictObject({
   period: CashPeriodSchema.meta(Unrestricted22),
   /** Net amount still received, exact minor units. */
   amount_minor: minor2.meta(Financial3),
-  payments: count4.meta(Unrestricted22)
-}).meta(meta7("CashDayRow"));
-var CashCurrencyTotalSchema = z49.strictObject({
+  payments: count5.meta(Unrestricted22)
+}).meta(meta9("CashDayRow"));
+var CashCurrencyTotalSchema = z51.strictObject({
   currency: currency6.meta(Unrestricted22),
   currency_exponent: exponent3.meta(Unrestricted22),
   /** Captured before refunds. */
@@ -12491,123 +12731,123 @@ var CashCurrencyTotalSchema = z49.strictObject({
   /** Captured minus refunded. */
   net_minor: minor2.meta(Financial3),
   /** Payments contributing a positive net amount. */
-  payments: count4.meta(Unrestricted22)
-}).meta(meta7("CashCurrencyTotal"));
-var CashReportingResultSchema = z49.strictObject({
+  payments: count5.meta(Unrestricted22)
+}).meta(meta9("CashCurrencyTotal"));
+var CashReportingResultSchema = z51.strictObject({
   meta: AnalyticsReportingCurrencyMetaSchema,
-  series: z49.array(z49.strictObject({
+  series: z51.array(z51.strictObject({
     date: localDate.meta(Unrestricted22),
     period: CashPeriodSchema.meta(Unrestricted22),
     amount_minor: minor2.nullable().meta(Financial3),
-    payments: count4.meta(Unrestricted22)
+    payments: count5.meta(Unrestricted22)
   })).max(1e5),
-  total: z49.strictObject({ net_minor: minor2.nullable().meta(Financial3), payments: count4.meta(Unrestricted22) }),
+  total: z51.strictObject({ net_minor: minor2.nullable().meta(Financial3), payments: count5.meta(Unrestricted22) }),
   /** Bounded description of the payments that could not convert; null when every payment converted. */
-  unavailable: z49.string().max(2e3).nullable().meta(Unrestricted22)
-}).meta(meta7("CashReportingResult"));
-var CashReadResultSchema = z49.strictObject({
-  policy: z49.literal(CASH_READ_POLICY).meta(Unrestricted22),
-  calendar: z49.strictObject({
-    timezone: z49.string().min(1).max(64),
-    day_boundary_hour: z49.number().int().min(0).max(23),
-    calendar_version: z49.string().min(1).max(64)
+  unavailable: z51.string().max(2e3).nullable().meta(Unrestricted22)
+}).meta(meta9("CashReportingResult"));
+var CashReadResultSchema = z51.strictObject({
+  policy: z51.literal(CASH_READ_POLICY).meta(Unrestricted22),
+  calendar: z51.strictObject({
+    timezone: z51.string().min(1).max(64),
+    day_boundary_hour: z51.number().int().min(0).max(23),
+    calendar_version: z51.string().min(1).max(64)
   }).meta(Unrestricted22),
   coverage: CashCoverageSchema.meta(Unrestricted22),
   /** Payments observed in the window, including fully refunded ones (which contribute no day row). */
-  payment_count: count4.meta(Unrestricted22),
+  payment_count: count5.meta(Unrestricted22),
   /**
    * The tenant-local day of the earliest payment the mirror holds for the tenant, whatever the window; null when it
    * holds none. Cash before this day was not observed, so it is not zero (ST-6616, ST-1869: "payments observed from").
    */
   payments_observed_from: localDate.nullable().meta(Unrestricted22),
-  series: z49.array(CashDayRowSchema).max(1e5),
-  totals: z49.array(CashCurrencyTotalSchema).max(200),
+  series: z51.array(CashDayRowSchema).max(1e5),
+  totals: z51.array(CashCurrencyTotalSchema).max(200),
   /** Present only when a reporting currency was requested; the native fields are unchanged. */
   reporting: CashReportingResultSchema.optional()
-}).meta(meta7("CashReadResult"));
+}).meta(meta9("CashReadResult"));
 
 // scaffold/src/analytics/models/schema.ts
-import { z as z50 } from "zod";
+import { z as z52 } from "zod";
 var { Unrestricted: Unrestricted23, Financial: Financial4 } = DataClassification;
 var { Persisted: Persisted14, Transient: Transient15 } = SchemaPersistence;
 var { External: External9, Internal: Internal14 } = SchemaExposure;
-var CohortMonthSchema = z50.object({
-  month: z50.string().meta(Unrestricted23),
-  cohort_size: z50.number().int().min(0).meta(Unrestricted23),
-  retained: z50.number().int().min(0).meta(Unrestricted23),
-  retention_rate: z50.number().min(0).max(1).meta(Unrestricted23),
-  revenue_cents: z50.number().int().min(0).meta(Financial4)
+var CohortMonthSchema = z52.object({
+  month: z52.string().meta(Unrestricted23),
+  cohort_size: z52.number().int().min(0).meta(Unrestricted23),
+  retained: z52.number().int().min(0).meta(Unrestricted23),
+  retention_rate: z52.number().min(0).max(1).meta(Unrestricted23),
+  revenue_cents: z52.number().int().min(0).meta(Financial4)
 }).meta(
   { id: "CohortMonth", "x-revturbine-schema-persistence": Transient15, "x-revturbine-schema-exposure": External9 }
 );
-var FunnelStepSchema = z50.object({
-  step: z50.string().meta(Unrestricted23),
-  label: z50.string().meta(Unrestricted23),
-  count: z50.number().int().min(0).meta(Unrestricted23),
-  conversion_rate: z50.number().min(0).max(1).meta(Unrestricted23),
-  drop_off_rate: z50.number().min(0).max(1).meta(Unrestricted23)
+var FunnelStepSchema = z52.object({
+  step: z52.string().meta(Unrestricted23),
+  label: z52.string().meta(Unrestricted23),
+  count: z52.number().int().min(0).meta(Unrestricted23),
+  conversion_rate: z52.number().min(0).max(1).meta(Unrestricted23),
+  drop_off_rate: z52.number().min(0).max(1).meta(Unrestricted23)
 }).meta(
   { id: "FunnelStep", "x-revturbine-schema-persistence": Transient15, "x-revturbine-schema-exposure": External9 }
 );
-var PlacementPerformanceRowSchema = z50.object({
-  placement_id: z50.string().meta(Unrestricted23),
-  placement_name: z50.string().meta(Unrestricted23),
-  impressions: z50.number().int().min(0).meta(Unrestricted23),
-  clicks: z50.number().int().min(0).meta(Unrestricted23),
-  conversions: z50.number().int().min(0).meta(Unrestricted23),
-  ctr: z50.number().min(0).meta(Unrestricted23),
-  conversion_rate: z50.number().min(0).meta(Unrestricted23),
-  revenue_cents: z50.number().int().min(0).meta(Financial4)
+var PlacementPerformanceRowSchema = z52.object({
+  placement_id: z52.string().meta(Unrestricted23),
+  placement_name: z52.string().meta(Unrestricted23),
+  impressions: z52.number().int().min(0).meta(Unrestricted23),
+  clicks: z52.number().int().min(0).meta(Unrestricted23),
+  conversions: z52.number().int().min(0).meta(Unrestricted23),
+  ctr: z52.number().min(0).meta(Unrestricted23),
+  conversion_rate: z52.number().min(0).meta(Unrestricted23),
+  revenue_cents: z52.number().int().min(0).meta(Financial4)
 }).meta(
   { id: "PlacementPerformanceRow", "x-revturbine-schema-persistence": Transient15, "x-revturbine-schema-exposure": External9 }
 );
-var RevenueMetricSchema = z50.object({
-  date: z50.string().meta(Unrestricted23),
-  mrr_cents: z50.number().int().min(0).meta(Financial4),
-  arr_cents: z50.number().int().min(0).meta(Financial4),
-  new_mrr_cents: z50.number().int().min(0).meta(Financial4),
-  churned_mrr_cents: z50.number().int().min(0).meta(Financial4),
-  expansion_mrr_cents: z50.number().int().min(0).meta(Financial4),
-  net_new_mrr_cents: z50.number().int().meta(Financial4)
+var RevenueMetricSchema = z52.object({
+  date: z52.string().meta(Unrestricted23),
+  mrr_cents: z52.number().int().min(0).meta(Financial4),
+  arr_cents: z52.number().int().min(0).meta(Financial4),
+  new_mrr_cents: z52.number().int().min(0).meta(Financial4),
+  churned_mrr_cents: z52.number().int().min(0).meta(Financial4),
+  expansion_mrr_cents: z52.number().int().min(0).meta(Financial4),
+  net_new_mrr_cents: z52.number().int().meta(Financial4)
 }).meta(
   { id: "RevenueMetric", "x-revturbine-schema-persistence": Transient15, "x-revturbine-schema-exposure": External9 }
 );
-var KpiAggregateSchema = z50.object({
-  metric_key: z50.string().min(1).meta(Unrestricted23),
-  label: z50.string().meta(Unrestricted23),
-  current_value: z50.number().meta(Financial4),
-  previous_value: z50.number().nullable().default(null).meta(Financial4),
-  change_percent: z50.number().nullable().default(null).meta(Unrestricted23),
-  period: z50.string().meta(Unrestricted23),
-  unit: z50.enum(["count", "cents", "percent", "ratio", "seconds"]).default("count").meta(Unrestricted23)
+var KpiAggregateSchema = z52.object({
+  metric_key: z52.string().min(1).meta(Unrestricted23),
+  label: z52.string().meta(Unrestricted23),
+  current_value: z52.number().meta(Financial4),
+  previous_value: z52.number().nullable().default(null).meta(Financial4),
+  change_percent: z52.number().nullable().default(null).meta(Unrestricted23),
+  period: z52.string().meta(Unrestricted23),
+  unit: z52.enum(["count", "cents", "percent", "ratio", "seconds"]).default("count").meta(Unrestricted23)
 }).meta(
   { id: "KpiAggregate", "x-revturbine-schema-persistence": Transient15, "x-revturbine-schema-exposure": External9 }
 );
 var DriftReportSchema = IdField.merge(TimestampFields).merge(TenantIdField).extend({
-  report_type: z50.enum(["plan_drift", "entitlement_drift", "usage_anomaly", "revenue_anomaly"]).meta(Unrestricted23),
+  report_type: z52.enum(["plan_drift", "entitlement_drift", "usage_anomaly", "revenue_anomaly"]).meta(Unrestricted23),
   severity: SeveritySchema.meta(Unrestricted23),
-  resource_type: z50.string().min(1).meta(Unrestricted23),
-  resource_id: z50.string().min(1).meta(Unrestricted23),
-  summary: z50.string().max(1e3).meta(Unrestricted23),
-  expected_value: z50.unknown().optional().meta(Unrestricted23),
-  actual_value: z50.unknown().optional().meta(Unrestricted23),
-  affected_customer_count: z50.number().int().min(0).default(0).meta(Unrestricted23),
-  is_resolved: z50.boolean().default(false).meta(Unrestricted23),
+  resource_type: z52.string().min(1).meta(Unrestricted23),
+  resource_id: z52.string().min(1).meta(Unrestricted23),
+  summary: z52.string().max(1e3).meta(Unrestricted23),
+  expected_value: z52.unknown().optional().meta(Unrestricted23),
+  actual_value: z52.unknown().optional().meta(Unrestricted23),
+  affected_customer_count: z52.number().int().min(0).default(0).meta(Unrestricted23),
+  is_resolved: z52.boolean().default(false).meta(Unrestricted23),
   resolved_at: NullableDatetimeField.meta(Unrestricted23),
   metadata: MetadataField.meta(Unrestricted23)
 }).meta(
   { id: "DriftReport", "x-revturbine-schema-persistence": Persisted14, "x-revturbine-schema-exposure": Internal14 }
 );
 var AlertSchema = IdField.merge(TimestampFields).merge(TenantIdField).extend({
-  alert_type: z50.enum(["usage_threshold", "revenue_drop", "conversion_drop", "experiment_significance", "drift_detected", "custom"]).meta(Unrestricted23),
+  alert_type: z52.enum(["usage_threshold", "revenue_drop", "conversion_drop", "experiment_significance", "drift_detected", "custom"]).meta(Unrestricted23),
   severity: SeveritySchema.meta(Unrestricted23),
-  title: z50.string().min(1).max(300).meta(Unrestricted23),
-  description: z50.string().max(2e3).meta(Unrestricted23),
-  resource_type: z50.string().optional().meta(Unrestricted23),
-  resource_id: z50.string().optional().meta(Unrestricted23),
-  is_acknowledged: z50.boolean().default(false).meta(Unrestricted23),
+  title: z52.string().min(1).max(300).meta(Unrestricted23),
+  description: z52.string().max(2e3).meta(Unrestricted23),
+  resource_type: z52.string().optional().meta(Unrestricted23),
+  resource_id: z52.string().optional().meta(Unrestricted23),
+  is_acknowledged: z52.boolean().default(false).meta(Unrestricted23),
   acknowledged_at: NullableDatetimeField.meta(Unrestricted23),
-  acknowledged_by: z50.string().nullable().default(null).meta(Unrestricted23),
+  acknowledged_by: z52.string().nullable().default(null).meta(Unrestricted23),
   metadata: MetadataField.meta(Unrestricted23)
 }).meta(
   { id: "Alert", "x-revturbine-schema-persistence": Persisted14, "x-revturbine-schema-exposure": Internal14 }
@@ -12676,7 +12916,7 @@ var analyticsPaths = {
   "/api/analytics/drift-reports/{reportId}/resolve": {
     post: operation({
       operationId: "resolveDriftReport",
-      requestParams: { path: z50.object({ reportId: z50.string() }) },
+      requestParams: { path: z52.object({ reportId: z52.string() }) },
       summary: "Mark a drift report as resolved",
       tags: ["analytics"],
       responses: { "200": { description: "Resolved", content: { "application/json": { schema: DriftReportSchema } } } },
@@ -12696,7 +12936,7 @@ var analyticsPaths = {
   "/api/analytics/alerts/{alertId}/acknowledge": {
     post: operation({
       operationId: "acknowledgeAlert",
-      requestParams: { path: z50.object({ alertId: z50.string() }) },
+      requestParams: { path: z52.object({ alertId: z52.string() }) },
       summary: "Acknowledge an alert",
       tags: ["analytics"],
       responses: { "200": { description: "Acknowledged", content: { "application/json": { schema: AlertSchema } } } },
@@ -12706,7 +12946,7 @@ var analyticsPaths = {
 };
 
 // scaffold/src/analytics/models/saved-view-schema.ts
-import { z as z51 } from "zod";
+import { z as z53 } from "zod";
 var { Unrestricted: Unrestricted24 } = DataClassification;
 var { Persisted: Persisted15, Transient: Transient16 } = SchemaPersistence;
 var { Internal: Internal15 } = SchemaExposure;
@@ -12726,52 +12966,52 @@ var transientMeta = (id14) => ({
   "x-revturbine-schema-persistence": Transient16,
   "x-revturbine-schema-exposure": Internal15
 });
-var EnvironmentScopeFields = z51.object({
-  environment_id: z51.string().min(1).meta({ ...Unrestricted24, readOnly: true })
+var EnvironmentScopeFields = z53.object({
+  environment_id: z53.string().min(1).meta({ ...Unrestricted24, readOnly: true })
 });
-var AnalyticsViewAccessRoleSchema = z51.enum(["viewer", "editor"]).meta(transientMeta("AnalyticsViewAccessRole"));
+var AnalyticsViewAccessRoleSchema = z53.enum(["viewer", "editor"]).meta(transientMeta("AnalyticsViewAccessRole"));
 var AnalyticsSavedViewSchema = IdField.merge(TenantIdField).merge(EnvironmentScopeFields).merge(TimestampFields).extend({
-  owner_user_id: z51.string().min(1).meta(Unrestricted24),
-  name: z51.string().min(1).max(300).meta(Unrestricted24),
+  owner_user_id: z53.string().min(1).meta(Unrestricted24),
+  name: z53.string().min(1).max(300).meta(Unrestricted24),
   visibility: AnalyticsViewVisibilitySchema.meta(Unrestricted24),
-  base_template_id: z51.string().min(1).max(100).nullable().optional().meta(Unrestricted24),
-  base_template_version: z51.number().int().min(1).nullable().optional().meta(Unrestricted24),
-  current_revision: z51.number().int().min(1).meta(Unrestricted24),
-  is_default: z51.boolean().default(false).meta(Unrestricted24),
-  idempotency_key: z51.string().min(1).max(200).nullable().optional().meta(Unrestricted24)
+  base_template_id: z53.string().min(1).max(100).nullable().optional().meta(Unrestricted24),
+  base_template_version: z53.number().int().min(1).nullable().optional().meta(Unrestricted24),
+  current_revision: z53.number().int().min(1).meta(Unrestricted24),
+  is_default: z53.boolean().default(false).meta(Unrestricted24),
+  idempotency_key: z53.string().min(1).max(200).nullable().optional().meta(Unrestricted24)
 }).meta(persistedMeta("AnalyticsSavedView"));
 var AnalyticsViewRevisionSchema = IdField.merge(TenantIdField).merge(EnvironmentScopeFields).extend({
-  view_id: z51.string().min(1).meta(Unrestricted24),
-  revision: z51.number().int().min(1).meta(Unrestricted24),
-  schema_version: z51.string().regex(/^\d+\.\d+$/).meta(Unrestricted24),
-  catalog_version: z51.string().min(1).max(64).meta(Unrestricted24),
+  view_id: z53.string().min(1).meta(Unrestricted24),
+  revision: z53.number().int().min(1).meta(Unrestricted24),
+  schema_version: z53.string().regex(/^\d+\.\d+$/).meta(Unrestricted24),
+  catalog_version: z53.string().min(1).max(64).meta(Unrestricted24),
   document_jsonb: AnalyticsViewSchema.meta(Unrestricted24),
-  content_hash: z51.string().regex(/^[a-f0-9]{64}$/).meta(Unrestricted24),
-  created_by: z51.string().min(1).meta(Unrestricted24),
-  created_at: z51.string().datetime().meta({ ...Unrestricted24, readOnly: true })
+  content_hash: z53.string().regex(/^[a-f0-9]{64}$/).meta(Unrestricted24),
+  created_by: z53.string().min(1).meta(Unrestricted24),
+  created_at: z53.string().datetime().meta({ ...Unrestricted24, readOnly: true })
 }).meta(persistedMeta("AnalyticsViewRevision"));
 var AnalyticsViewAccessSchema = IdField.merge(TenantIdField).merge(EnvironmentScopeFields).extend({
-  view_id: z51.string().min(1).meta(Unrestricted24),
+  view_id: z53.string().min(1).meta(Unrestricted24),
   // TASK-3 settles the bounded sharing vocabulary; do not pre-decide Q-1/Q-3 here.
-  principal_type: z51.string().regex(/^[a-z][a-z0-9_]{0,49}$/).meta(Unrestricted24),
-  principal_id: z51.string().min(1).meta(Unrestricted24),
+  principal_type: z53.string().regex(/^[a-z][a-z0-9_]{0,49}$/).meta(Unrestricted24),
+  principal_id: z53.string().min(1).meta(Unrestricted24),
   role: AnalyticsViewAccessRoleSchema.meta(Unrestricted24)
 }).meta(persistedMeta("AnalyticsViewAccess"));
 
 // scaffold/src/analytics/models/catalog-schema.ts
-import { z as z53 } from "zod";
+import { z as z55 } from "zod";
 
 // scaffold/src/analytics/models/annotation-schema.ts
-import { z as z52 } from "zod";
+import { z as z54 } from "zod";
 var { Unrestricted: Unrestricted25 } = DataClassification;
 var { Transient: Transient17 } = SchemaPersistence;
 var { Internal: Internal16 } = SchemaExposure;
-var meta8 = (id14) => ({
+var meta10 = (id14) => ({
   id: id14,
   "x-revturbine-schema-persistence": Transient17,
   "x-revturbine-schema-exposure": Internal16
 });
-var AnalyticsAnnotationKindSchema = z52.enum([
+var AnalyticsAnnotationKindSchema = z54.enum([
   "playbook_published",
   "entitlement_change",
   "price_change",
@@ -12782,16 +13022,16 @@ var AnalyticsAnnotationKindSchema = z52.enum([
   "sdk_error_rate",
   "metric_policy_changed",
   "reporting_calendar_changed"
-]).meta(meta8("AnalyticsAnnotationKind"));
-var AnalyticsAnnotationSourceSchema = z52.enum(["control_plane", "events_billing", "events_sdk_meta", "events_sdk_diagnostics"]).meta(meta8("AnalyticsAnnotationSource"));
-var AnalyticsAnnotationMarkerSchema = z52.enum(["point", "region"]).meta(meta8("AnalyticsAnnotationMarker"));
-var AnalyticsCatalogAnnotationKindSchema = z52.object({
+]).meta(meta10("AnalyticsAnnotationKind"));
+var AnalyticsAnnotationSourceSchema = z54.enum(["control_plane", "events_billing", "events_sdk_meta", "events_sdk_diagnostics"]).meta(meta10("AnalyticsAnnotationSource"));
+var AnalyticsAnnotationMarkerSchema = z54.enum(["point", "region"]).meta(meta10("AnalyticsAnnotationMarker"));
+var AnalyticsCatalogAnnotationKindSchema = z54.object({
   kind: AnalyticsAnnotationKindSchema.meta(Unrestricted25),
-  label: z52.string().min(1).max(120).meta(Unrestricted25),
-  description: z52.string().min(1).max(500).meta(Unrestricted25),
+  label: z54.string().min(1).max(120).meta(Unrestricted25),
+  description: z54.string().min(1).max(500).meta(Unrestricted25),
   source: AnalyticsAnnotationSourceSchema.meta(Unrestricted25),
   marker: AnalyticsAnnotationMarkerSchema.meta(Unrestricted25)
-}).meta(meta8("AnalyticsCatalogAnnotationKind"));
+}).meta(meta10("AnalyticsCatalogAnnotationKind"));
 var ANALYTICS_ANNOTATION_KINDS = [
   {
     kind: "playbook_published",
@@ -12864,16 +13104,16 @@ var ANALYTICS_ANNOTATION_KINDS = [
     marker: "point"
   }
 ];
-var AnalyticsAnnotationSeriesSchema = z52.strictObject({
+var AnalyticsAnnotationSeriesSchema = z54.strictObject({
   concept: AnalyticsSemanticIdSchema.meta(Unrestricted25),
   metric: AnalyticsSemanticIdSchema.meta(Unrestricted25),
-  dimensions: z52.record(AnalyticsSemanticIdSchema, AnalyticsCompareSegmentSchema.shape.baseline).refine((value) => Object.keys(value).length <= MAX_ANALYTICS_GROUP_BY_FIELDS, "too many series dimensions").meta(Unrestricted25)
-}).meta(meta8("AnalyticsAnnotationSeries"));
-var AnalyticsAnnotationChangeSchema = z52.strictObject({
-  affected_series: z52.array(AnalyticsAnnotationSeriesSchema).min(1).max(50).meta(Unrestricted25),
-  affected_period: z52.strictObject({
-    start: z52.iso.datetime({ offset: true }).meta(Unrestricted25),
-    end: z52.iso.datetime({ offset: true }).meta(Unrestricted25)
+  dimensions: z54.record(AnalyticsSemanticIdSchema, AnalyticsCompareSegmentSchema.shape.baseline).refine((value) => Object.keys(value).length <= MAX_ANALYTICS_GROUP_BY_FIELDS, "too many series dimensions").meta(Unrestricted25)
+}).meta(meta10("AnalyticsAnnotationSeries"));
+var AnalyticsAnnotationChangeSchema = z54.strictObject({
+  affected_series: z54.array(AnalyticsAnnotationSeriesSchema).min(1).max(50).meta(Unrestricted25),
+  affected_period: z54.strictObject({
+    start: z54.iso.datetime({ offset: true }).meta(Unrestricted25),
+    end: z54.iso.datetime({ offset: true }).meta(Unrestricted25)
   }).meta(Unrestricted25),
   before: AnalyticsAnnotationGenerationSchema.meta(Unrestricted25),
   after: AnalyticsAnnotationGenerationSchema.meta(Unrestricted25)
@@ -12895,148 +13135,148 @@ var AnalyticsAnnotationChangeSchema = z52.strictObject({
   if (new Set(keys).size !== keys.length) {
     ctx.addIssue({ code: "custom", path: ["affected_series"], message: "duplicate affected series" });
   }
-}).meta(meta8("AnalyticsAnnotationChange"));
-var legacyAnnotation = z52.object({
+}).meta(meta10("AnalyticsAnnotationChange"));
+var legacyAnnotation = z54.object({
   kind: AnalyticsAnnotationKindSchema.exclude(["metric_policy_changed", "reporting_calendar_changed"]).meta(Unrestricted25),
-  at: z52.string().datetime().meta(Unrestricted25),
-  until: z52.string().datetime().optional().meta(Unrestricted25),
-  label: z52.string().min(1).max(160).meta(Unrestricted25),
-  description: z52.string().max(500).optional().meta(Unrestricted25),
+  at: z54.string().datetime().meta(Unrestricted25),
+  until: z54.string().datetime().optional().meta(Unrestricted25),
+  label: z54.string().min(1).max(160).meta(Unrestricted25),
+  description: z54.string().max(500).optional().meta(Unrestricted25),
   source: AnalyticsAnnotationSourceSchema.meta(Unrestricted25),
-  subject: z52.string().min(1).max(100).optional().meta(Unrestricted25)
+  subject: z54.string().min(1).max(100).optional().meta(Unrestricted25)
 });
 var changeAnnotation = {
   ...legacyAnnotation.shape,
-  source: z52.literal("control_plane").meta(Unrestricted25),
+  source: z54.literal("control_plane").meta(Unrestricted25),
   subject: legacyAnnotation.shape.subject.unwrap().meta(Unrestricted25),
-  description: z52.string().min(1).max(500).meta(Unrestricted25),
-  until: z52.never().optional().meta(Unrestricted25),
+  description: z54.string().min(1).max(500).meta(Unrestricted25),
+  until: z54.never().optional().meta(Unrestricted25),
   change: AnalyticsAnnotationChangeSchema.meta(Unrestricted25)
 };
-var AnalyticsAnnotationSchema = z52.discriminatedUnion("kind", [
+var AnalyticsAnnotationSchema = z54.discriminatedUnion("kind", [
   legacyAnnotation,
-  z52.object({ ...changeAnnotation, kind: z52.literal("metric_policy_changed").meta(Unrestricted25) }).superRefine((annotation, ctx) => {
+  z54.object({ ...changeAnnotation, kind: z54.literal("metric_policy_changed").meta(Unrestricted25) }).superRefine((annotation, ctx) => {
     if (annotation.change.before.policy_version === annotation.change.after.policy_version) {
       ctx.addIssue({ code: "custom", path: ["change", "after", "policy_version"], message: "a metric-policy marker requires a changed policy" });
     }
   }),
-  z52.object({ ...changeAnnotation, kind: z52.literal("reporting_calendar_changed").meta(Unrestricted25) }).superRefine((annotation, ctx) => {
+  z54.object({ ...changeAnnotation, kind: z54.literal("reporting_calendar_changed").meta(Unrestricted25) }).superRefine((annotation, ctx) => {
     if (annotation.change.before.calendar_version === annotation.change.after.calendar_version) {
       ctx.addIssue({ code: "custom", path: ["change", "after", "calendar_version"], message: "a calendar marker requires a changed calendar version" });
     }
   })
-]).meta(meta8("AnalyticsAnnotation"));
-var AnalyticsAnnotationRequestSchema = z52.strictObject({
-  start: z52.string().datetime().meta(Unrestricted25),
-  end: z52.string().datetime().meta(Unrestricted25),
-  kinds: z52.array(AnalyticsAnnotationKindSchema).min(1).max(AnalyticsAnnotationKindSchema.options.length).optional().meta(Unrestricted25)
-}).meta(meta8("AnalyticsAnnotationRequest"));
-var AnalyticsAnnotationResponseSchema = z52.object({
-  annotations: z52.array(AnalyticsAnnotationSchema).meta(Unrestricted25),
-  as_of: z52.string().datetime().meta(Unrestricted25)
-}).meta(meta8("AnalyticsAnnotationResponse"));
+]).meta(meta10("AnalyticsAnnotation"));
+var AnalyticsAnnotationRequestSchema = z54.strictObject({
+  start: z54.string().datetime().meta(Unrestricted25),
+  end: z54.string().datetime().meta(Unrestricted25),
+  kinds: z54.array(AnalyticsAnnotationKindSchema).min(1).max(AnalyticsAnnotationKindSchema.options.length).optional().meta(Unrestricted25)
+}).meta(meta10("AnalyticsAnnotationRequest"));
+var AnalyticsAnnotationResponseSchema = z54.object({
+  annotations: z54.array(AnalyticsAnnotationSchema).meta(Unrestricted25),
+  as_of: z54.string().datetime().meta(Unrestricted25)
+}).meta(meta10("AnalyticsAnnotationResponse"));
 
 // scaffold/src/analytics/models/catalog-schema.ts
 var { Unrestricted: Unrestricted26 } = DataClassification;
 var { Transient: Transient18 } = SchemaPersistence;
 var { Internal: Internal17 } = SchemaExposure;
-var meta9 = (id14) => ({
+var meta11 = (id14) => ({
   id: id14,
   "x-revturbine-schema-persistence": Transient18,
   "x-revturbine-schema-exposure": Internal17
 });
-var AnalyticsCatalogSourceSchema = z53.enum(["fixture", "generated"]).meta(meta9("AnalyticsCatalogSource"));
-var AnalyticsCatalogProvenanceKindSchema = z53.enum(["event_taxonomy", "openapi_identity", "tinybird_project", "annotation_kinds"]).meta(meta9("AnalyticsCatalogProvenanceKind"));
-var AnalyticsCatalogProvenanceSchema = z53.object({
+var AnalyticsCatalogSourceSchema = z55.enum(["fixture", "generated"]).meta(meta11("AnalyticsCatalogSource"));
+var AnalyticsCatalogProvenanceKindSchema = z55.enum(["event_taxonomy", "openapi_identity", "tinybird_project", "annotation_kinds"]).meta(meta11("AnalyticsCatalogProvenanceKind"));
+var AnalyticsCatalogProvenanceSchema = z55.object({
   kind: AnalyticsCatalogProvenanceKindSchema.meta(Unrestricted26),
-  location: z53.string().min(1).max(240).meta(Unrestricted26),
-  version: z53.string().min(1).max(64).optional().meta(Unrestricted26),
-  entry_count: z53.number().int().nonnegative().meta(Unrestricted26)
-}).meta(meta9("AnalyticsCatalogProvenance"));
-var AnalyticsCatalogSchema = z53.object({
-  catalog_version: z53.string().min(1).max(64).meta(Unrestricted26),
+  location: z55.string().min(1).max(240).meta(Unrestricted26),
+  version: z55.string().min(1).max(64).optional().meta(Unrestricted26),
+  entry_count: z55.number().int().nonnegative().meta(Unrestricted26)
+}).meta(meta11("AnalyticsCatalogProvenance"));
+var AnalyticsCatalogSchema = z55.object({
+  catalog_version: z55.string().min(1).max(64).meta(Unrestricted26),
   source: AnalyticsCatalogSourceSchema.meta(Unrestricted26),
-  generated_at: z53.string().datetime().optional().meta(Unrestricted26),
-  provenance: z53.array(AnalyticsCatalogProvenanceSchema).optional().meta(Unrestricted26),
-  concepts: z53.array(AnalyticsCatalogConceptSchema).min(1).meta(Unrestricted26),
-  dimensions: z53.array(AnalyticsCatalogDimensionSchema).min(1).meta(Unrestricted26),
-  metrics: z53.array(AnalyticsCatalogMetricSchema).min(1).meta(Unrestricted26),
+  generated_at: z55.string().datetime().optional().meta(Unrestricted26),
+  provenance: z55.array(AnalyticsCatalogProvenanceSchema).optional().meta(Unrestricted26),
+  concepts: z55.array(AnalyticsCatalogConceptSchema).min(1).meta(Unrestricted26),
+  dimensions: z55.array(AnalyticsCatalogDimensionSchema).min(1).meta(Unrestricted26),
+  metrics: z55.array(AnalyticsCatalogMetricSchema).min(1).meta(Unrestricted26),
   // Annotation-kind vocabulary (plan 219 TASK-2). Optional so a fixture
   // catalog stays valid; the generated catalog must carry the complete
   // vocabulary — the in-memory integrity check enforces it.
-  annotations: z53.array(AnalyticsCatalogAnnotationKindSchema).optional().meta(Unrestricted26)
-}).meta(meta9("AnalyticsCatalog"));
-var AnalyticsAgentCatalogEntryKindSchema = z53.enum(["concept", "dimension", "metric", "query_family"]).meta(meta9("AnalyticsAgentCatalogEntryKind"));
-var AnalyticsAgentCatalogEntrySchema = z53.object({
+  annotations: z55.array(AnalyticsCatalogAnnotationKindSchema).optional().meta(Unrestricted26)
+}).meta(meta11("AnalyticsCatalog"));
+var AnalyticsAgentCatalogEntryKindSchema = z55.enum(["concept", "dimension", "metric", "query_family"]).meta(meta11("AnalyticsAgentCatalogEntryKind"));
+var AnalyticsAgentCatalogEntrySchema = z55.object({
   id: AnalyticsSemanticIdSchema.meta(Unrestricted26),
   kind: AnalyticsAgentCatalogEntryKindSchema.meta(Unrestricted26),
-  label: z53.string().min(1).max(120).meta(Unrestricted26),
-  description: z53.string().min(1).max(500).meta(Unrestricted26),
-  when_to_use: z53.string().max(500).optional().meta(Unrestricted26),
-  do_not_use_for: z53.string().max(500).optional().meta(Unrestricted26),
+  label: z55.string().min(1).max(120).meta(Unrestricted26),
+  description: z55.string().min(1).max(500).meta(Unrestricted26),
+  when_to_use: z55.string().max(500).optional().meta(Unrestricted26),
+  do_not_use_for: z55.string().max(500).optional().meta(Unrestricted26),
   value_type: AnalyticsFieldTypeSchema.optional().meta(Unrestricted26),
   format: AnalyticsFormatSpecSchema.optional().meta(Unrestricted26),
-  capabilities: z53.array(AnalyticsDimensionCapabilitySchema).optional().meta(Unrestricted26),
-  compatible_concepts: z53.array(AnalyticsSemanticIdSchema).optional().meta(Unrestricted26),
-  compatible_families: z53.array(AnalyticsQueryFamilySchema).optional().meta(Unrestricted26),
-  analytical_units: z53.array(AnalyticsAnalyticalUnitSchema).optional().meta(Unrestricted26),
+  capabilities: z55.array(AnalyticsDimensionCapabilitySchema).optional().meta(Unrestricted26),
+  compatible_concepts: z55.array(AnalyticsSemanticIdSchema).optional().meta(Unrestricted26),
+  compatible_families: z55.array(AnalyticsQueryFamilySchema).optional().meta(Unrestricted26),
+  analytical_units: z55.array(AnalyticsAnalyticalUnitSchema).optional().meta(Unrestricted26),
   source_scope: AnalyticsSourceScopeSchema.optional().meta(Unrestricted26),
-  example: z53.string().max(2e3).optional().meta(Unrestricted26),
+  example: z55.string().max(2e3).optional().meta(Unrestricted26),
   deprecation: AnalyticsCatalogDeprecationSchema.optional().meta(Unrestricted26)
-}).meta(meta9("AnalyticsAgentCatalogEntry"));
-var AnalyticsCatalogSearchResultSchema = z53.object({
-  catalog_version: z53.string().min(1).max(64).meta(Unrestricted26),
-  query: z53.string().min(1).max(200).meta(Unrestricted26),
-  entries: z53.array(AnalyticsAgentCatalogEntrySchema).max(50).meta(Unrestricted26)
-}).meta(meta9("AnalyticsCatalogSearchResult"));
+}).meta(meta11("AnalyticsAgentCatalogEntry"));
+var AnalyticsCatalogSearchResultSchema = z55.object({
+  catalog_version: z55.string().min(1).max(64).meta(Unrestricted26),
+  query: z55.string().min(1).max(200).meta(Unrestricted26),
+  entries: z55.array(AnalyticsAgentCatalogEntrySchema).max(50).meta(Unrestricted26)
+}).meta(meta11("AnalyticsCatalogSearchResult"));
 
 // scaffold/src/analytics/catalog/in-memory.ts
-import { z as z56 } from "zod";
+import { z as z58 } from "zod";
 
 // scaffold/src/events/models/event-payloads.ts
-import { z as z54 } from "zod";
+import { z as z56 } from "zod";
 var { Unrestricted: Unrestricted27 } = DataClassification;
 var { Transient: Transient19 } = SchemaPersistence;
 var { External: External10 } = SchemaExposure;
-var meta10 = (id14) => ({
+var meta12 = (id14) => ({
   id: id14,
   "x-revturbine-schema-persistence": Transient19,
   "x-revturbine-schema-exposure": External10
 });
-var str = () => z54.string().meta(Unrestricted27);
-var nstr = () => z54.string().nullable().meta(Unrestricted27);
-var onstr = () => z54.string().nullable().optional().meta(Unrestricted27);
-var num = () => z54.number().meta(Unrestricted27);
-var nnum = () => z54.number().nullable().meta(Unrestricted27);
-var bool = () => z54.boolean().meta(Unrestricted27);
-var cents = () => z54.number().int().nonnegative().meta(Unrestricted27);
+var str = () => z56.string().meta(Unrestricted27);
+var nstr = () => z56.string().nullable().meta(Unrestricted27);
+var onstr = () => z56.string().nullable().optional().meta(Unrestricted27);
+var num = () => z56.number().meta(Unrestricted27);
+var nnum = () => z56.number().nullable().meta(Unrestricted27);
+var bool = () => z56.boolean().meta(Unrestricted27);
+var cents = () => z56.number().int().nonnegative().meta(Unrestricted27);
 var controlPlaneBase = {
-  control_plane_source: z54.enum(["system", "workflow"]).meta(Unrestricted27)
+  control_plane_source: z56.enum(["system", "workflow"]).meta(Unrestricted27)
 };
-var ControlPlaneBarePayload = z54.looseObject({ ...controlPlaneBase });
-var PlaybookVersionActionPayload = z54.looseObject({
+var ControlPlaneBarePayload = z56.looseObject({ ...controlPlaneBase });
+var PlaybookVersionActionPayload = z56.looseObject({
   ...controlPlaneBase,
   playbook_version_id: str()
 });
-var EntityActionPayload = z54.looseObject({
+var EntityActionPayload = z56.looseObject({
   ...controlPlaneBase,
   resource: str(),
-  resource_id: z54.string().optional().meta(Unrestricted27)
+  resource_id: z56.string().optional().meta(Unrestricted27)
 });
-var CliCommandPayload = z54.looseObject({
+var CliCommandPayload = z56.looseObject({
   ...controlPlaneBase,
   command: str()
 });
-var WebApiErrorPayload = z54.looseObject({
+var WebApiErrorPayload = z56.looseObject({
   ...controlPlaneBase,
   request_id: str(),
-  status: z54.number().int().meta(Unrestricted27),
-  route: z54.string().optional().meta(Unrestricted27),
-  method: z54.string().optional().meta(Unrestricted27),
-  error_code: z54.string().optional().meta(Unrestricted27)
+  status: z56.number().int().meta(Unrestricted27),
+  route: z56.string().optional().meta(Unrestricted27),
+  method: z56.string().optional().meta(Unrestricted27),
+  error_code: z56.string().optional().meta(Unrestricted27)
 });
-var AreaViewedPayload = z54.looseObject({ area: str() });
-var FeatureGatedPayload = z54.looseObject({
+var AreaViewedPayload = z56.looseObject({ area: str() });
+var FeatureGatedPayload = z56.looseObject({
   pathname: nstr(),
   reason: str()
 });
@@ -13069,36 +13309,36 @@ var placementLifecycleBase = {
    */
   rule_handle: onstr()
 };
-var PlacementLifecyclePayload = z54.looseObject({ ...placementLifecycleBase });
-var PlacementExposedPayload = z54.looseObject({
+var PlacementLifecyclePayload = z56.looseObject({ ...placementLifecycleBase });
+var PlacementExposedPayload = z56.looseObject({
   ...placementLifecycleBase,
-  exposure_basis: z54.string().optional().meta(Unrestricted27)
+  exposure_basis: z56.string().optional().meta(Unrestricted27)
 });
-var PlacementOutcomePayload = z54.looseObject({
+var PlacementOutcomePayload = z56.looseObject({
   ...placementLifecycleBase,
   outcome: str(),
   cta_target: nstr()
 });
-var PlacementInteractionPayload = z54.looseObject({
+var PlacementInteractionPayload = z56.looseObject({
   /** The canonical interaction discriminator (plan 181: TYPE is never a name). */
   interaction_type: str(),
   // ST-1425: optional for legacy producers; free-text labels are not stored.
-  cta_index: z54.number().int().min(0).max(4).nullable().optional().meta(Unrestricted27),
+  cta_index: z56.number().int().min(0).max(4).nullable().optional().meta(Unrestricted27),
   cta_label: onstr(),
   cta_role: onstr(),
-  cta_role_overridden: z54.boolean().nullable().optional().meta(Unrestricted27),
+  cta_role_overridden: z56.boolean().nullable().optional().meta(Unrestricted27),
   cta_target: onstr(),
   placement_id: onstr(),
   payload_id: onstr(),
   decision_id: onstr(),
   user_id: onstr(),
-  action_type: z54.string().optional().meta(Unrestricted27),
-  action_success: z54.boolean().optional().meta(Unrestricted27),
+  action_type: z56.string().optional().meta(Unrestricted27),
+  action_success: z56.boolean().optional().meta(Unrestricted27),
   // Nullable AND optional: the SDK's treatment-interaction path sends an
   // explicit null when the caller supplied no timestamp (plan 228 TASK-4 —
   // the typed emit surface surfaced the mismatch; the wire is the truth).
   interaction_at: onstr(),
-  remind_after_seconds: z54.number().optional().meta(Unrestricted27),
+  remind_after_seconds: z56.number().optional().meta(Unrestricted27),
   /**
    * The `unique_handle` of the placement rule whose treatment the user acted
    * on — `PlacementOutput.rule_id`, the same value the lifecycle lane stamps
@@ -13136,15 +13376,15 @@ var PlacementInteractionPayload = z54.looseObject({
   experiment_id: onstr(),
   variant_key: onstr(),
   /** Same vocabulary as `TreatmentInteractionInputSchema.trigger_source`: the only stamped value is `'gate'`. */
-  trigger_source: z54.enum(["gate"]).nullable().optional().meta(Unrestricted27),
+  trigger_source: z56.enum(["gate"]).nullable().optional().meta(Unrestricted27),
   entitlement_handle: onstr(),
   playbook_version: onstr(),
   /** Segment HANDLES (the analytics join key), as on the presentation row. */
-  segment_handles: z54.array(z54.string().min(1)).optional().meta(Unrestricted27),
+  segment_handles: z56.array(z56.string().min(1)).optional().meta(Unrestricted27),
   account_id: onstr(),
-  metadata: z54.record(z54.string(), z54.unknown()).optional().meta(Unrestricted27)
+  metadata: z56.record(z56.string(), z56.unknown()).optional().meta(Unrestricted27)
 });
-var CheckoutStartedPayload = z54.looseObject({
+var CheckoutStartedPayload = z56.looseObject({
   placement_id: str(),
   payload_id: onstr(),
   decision_id: onstr(),
@@ -13153,9 +13393,9 @@ var CheckoutStartedPayload = z54.looseObject({
   /** `PlacementOutput.rule_id` — the same key the lifecycle and interaction lanes stamp. */
   rule_handle: onstr()
 });
-var GateEvaluatedPayloadSchema = z54.looseObject({
+var GateEvaluatedPayloadSchema = z56.looseObject({
   entitlement_handle: str(),
-  outcome: z54.enum(["allowed", "limited", "denied"]).meta(Unrestricted27),
+  outcome: z56.enum(["allowed", "limited", "denied"]).meta(Unrestricted27),
   gated: bool(),
   reason: nstr(),
   limit: nnum(),
@@ -13176,14 +13416,14 @@ var GateEvaluatedPayloadSchema = z54.looseObject({
    * telemetry at the ingest boundary.
    */
   rule_handle: onstr()
-}).meta(meta10("GateEvaluatedPayload"));
-var GateAttemptedPayload = z54.looseObject({ entitlement_handle: str() });
-var GateAllowedPayload = z54.looseObject({
+}).meta(meta12("GateEvaluatedPayload"));
+var GateAttemptedPayload = z56.looseObject({ entitlement_handle: str() });
+var GateAllowedPayload = z56.looseObject({
   entitlement_handle: str(),
   /** The rule that granted. See `GateEvaluatedPayloadSchema.rule_handle`. */
   rule_handle: onstr()
 });
-var GateDeniedPayload = z54.looseObject({
+var GateDeniedPayload = z56.looseObject({
   entitlement_handle: str(),
   reason: onstr(),
   /**
@@ -13196,12 +13436,12 @@ var GateDeniedPayload = z54.looseObject({
 var slotContextBase = {
   surface_slot_id: nstr(),
   slot_name: nstr(),
-  template_ids: z54.array(z54.string()).nullable().meta(Unrestricted27),
+  template_ids: z56.array(z56.string()).nullable().meta(Unrestricted27),
   template_id: nstr(),
   surface_type: nstr(),
   category: nstr(),
   decision_source: nstr(),
-  reason_codes: z54.array(z54.string()).meta(Unrestricted27),
+  reason_codes: z56.array(z56.string()).meta(Unrestricted27),
   decision_id: nstr(),
   /**
    * The placement rule that won this slot — `PlacementOutput.rule_id`, in
@@ -13229,73 +13469,73 @@ var slotContextBase = {
    */
   route: onstr()
 };
-var SlotLifecyclePayload = z54.looseObject({ ...slotContextBase });
-var SlotErrorPayload = z54.looseObject({
+var SlotLifecyclePayload = z56.looseObject({ ...slotContextBase });
+var SlotErrorPayload = z56.looseObject({
   ...slotContextBase,
-  message: z54.string().optional().meta(Unrestricted27)
+  message: z56.string().optional().meta(Unrestricted27)
 });
-var SegmentMembershipPayload = z54.looseObject({
+var SegmentMembershipPayload = z56.looseObject({
   segment_id: str(),
   user_id: nstr()
 });
-var ExperimentAssignedPayload = z54.looseObject({
-  schema_version: z54.number().int().meta(Unrestricted27),
+var ExperimentAssignedPayload = z56.looseObject({
+  schema_version: z56.number().int().meta(Unrestricted27),
   /** Idempotency key: hash(tenant, handle, version, unit, subject). */
   assignment_id: str(),
   /** Carries the experiment HANDLE (wire vocabulary, spec §8). */
   experiment_id: str(),
-  experiment_version: z54.number().int().meta(Unrestricted27),
+  experiment_version: z56.number().int().meta(Unrestricted27),
   variant_key: str(),
   assignment_unit: AnalyticsAnalyticalUnitSchema.meta(Unrestricted27),
   subject_id: str(),
   assigned_at: str(),
-  provider_handle: z54.string().optional().meta(Unrestricted27),
-  provider_revision: z54.string().optional().meta(Unrestricted27)
+  provider_handle: z56.string().optional().meta(Unrestricted27),
+  provider_revision: z56.string().optional().meta(Unrestricted27)
 });
-var UserContextObservedPayload = z54.looseObject({
+var UserContextObservedPayload = z56.looseObject({
   /** Field NAMES only — never custom values (plan 114 AC-9). */
-  context_fields: z54.array(z54.string()).meta(Unrestricted27)
+  context_fields: z56.array(z56.string()).meta(Unrestricted27)
 });
-var PageViewPayload = z54.looseObject({
-  mode: z54.string().optional().meta(Unrestricted27),
-  runtime_mode: z54.string().optional().meta(Unrestricted27),
-  source: z54.string().optional().meta(Unrestricted27)
+var PageViewPayload = z56.looseObject({
+  mode: z56.string().optional().meta(Unrestricted27),
+  runtime_mode: z56.string().optional().meta(Unrestricted27),
+  source: z56.string().optional().meta(Unrestricted27)
 });
-var SdkInitPayload = z54.looseObject({
-  config_hash_id: z54.string().optional().meta(Unrestricted27),
-  sdk_version: z54.string().optional().meta(Unrestricted27),
-  runtime_mode: z54.string().optional().meta(Unrestricted27),
-  schema_version: z54.string().optional().meta(Unrestricted27),
-  bundle_version: z54.string().optional().meta(Unrestricted27),
-  config_shape: z54.string().optional().meta(Unrestricted27)
+var SdkInitPayload = z56.looseObject({
+  config_hash_id: z56.string().optional().meta(Unrestricted27),
+  sdk_version: z56.string().optional().meta(Unrestricted27),
+  runtime_mode: z56.string().optional().meta(Unrestricted27),
+  schema_version: z56.string().optional().meta(Unrestricted27),
+  bundle_version: z56.string().optional().meta(Unrestricted27),
+  config_shape: z56.string().optional().meta(Unrestricted27)
 });
-var SdkMessagePayload = z54.looseObject({
+var SdkMessagePayload = z56.looseObject({
   message: str(),
-  config_hash_id: z54.string().optional().meta(Unrestricted27),
-  sdk_version: z54.string().optional().meta(Unrestricted27)
+  config_hash_id: z56.string().optional().meta(Unrestricted27),
+  sdk_version: z56.string().optional().meta(Unrestricted27)
 });
-var ResolutionFailurePayload = z54.looseObject({
+var ResolutionFailurePayload = z56.looseObject({
   reason: str(),
   placement_handle: onstr(),
   slot_handle: onstr(),
   surface: onstr(),
   plan_handle: onstr(),
   entitlement_handle: onstr(),
-  message: z54.string().optional().meta(Unrestricted27),
-  config_hash_id: z54.string().optional().meta(Unrestricted27)
+  message: z56.string().optional().meta(Unrestricted27),
+  config_hash_id: z56.string().optional().meta(Unrestricted27)
 });
-var MilestonePayload = z54.looseObject({});
-var AcquisitionMilestonePayload = z54.looseObject({
-  acquisition_source: z54.string().optional().meta(Unrestricted27)
+var MilestonePayload = z56.looseObject({});
+var AcquisitionMilestonePayload = z56.looseObject({
+  acquisition_source: z56.string().optional().meta(Unrestricted27)
 });
-var LifecycleEvidence = z54.looseObject({
-  kind: z54.enum(["provider_fact", "app_fact", "usage_exhaustion"]).meta(Unrestricted27),
+var LifecycleEvidence = z56.looseObject({
+  kind: z56.enum(["provider_fact", "app_fact", "usage_exhaustion"]).meta(Unrestricted27),
   /** The producer-scoped reference to the proving fact (a Stripe event id, an
    * app write id, a metering observation id). Opaque to RevTurbine. */
   ref: str()
 });
-var AccountCreatedPayload = z54.looseObject({
-  acquisition_source: z54.string().optional().meta(Unrestricted27),
+var AccountCreatedPayload = z56.looseObject({
+  acquisition_source: z56.string().optional().meta(Unrestricted27),
   /** The account grain (plan 276 R-2) — never a user id. */
   account_id: onstr(),
   /** When the account came into existence, per the producer. */
@@ -13305,7 +13545,7 @@ var AccountCreatedPayload = z54.looseObject({
   source: onstr(),
   evidence: LifecycleEvidence.nullable().optional()
 });
-var TrialRevisionPayload = z54.looseObject({
+var TrialRevisionPayload = z56.looseObject({
   /** Stable id for the episode this revision belongs to. Conversion links only
    * its OWN episode (plan 276 AC-4), so this is half the identity key. */
   trial_episode_id: str(),
@@ -13313,14 +13553,14 @@ var TrialRevisionPayload = z54.looseObject({
   account_id: str(),
   /** `user` retains a user-subject episode WITHOUT making it an account-wide
    * grant (R-2); `account` is an account-wide grant. */
-  subject_scope: z54.enum(["account", "user"]).meta(Unrestricted27),
+  subject_scope: z56.enum(["account", "user"]).meta(Unrestricted27),
   /** The Playbook trial rule's `unique_handle`, when the episode came from one. */
   rule_handle: onstr(),
   /** The trialed plan's handle, when the episode grants one plan. */
   plan_handle: onstr(),
   /** `free_trial` / `reverse_trial` / anything the tenant runs. Vocabulary only. */
   trial_type: onstr(),
-  revision: z54.enum(["started", "extended", "converted", "reverted", "expired", "revoked"]).meta(Unrestricted27),
+  revision: z56.enum(["started", "extended", "converted", "reverted", "expired", "revoked"]).meta(Unrestricted27),
   /** When the revision took effect, per the proving fact — never the write clock. */
   effective_at: str(),
   /** The declared end. Its passing proves only that the time passed (R-1(c)). */
@@ -13339,23 +13579,23 @@ function isEvidencedAccountCreation(payload) {
   const { account_id, created_at, source, evidence } = parsed.data;
   return Boolean(account_id && created_at && source && evidence);
 }
-var UsageRecordedPayload = z54.looseObject({
-  metered_units: z54.number().nonnegative().meta(Unrestricted27),
-  included_allowance: z54.number().nonnegative().meta(Unrestricted27),
+var UsageRecordedPayload = z56.looseObject({
+  metered_units: z56.number().nonnegative().meta(Unrestricted27),
+  included_allowance: z56.number().nonnegative().meta(Unrestricted27),
   utilization: num()
 });
-var PlanViewedPayload = z54.looseObject({
+var PlanViewedPayload = z56.looseObject({
   plan_handle: str(),
-  entry_tier: z54.boolean().optional().meta(Unrestricted27)
+  entry_tier: z56.boolean().optional().meta(Unrestricted27)
 });
-var PromotionAppliedPayload = z54.looseObject({
+var PromotionAppliedPayload = z56.looseObject({
   promotion_handle: str(),
-  plan_handle: z54.string().optional().meta(Unrestricted27)
+  plan_handle: z56.string().optional().meta(Unrestricted27)
 });
-var PromotionConvertedPayload = z54.looseObject({
+var PromotionConvertedPayload = z56.looseObject({
   promotion_handle: str(),
-  full_price: z54.boolean().optional().meta(Unrestricted27),
-  plan_handle: z54.string().optional().meta(Unrestricted27)
+  full_price: z56.boolean().optional().meta(Unrestricted27),
+  plan_handle: z56.string().optional().meta(Unrestricted27)
 });
 var billingBase = {
   billing_ref: str(),
@@ -13366,47 +13606,47 @@ var subscriptionPricing = {
   amount_cents: cents(),
   currency: str()
 };
-var SubscriptionStartedPayload = z54.looseObject({ ...billingBase, ...subscriptionPricing });
-var SubscriptionRenewedPayload = z54.looseObject({ ...billingBase, ...subscriptionPricing });
-var SubscriptionExpandedPayload = z54.looseObject({
+var SubscriptionStartedPayload = z56.looseObject({ ...billingBase, ...subscriptionPricing });
+var SubscriptionRenewedPayload = z56.looseObject({ ...billingBase, ...subscriptionPricing });
+var SubscriptionExpandedPayload = z56.looseObject({
   ...billingBase,
   ...subscriptionPricing,
-  previous_plan_handle: z54.string().optional().meta(Unrestricted27),
+  previous_plan_handle: z56.string().optional().meta(Unrestricted27),
   /** Signed change against the previous recurring amount. */
-  delta_cents: z54.number().int().optional().meta(Unrestricted27),
+  delta_cents: z56.number().int().optional().meta(Unrestricted27),
   /** True when the expansion was a self-serve plan upgrade (pricing.self_serve_upgrade_rate). */
-  self_serve: z54.boolean().optional().meta(Unrestricted27)
+  self_serve: z56.boolean().optional().meta(Unrestricted27)
 });
-var SubscriptionCanceledPayload = z54.looseObject({
+var SubscriptionCanceledPayload = z56.looseObject({
   ...billingBase,
-  reason: z54.string().optional().meta(Unrestricted27)
+  reason: z56.string().optional().meta(Unrestricted27)
 });
-var TrialStartedPayload = z54.looseObject({
+var TrialStartedPayload = z56.looseObject({
   ...billingBase,
   trial_rule_handle: str(),
   ends_at: str()
 });
-var TrialConvertedPayload = z54.looseObject({
+var TrialConvertedPayload = z56.looseObject({
   ...billingBase,
   ...subscriptionPricing,
   trial_rule_handle: str()
 });
-var TrialExpiredPayload = z54.looseObject({
+var TrialExpiredPayload = z56.looseObject({
   ...billingBase,
   trial_rule_handle: str()
 });
-var PaymentSucceededPayload = z54.looseObject({
+var PaymentSucceededPayload = z56.looseObject({
   billing_ref: str(),
   amount_cents: cents(),
   currency: str(),
-  plan_handle: z54.string().optional().meta(Unrestricted27)
+  plan_handle: z56.string().optional().meta(Unrestricted27)
 });
-var PaymentFailedPayload = z54.looseObject({
+var PaymentFailedPayload = z56.looseObject({
   billing_ref: str(),
   reason: str(),
-  amount_cents: z54.number().int().nonnegative().optional().meta(Unrestricted27),
-  currency: z54.string().optional().meta(Unrestricted27),
-  plan_handle: z54.string().optional().meta(Unrestricted27)
+  amount_cents: z56.number().int().nonnegative().optional().meta(Unrestricted27),
+  currency: z56.string().optional().meta(Unrestricted27),
+  plan_handle: z56.string().optional().meta(Unrestricted27)
 });
 var BILLING_OCCURRENCE_IDENTITY = {
   [LEGACY_BILLING_OCCURRENCE_IDENTITY_VERSION]: {
@@ -13590,43 +13830,43 @@ function boundBillingProfileKinds() {
 }
 
 // scaffold/src/events/models/taxonomy.ts
-import { z as z55 } from "zod";
+import { z as z57 } from "zod";
 var { Unrestricted: Unrestricted28 } = DataClassification;
 var { Transient: Transient20 } = SchemaPersistence;
 var { External: External11 } = SchemaExposure;
-var EventSurfaceSchema = z55.enum(["sdk_client", "sdk_server", "control_plane", "webhook_derived"]).meta({
+var EventSurfaceSchema = z57.enum(["sdk_client", "sdk_server", "control_plane", "webhook_derived"]).meta({
   id: "EventSurface",
   "x-revturbine-schema-persistence": Transient20,
   "x-revturbine-schema-exposure": External11
 });
-var EventStabilitySchema = z55.enum(["stable", "internal", "deprecated"]).meta({
+var EventStabilitySchema = z57.enum(["stable", "internal", "deprecated"]).meta({
   id: "EventStability",
   "x-revturbine-schema-persistence": Transient20,
   "x-revturbine-schema-exposure": External11
 });
-var EventTaxonomyEntrySchema = z55.object({
-  name: z55.string().regex(/^[a-z][a-z0-9_]*$/).meta(Unrestricted28),
+var EventTaxonomyEntrySchema = z57.object({
+  name: z57.string().regex(/^[a-z][a-z0-9_]*$/).meta(Unrestricted28),
   surface: EventSurfaceSchema.meta(Unrestricted28),
-  purpose: z55.string().min(1).max(300).meta(Unrestricted28),
+  purpose: z57.string().min(1).max(300).meta(Unrestricted28),
   stability: EventStabilitySchema.meta(Unrestricted28)
 }).meta({
   id: "EventTaxonomyEntry",
   "x-revturbine-schema-persistence": Transient20,
   "x-revturbine-schema-exposure": External11
 });
-var EventPrefixFamilySchema = z55.object({
-  prefix: z55.string().regex(/^[a-z][a-z0-9_]*_$/).meta(Unrestricted28),
+var EventPrefixFamilySchema = z57.object({
+  prefix: z57.string().regex(/^[a-z][a-z0-9_]*_$/).meta(Unrestricted28),
   surface: EventSurfaceSchema.meta(Unrestricted28),
-  purpose: z55.string().min(1).max(300).meta(Unrestricted28)
+  purpose: z57.string().min(1).max(300).meta(Unrestricted28)
 }).meta({
   id: "EventPrefixFamily",
   "x-revturbine-schema-persistence": Transient20,
   "x-revturbine-schema-exposure": External11
 });
-var EventTaxonomySchema = z55.object({
-  version: z55.number().int().min(1).meta(Unrestricted28),
-  events: z55.array(EventTaxonomyEntrySchema).min(1).meta(Unrestricted28),
-  prefix_families: z55.array(EventPrefixFamilySchema).meta(Unrestricted28)
+var EventTaxonomySchema = z57.object({
+  version: z57.number().int().min(1).meta(Unrestricted28),
+  events: z57.array(EventTaxonomyEntrySchema).min(1).meta(Unrestricted28),
+  prefix_families: z57.array(EventPrefixFamilySchema).meta(Unrestricted28)
 }).meta({
   id: "EventTaxonomy",
   "x-revturbine-schema-persistence": Transient20,
@@ -13860,7 +14100,7 @@ var byId = (items) => [...items].sort((a, b) => a.id.localeCompare(b.id, "en"));
 var PLATFORM_EVENT_NAMES = new Set(PLATFORM_EMITTED_EVENT_NAMES);
 var PLATFORM_PAYLOAD_FIELDS = new Set(
   Object.values(EVENT_PAYLOAD_CONTRACTS).flatMap(
-    (contract2) => contract2.schema instanceof z56.ZodObject ? Object.keys(contract2.schema.shape) : []
+    (contract2) => contract2.schema instanceof z58.ZodObject ? Object.keys(contract2.schema.shape) : []
   )
 );
 function createInMemoryAnalyticsCatalog(data) {
@@ -13894,106 +14134,106 @@ function createInMemoryAnalyticsCatalog(data) {
   const concepts = indexUnique(catalog.concepts, "concept");
   const dimensions2 = indexUnique(catalog.dimensions, "dimension");
   const metrics = indexUnique(catalog.metrics, "metric");
-  for (const concept of catalog.concepts) {
-    for (const dim of concept.dimensions) {
-      if (!dimensions2.has(dim)) problems.push(`concept ${concept.id} references undeclared dimension: ${dim}`);
+  for (const concept2 of catalog.concepts) {
+    for (const dim of concept2.dimensions) {
+      if (!dimensions2.has(dim)) problems.push(`concept ${concept2.id} references undeclared dimension: ${dim}`);
     }
-    for (const metric of concept.metrics) {
-      if (!metrics.has(metric)) problems.push(`concept ${concept.id} references undeclared metric: ${metric}`);
+    for (const metric2 of concept2.metrics) {
+      if (!metrics.has(metric2)) problems.push(`concept ${concept2.id} references undeclared metric: ${metric2}`);
     }
-    if (!concept.dimensions.includes(concept.primary_time_dimension)) {
-      problems.push(`concept ${concept.id} primary_time_dimension is not among its dimensions: ${concept.primary_time_dimension}`);
+    if (!concept2.dimensions.includes(concept2.primary_time_dimension)) {
+      problems.push(`concept ${concept2.id} primary_time_dimension is not among its dimensions: ${concept2.primary_time_dimension}`);
     }
-    if (concept.coverage_metric && !metrics.has(concept.coverage_metric)) {
-      problems.push(`concept ${concept.id} references undeclared coverage_metric: ${concept.coverage_metric}`);
+    if (concept2.coverage_metric && !metrics.has(concept2.coverage_metric)) {
+      problems.push(`concept ${concept2.id} references undeclared coverage_metric: ${concept2.coverage_metric}`);
     }
-    if (concept.dimension_groundings) {
-      const grounded = new Set(Object.keys(concept.dimension_groundings));
-      for (const dim of concept.dimensions) {
-        if (dim === concept.primary_time_dimension) continue;
-        if (!grounded.has(dim)) problems.push(`concept ${concept.id} declares dimension_groundings but leaves dimension ungrounded: ${dim}`);
+    if (concept2.dimension_groundings) {
+      const grounded = new Set(Object.keys(concept2.dimension_groundings));
+      for (const dim of concept2.dimensions) {
+        if (dim === concept2.primary_time_dimension) continue;
+        if (!grounded.has(dim)) problems.push(`concept ${concept2.id} declares dimension_groundings but leaves dimension ungrounded: ${dim}`);
       }
-      for (const [dim, grounding] of Object.entries(concept.dimension_groundings)) {
-        if (!concept.dimensions.includes(dim)) {
-          problems.push(`concept ${concept.id} grounds a dimension it does not declare: ${dim}`);
+      for (const [dim, grounding] of Object.entries(concept2.dimension_groundings)) {
+        if (!concept2.dimensions.includes(dim)) {
+          problems.push(`concept ${concept2.id} grounds a dimension it does not declare: ${dim}`);
         }
         if (grounding.kind === "stamped" && grounding.source.startsWith("payload:")) {
           const fieldName = grounding.source.slice("payload:".length);
           if (!PLATFORM_PAYLOAD_FIELDS.has(fieldName)) {
-            problems.push(`concept ${concept.id} grounds ${dim} in payload field '${fieldName}', which no platform event contract declares`);
+            problems.push(`concept ${concept2.id} grounds ${dim} in payload field '${fieldName}', which no platform event contract declares`);
           }
         }
       }
     }
-    const structural = AnalyticsCatalogConceptValidatedSchema.safeParse(concept);
+    const structural = AnalyticsCatalogConceptValidatedSchema.safeParse(concept2);
     if (!structural.success) {
       for (const issue3 of structural.error.issues) {
-        problems.push(`concept ${concept.id} failed structural validation at ${issue3.path.join(".") || "(root)"}: ${issue3.message}`);
+        problems.push(`concept ${concept2.id} failed structural validation at ${issue3.path.join(".") || "(root)"}: ${issue3.message}`);
       }
     }
   }
-  for (const concept of catalog.concepts) {
-    const conceptMetrics = concept.metrics.flatMap((id14) => metrics.get(id14) ?? []);
+  for (const concept2 of catalog.concepts) {
+    const conceptMetrics = concept2.metrics.flatMap((id14) => metrics.get(id14) ?? []);
     if (conceptMetrics.length === 0) continue;
-    const allUnavailable = conceptMetrics.every((metric) => metric.catalog_status === "unavailable");
+    const allUnavailable = conceptMetrics.every((metric2) => metric2.catalog_status === "unavailable");
     if (allUnavailable) {
-      if (concept.fact_kind !== void 0) {
+      if (concept2.fact_kind !== void 0) {
         problems.push(
-          `concept ${concept.id} declares fact_kind but every one of its metrics is catalog_status='unavailable' \u2014 declare sources with kind='unavailable' and the blocker instead`
+          `concept ${concept2.id} declares fact_kind but every one of its metrics is catalog_status='unavailable' \u2014 declare sources with kind='unavailable' and the blocker instead`
         );
       }
       continue;
     }
-    if (concept.fact_kind === void 0) {
+    if (concept2.fact_kind === void 0) {
       problems.push(
-        `concept ${concept.id} serves at least one available metric but declares no fact_kind (D-9: the concept IS the fact table)`
+        `concept ${concept2.id} serves at least one available metric but declares no fact_kind (D-9: the concept IS the fact table)`
       );
     }
-    if ((concept.measures?.length ?? 0) === 0) {
+    if ((concept2.measures?.length ?? 0) === 0) {
       problems.push(
-        `concept ${concept.id} serves at least one available metric but declares no stored measure`
+        `concept ${concept2.id} serves at least one available metric but declares no stored measure`
       );
     }
   }
-  for (const metric of catalog.metrics) {
-    const derivation = metric.derivation;
+  for (const metric2 of catalog.metrics) {
+    const derivation = metric2.derivation;
     if (!derivation) {
-      problems.push(`metric ${metric.id} does not declare derivation (ingested events it is computed from)`);
+      problems.push(`metric ${metric2.id} does not declare derivation (ingested events it is computed from)`);
       continue;
     }
     const inputCount = derivation.ingested_events.length + (derivation.ingested_datasources?.length ?? 0);
-    if (metric.catalog_status === "unavailable") {
+    if (metric2.catalog_status === "unavailable") {
       if (inputCount > 0) {
-        problems.push(`metric ${metric.id} is catalog_status='unavailable' but names ${inputCount} input(s)`);
+        problems.push(`metric ${metric2.id} is catalog_status='unavailable' but names ${inputCount} input(s)`);
       }
       if (derivation.input_origin !== "none") {
-        problems.push(`metric ${metric.id} is catalog_status='unavailable' but claims input_origin='${derivation.input_origin}'`);
+        problems.push(`metric ${metric2.id} is catalog_status='unavailable' but claims input_origin='${derivation.input_origin}'`);
       }
       if (!derivation.note?.trim()) {
-        problems.push(`metric ${metric.id} is catalog_status='unavailable' without a note naming the blocker`);
+        problems.push(`metric ${metric2.id} is catalog_status='unavailable' without a note naming the blocker`);
       }
       continue;
     }
-    if (!metric.layer) {
-      problems.push(`metric ${metric.id} does not declare layer (primitive | derived)`);
+    if (!metric2.layer) {
+      problems.push(`metric ${metric2.id} does not declare layer (primitive | derived)`);
     }
     if (inputCount === 0) {
-      problems.push(`metric ${metric.id} is catalog_status='${metric.catalog_status ?? "unset"}' but names no ingested event or datasource`);
+      problems.push(`metric ${metric2.id} is catalog_status='${metric2.catalog_status ?? "unset"}' but names no ingested event or datasource`);
     }
     if (derivation.input_origin === "none") {
-      problems.push(`metric ${metric.id} claims input_origin='none' without catalog_status='unavailable'`);
+      problems.push(`metric ${metric2.id} claims input_origin='none' without catalog_status='unavailable'`);
     }
     if (derivation.input_origin === "platform") {
       for (const eventName of derivation.ingested_events) {
         if (!PLATFORM_EVENT_NAMES.has(eventName)) {
-          problems.push(`metric ${metric.id} reads platform event '${eventName}', which the event taxonomy does not declare`);
+          problems.push(`metric ${metric2.id} reads platform event '${eventName}', which the event taxonomy does not declare`);
         }
       }
     }
     if (derivation.carried_by) {
       const seenPipes = /* @__PURE__ */ new Set();
       for (const pipe of derivation.carried_by) {
-        if (seenPipes.has(pipe)) problems.push(`metric ${metric.id} declares duplicate carrying pipe: ${pipe}`);
+        if (seenPipes.has(pipe)) problems.push(`metric ${metric2.id} declares duplicate carrying pipe: ${pipe}`);
         seenPipes.add(pipe);
       }
     }
@@ -14003,23 +14243,23 @@ function createInMemoryAnalyticsCatalog(data) {
 - ${[...problems].sort().join("\n- ")}`);
   }
   const bySource = /* @__PURE__ */ new Map();
-  for (const metric of catalog.metrics) {
-    const derivation = metric.derivation;
+  for (const metric2 of catalog.metrics) {
+    const derivation = metric2.derivation;
     if (!derivation) continue;
     const sources = [...derivation.ingested_events, ...derivation.ingested_datasources ?? []];
     for (const source of sources) {
       const existing = bySource.get(source);
-      if (existing) existing.push(metric);
-      else bySource.set(source, [metric]);
+      if (existing) existing.push(metric2);
+      else bySource.set(source, [metric2]);
     }
   }
   for (const list of bySource.values()) list.sort((a, b) => a.id.localeCompare(b.id, "en"));
   const byPipe = /* @__PURE__ */ new Map();
-  for (const metric of catalog.metrics) {
-    for (const pipe of metric.derivation?.carried_by ?? []) {
+  for (const metric2 of catalog.metrics) {
+    for (const pipe of metric2.derivation?.carried_by ?? []) {
       const existing = byPipe.get(pipe);
-      if (existing) existing.push(metric);
-      else byPipe.set(pipe, [metric]);
+      if (existing) existing.push(metric2);
+      else byPipe.set(pipe, [metric2]);
     }
   }
   for (const list of byPipe.values()) list.sort((a, b) => a.id.localeCompare(b.id, "en"));
@@ -14062,52 +14302,52 @@ function buildAgentCatalogProjection(catalog) {
   const concepts = catalog.listConcepts();
   const conceptsUsing = (predicate) => concepts.filter(predicate).map((c) => c.id);
   const entries = [];
-  for (const concept of concepts) {
+  for (const concept2 of concepts) {
     entries.push({
-      id: concept.id,
+      id: concept2.id,
       kind: "concept",
-      label: concept.label,
-      description: concept.description ?? concept.label,
-      when_to_use: concept.when_to_use,
-      do_not_use_for: concept.do_not_use_for,
-      compatible_families: concept.query_families,
-      analytical_units: concept.analytical_units,
-      source_scope: concept.source_scope,
-      deprecation: concept.deprecation,
+      label: concept2.label,
+      description: concept2.description ?? concept2.label,
+      when_to_use: concept2.when_to_use,
+      do_not_use_for: concept2.do_not_use_for,
+      compatible_families: concept2.query_families,
+      analytical_units: concept2.analytical_units,
+      source_scope: concept2.source_scope,
+      deprecation: concept2.deprecation,
       example: JSON.stringify({
-        concept: concept.id,
-        family: concept.query_families[0],
-        metrics: [concept.metrics[0]]
+        concept: concept2.id,
+        family: concept2.query_families[0],
+        metrics: [concept2.metrics[0]]
       })
     });
   }
-  for (const dimension2 of catalog.listDimensions()) {
+  for (const dimension3 of catalog.listDimensions()) {
     entries.push({
-      id: dimension2.id,
+      id: dimension3.id,
       kind: "dimension",
-      label: dimension2.label,
-      description: dimension2.description ?? dimension2.label,
-      when_to_use: dimension2.when_to_use,
-      do_not_use_for: dimension2.do_not_use_for,
-      value_type: DIMENSION_VALUE_TYPE[dimension2.type],
-      capabilities: dimension2.capabilities,
-      compatible_concepts: conceptsUsing((c) => c.dimensions.includes(dimension2.id)),
-      deprecation: dimension2.deprecation
+      label: dimension3.label,
+      description: dimension3.description ?? dimension3.label,
+      when_to_use: dimension3.when_to_use,
+      do_not_use_for: dimension3.do_not_use_for,
+      value_type: DIMENSION_VALUE_TYPE[dimension3.type],
+      capabilities: dimension3.capabilities,
+      compatible_concepts: conceptsUsing((c) => c.dimensions.includes(dimension3.id)),
+      deprecation: dimension3.deprecation
     });
   }
-  for (const metric of catalog.listMetrics()) {
+  for (const metric2 of catalog.listMetrics()) {
     entries.push({
-      id: metric.id,
+      id: metric2.id,
       kind: "metric",
-      label: metric.label,
-      description: metric.description ?? metric.label,
-      when_to_use: metric.when_to_use,
-      do_not_use_for: metric.do_not_use_for,
-      value_type: metric.value_type,
-      format: metric.format,
-      source_scope: metric.source_scope,
-      compatible_concepts: conceptsUsing((c) => c.metrics.includes(metric.id)),
-      deprecation: metric.deprecation
+      label: metric2.label,
+      description: metric2.description ?? metric2.label,
+      when_to_use: metric2.when_to_use,
+      do_not_use_for: metric2.do_not_use_for,
+      value_type: metric2.value_type,
+      format: metric2.format,
+      source_scope: metric2.source_scope,
+      compatible_concepts: conceptsUsing((c) => c.metrics.includes(metric2.id)),
+      deprecation: metric2.deprecation
     });
   }
   const familiesInUse = [...new Set(concepts.flatMap((c) => c.query_families))].sort();
@@ -14167,6 +14407,100 @@ var accountsPayingMetric = declaredTarget(
   "RM-0269 TASK-35/43 must serve matched distinct account stock with native-currency and coverage conformance.",
   "account_matched"
 );
+
+// scaffold/src/analytics/catalog/entries/signup-cohort.ts
+var SIGNUP_COHORT_CONCEPT_ID = "customer.signup_cohort_v1";
+var MONETIZATION_REACHED_CONCEPT_ID = "customer.monetization_reached_v1";
+var SIGNUP_COHORT_BINDING_BLOCKER = "These measurements require verified sign-up history and billing data for the selected environment.";
+var dimension2 = (id14, label) => ({
+  id: id14,
+  label,
+  type: "string",
+  description: "Canonical bounded snapshot field; historical scope is pinned by the result.",
+  operators: ["eq", "in", "not_in"],
+  control: "multi_select",
+  capabilities: ["filter", "group", "split"],
+  cardinality: "low",
+  classification: "unrestricted",
+  exclude_from_segment_picker: true
+});
+var SIGNUP_COHORT_DIMENSIONS = [
+  dimension2("signup_cohort.period", "Signup cohort"),
+  dimension2("signup_cohort.measure", "Cohort measure"),
+  dimension2("signup_cohort.status", "Cohort observation status"),
+  dimension2("monetization_reached.stage", "Stage ever reached"),
+  dimension2("monetization_reached.status", "Stage source status")
+];
+var metric = (id14, label, ratio = false) => ({
+  id: id14,
+  label,
+  value_type: ratio ? "percent" : "number",
+  source_scope: "total",
+  preferred_analysis_unit: "account",
+  statistical_type: ratio ? "ratio" : "count",
+  aggregation_semantics: "non_additive",
+  direction: "neutral",
+  layer: "derived",
+  catalog_status: "unavailable",
+  ...ratio ? { numerator_metric: "signup_cohort.numerator", denominator_metric: "signup_cohort.denominator" } : {},
+  derivation: {
+    carried_by: [],
+    input_origin: "none",
+    ingested_events: [],
+    note: `Uses independently verified account activity and billing history. ${SIGNUP_COHORT_BINDING_BLOCKER}`
+  },
+  do_not_use_for: "Ordered funnel conversion, paying-start logo survival, summed cohort/stage counts, or inferred signup from identity presence."
+});
+var SIGNUP_COHORT_METRICS = [
+  metric("signup_cohort.numerator", "Cohort qualifying accounts"),
+  metric("signup_cohort.denominator", "Cohort eligible accounts"),
+  metric("signup_cohort.rate", "Cohort qualified rate", true),
+  metric("monetization_reached.accounts", "Accounts that ever reached stage"),
+  metric("monetization_reached.observed_accounts", "Recorded accounts with trusted stage evidence")
+];
+var concept = (id14, label, dimensions2, metrics, family) => ({
+  id: id14,
+  version: 1,
+  label,
+  description: family === "signup_cohort" ? "Fixed emitted signup accounts, same-period and 30/90-day first-paid conversion, and calendar-age billing recurrence. Counts and readiness retain their own compatible population." : "Six independent ever-reached account flags. Paid is ever positive recurring stock; expanded is ever an expansion movement. No preceding-stage denominator.",
+  grain: ["tenant", "account", "period"],
+  analytical_units: ["account"],
+  primary_time_dimension: "time.occurred_at",
+  historical_mode: "as_of_event",
+  dimensions: ["time.occurred_at", ...dimensions2],
+  dimension_groundings: Object.fromEntries(dimensions2.map((id15) => [id15, {
+    kind: "stamped",
+    source: `column:${id15}`,
+    anchor: "cohort_entry",
+    catalog_status: "unavailable",
+    blocker: SIGNUP_COHORT_BINDING_BLOCKER
+  }])),
+  metrics,
+  query_families: ["table"],
+  source_scope: "total",
+  sources: [{ kind: "unavailable", ref: family === "signup_cohort" ? "deriveSignupCohort" : "deriveMonetizationReached", blocker: SIGNUP_COHORT_BINDING_BLOCKER }],
+  oracle_family: { family },
+  policy_dependencies: [
+    { kind: "mrr", stamped: false, blocker: SIGNUP_COHORT_BINDING_BLOCKER },
+    { kind: "lifecycle", stamped: false, blocker: SIGNUP_COHORT_BINDING_BLOCKER }
+  ]
+});
+var SIGNUP_COHORT_CONCEPTS = [
+  concept(
+    SIGNUP_COHORT_CONCEPT_ID,
+    "Emitted signup cohort",
+    ["signup_cohort.period", "signup_cohort.measure", "signup_cohort.status"],
+    ["signup_cohort.numerator", "signup_cohort.denominator", "signup_cohort.rate"],
+    "signup_cohort"
+  ),
+  concept(
+    MONETIZATION_REACHED_CONCEPT_ID,
+    "Accounts that ever reached each stage",
+    ["monetization_reached.stage", "monetization_reached.status"],
+    ["monetization_reached.accounts", "monetization_reached.observed_accounts"],
+    "monetization_reached"
+  )
+];
 
 // scaffold/src/analytics/catalog/entries/metrics/revenue/arr.ts
 var revenueArrMetric = {
@@ -14910,6 +15244,11 @@ var asOfDay = (currency8) => ({
 });
 var PLATFORM_DEFAULT_METRIC_SEMANTICS = daily30(NOT_MONETARY);
 var METRIC_SEMANTICS = {
+  "signup_cohort.numerator": monthly12(NOT_MONETARY),
+  "signup_cohort.denominator": monthly12(NOT_MONETARY),
+  "signup_cohort.rate": monthly12(NOT_MONETARY),
+  "monetization_reached.accounts": asOfDay(NOT_MONETARY),
+  "monetization_reached.observed_accounts": asOfDay(NOT_MONETARY),
   "account.addons": asOfDay(NOT_MONETARY),
   "account.cancel_scheduled": asOfDay(NOT_MONETARY),
   "account.closest_to_limit": asOfDay(NOT_MONETARY),
@@ -17581,6 +17920,7 @@ var revenueAccountMrrDeltaMetric = {
 
 // scaffold/src/analytics/catalog/entries/index.ts
 var DIMENSION_ENTRIES = [
+  ...SIGNUP_COHORT_DIMENSIONS,
   timelineSourceDimension,
   timeOccurredAtDimension,
   commercialVariationDimension,
@@ -17638,6 +17978,7 @@ var DIMENSION_ENTRIES = [
   entitlementOutcomeDimension
 ];
 var AUTHORED_METRIC_ENTRIES = [
+  ...SIGNUP_COHORT_METRICS,
   accountsPayingMetric,
   revenueArrMetric,
   revenueArpaMetric,
@@ -17819,6 +18160,7 @@ var AUTHORED_METRIC_ENTRIES = [
 ];
 var METRIC_ENTRIES = declareMetricSemantics(AUTHORED_METRIC_ENTRIES);
 var CONCEPT_ENTRIES = [
+  ...SIGNUP_COHORT_CONCEPTS,
   growthLifecycleConcept,
   growthFunnelConcept,
   growthTrialConversionConcept,
@@ -17901,8 +18243,8 @@ function createFixtureAnalyticsCatalog() {
 }
 
 // scaffold/src/analytics/catalog/metric-slice-matrix.ts
-function metricSliceStatus(concept, metricId, dimensionId) {
-  const grounding = concept.dimension_groundings?.[dimensionId];
+function metricSliceStatus(concept2, metricId, dimensionId) {
+  const grounding = concept2.dimension_groundings?.[dimensionId];
   if (!grounding) return void 0;
   if (grounding.catalog_status === "unavailable") return { status: "unavailable", blocker: grounding.blocker };
   if (grounding.served_metrics !== void 0 && !grounding.served_metrics.includes(metricId)) {
@@ -17912,8 +18254,8 @@ function metricSliceStatus(concept, metricId, dimensionId) {
 }
 
 // scaffold/src/analytics/catalog/metric-graph.ts
-function inputsOf(metric) {
-  return [metric.numerator_metric, metric.denominator_metric].filter((input) => typeof input === "string");
+function inputsOf(metric2) {
+  return [metric2.numerator_metric, metric2.denominator_metric].filter((input) => typeof input === "string");
 }
 function closure(start, edges) {
   const seen = /* @__PURE__ */ new Set();
@@ -17927,16 +18269,16 @@ function closure(start, edges) {
   return [...seen].sort();
 }
 function createMetricGraph(metrics) {
-  const ids = new Set(metrics.map((metric) => metric.id));
+  const ids = new Set(metrics.map((metric2) => metric2.id));
   const upstream = /* @__PURE__ */ new Map();
   const downstream = /* @__PURE__ */ new Map();
-  for (const metric of metrics) {
-    const inputs = inputsOf(metric);
+  for (const metric2 of metrics) {
+    const inputs = inputsOf(metric2);
     for (const input of inputs) {
-      if (!ids.has(input)) throw new Error(`metric ${metric.id} is composed from ${input}, which is not a catalog metric`);
-      downstream.set(input, [...downstream.get(input) ?? [], metric.id]);
+      if (!ids.has(input)) throw new Error(`metric ${metric2.id} is composed from ${input}, which is not a catalog metric`);
+      downstream.set(input, [...downstream.get(input) ?? [], metric2.id]);
     }
-    upstream.set(metric.id, inputs);
+    upstream.set(metric2.id, inputs);
   }
   const known = (id14) => {
     if (!ids.has(id14)) throw new Error(`${id14} is not a catalog metric`);
@@ -17956,13 +18298,13 @@ function canonical(value) {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   if (value !== null && typeof value === "object") {
     const entries = Object.entries(value).filter(([, entry]) => entry !== void 0).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
-    return `{${entries.map(([key4, entry]) => `${JSON.stringify(key4)}:${canonical(entry)}`).join(",")}}`;
+    return `{${entries.map(([key6, entry]) => `${JSON.stringify(key6)}:${canonical(entry)}`).join(",")}}`;
   }
   return JSON.stringify(value);
 }
 function catalogMetricImpact(before, after2) {
-  const beforeById = new Map(before.map((metric) => [metric.id, metric]));
-  const afterById = new Map(after2.map((metric) => [metric.id, metric]));
+  const beforeById = new Map(before.map((metric2) => [metric2.id, metric2]));
+  const afterById = new Map(after2.map((metric2) => [metric2.id, metric2]));
   const beforeGraph = createMetricGraph(before);
   const afterGraph = createMetricGraph(after2);
   const changes = [];
@@ -18010,27 +18352,27 @@ function renderMetricImpact(impact, maxRows = 200) {
 // scaffold/src/analytics/catalog/metric-availability.ts
 function buildIndex(catalog) {
   const index = /* @__PURE__ */ new Map();
-  for (const metric of catalog.metrics) {
-    const label = metric.label;
+  for (const metric2 of catalog.metrics) {
+    const label = metric2.label;
     const readiness = {
-      ...metric.first_valid_date === void 0 ? {} : { first_valid_date: metric.first_valid_date },
-      ...metric.release_condition === void 0 ? {} : { release_condition: metric.release_condition }
+      ...metric2.first_valid_date === void 0 ? {} : { first_valid_date: metric2.first_valid_date },
+      ...metric2.release_condition === void 0 ? {} : { release_condition: metric2.release_condition }
     };
-    const servable = metric.catalog_status !== void 0 && metric.catalog_status !== "unavailable";
-    if (servable && metric.layer !== void 0) {
-      const kind = metric.layer === "derived" ? "derived" : "observed";
-      index.set(metric.id, { status: "available", id: metric.id, label, kind, ...readiness });
+    const servable = metric2.catalog_status !== void 0 && metric2.catalog_status !== "unavailable";
+    if (servable && metric2.layer !== void 0) {
+      const kind = metric2.layer === "derived" ? "derived" : "observed";
+      index.set(metric2.id, { status: "available", id: metric2.id, label, kind, ...readiness });
       continue;
     }
-    index.set(metric.id, {
+    index.set(metric2.id, {
       status: "unavailable",
-      id: metric.id,
+      id: metric2.id,
       label,
       ...readiness,
       // The catalog's own note is the honest explanation; a generic "no data"
       // string would discard the one piece of information that tells a reader
       // what would have to change.
-      reason: metric.derivation?.note ?? "The catalog marks this metric unavailable."
+      reason: metric2.derivation?.note ?? "The catalog marks this metric unavailable."
     });
   }
   return index;
@@ -18147,7 +18489,7 @@ function timeDimensionFor(query, catalog) {
   return query.time?.dimension ?? catalog.getConcept(query.concept)?.primary_time_dimension ?? "time.occurred_at";
 }
 function defaultRenderForQuery(query, catalog) {
-  const concept = catalog.getConcept(query.concept);
+  const concept2 = catalog.getConcept(query.concept);
   switch (query.family) {
     case "scalar":
       return {
@@ -18186,7 +18528,7 @@ function defaultRenderForQuery(query, catalog) {
     case "table":
       return { type: "table", columns: [...query.group_by ?? [], ...query.metrics] };
     case "timeline": {
-      const eventType = query.group_by?.[0] ?? concept?.dimensions.find((id14) => catalog.getDimension(id14)?.type === "enum") ?? timeDimensionFor(query, catalog);
+      const eventType = query.group_by?.[0] ?? concept2?.dimensions.find((id14) => catalog.getDimension(id14)?.type === "enum") ?? timeDimensionFor(query, catalog);
       return {
         type: "timeline",
         timestamp: timeDimensionFor(query, catalog),
@@ -18263,8 +18605,8 @@ function analyticsDeprecationWarnings(view, catalog) {
 function validateAnalyticsQuery(query, catalog, basePath, options = {}) {
   if (options.resolveLegacyStockConcept !== false) query = normalizeAnalyticsQueryConcept(query, catalog);
   const issues = [];
-  const concept = catalog.getConcept(query.concept);
-  if (!concept) {
+  const concept2 = catalog.getConcept(query.concept);
+  if (!concept2) {
     issues.push(issue(
       "UNKNOWN_CONCEPT",
       `${basePath}/concept`,
@@ -18276,62 +18618,62 @@ function validateAnalyticsQuery(query, catalog, basePath, options = {}) {
     ));
     return issues;
   }
-  if (!concept.query_families.includes(query.family)) {
+  if (!concept2.query_families.includes(query.family)) {
     issues.push(issue(
       "FAMILY_NOT_SUPPORTED",
       `${basePath}/family`,
-      `Concept ${concept.id} does not support the ${query.family} family.`,
+      `Concept ${concept2.id} does not support the ${query.family} family.`,
       {
         actual: query.family,
-        allowed: concept.query_families,
-        suggested_patch: [{ op: "replace", path: `${basePath}/family`, value: concept.query_families[0] }]
+        allowed: concept2.query_families,
+        suggested_patch: [{ op: "replace", path: `${basePath}/family`, value: concept2.query_families[0] }]
       }
     ));
   }
-  query.metrics.forEach((metric, i) => {
-    if (!catalog.getMetric(metric)) {
+  query.metrics.forEach((metric2, i) => {
+    if (!catalog.getMetric(metric2)) {
       issues.push(issue(
         "UNKNOWN_METRIC",
         `${basePath}/metrics/${i}`,
-        `Metric ${metric} is not in the catalog.`,
+        `Metric ${metric2} is not in the catalog.`,
         {
-          actual: metric,
+          actual: metric2,
           suggested_patch: [{ op: "remove", path: `${basePath}/metrics/${i}` }]
         }
       ));
-    } else if (!concept.metrics.includes(metric)) {
+    } else if (!concept2.metrics.includes(metric2)) {
       issues.push(issue(
         "METRIC_NOT_IN_CONCEPT",
         `${basePath}/metrics/${i}`,
-        `Metric ${metric} is not available on concept ${concept.id}.`,
+        `Metric ${metric2} is not available on concept ${concept2.id}.`,
         {
-          actual: metric,
-          allowed: concept.metrics,
+          actual: metric2,
+          allowed: concept2.metrics,
           suggested_patch: [{ op: "remove", path: `${basePath}/metrics/${i}` }]
         }
       ));
     }
   });
   (query.group_by ?? []).forEach((dim, i) => {
-    const dimension2 = catalog.getDimension(dim);
-    if (!dimension2) {
+    const dimension3 = catalog.getDimension(dim);
+    if (!dimension3) {
       issues.push(issue(
         "UNKNOWN_DIMENSION",
         `${basePath}/group_by/${i}`,
         `Dimension ${dim} is not in the catalog.`,
         { actual: dim }
       ));
-    } else if (!concept.dimensions.includes(dim)) {
+    } else if (!concept2.dimensions.includes(dim)) {
       issues.push(issue(
         "DIMENSION_NOT_IN_CONCEPT",
         `${basePath}/group_by/${i}`,
-        `Dimension ${dim} is not available on concept ${concept.id}.`,
+        `Dimension ${dim} is not available on concept ${concept2.id}.`,
         {
           actual: dim,
-          allowed: concept.dimensions
+          allowed: concept2.dimensions
         }
       ));
-    } else if (!dimension2.capabilities.includes("group")) {
+    } else if (!dimension3.capabilities.includes("group")) {
       issues.push(issue(
         "DIMENSION_NOT_GROUPABLE",
         `${basePath}/group_by/${i}`,
@@ -18340,15 +18682,15 @@ function validateAnalyticsQuery(query, catalog, basePath, options = {}) {
       ));
     }
   });
-  if (query.time && query.time.dimension !== concept.primary_time_dimension) {
+  if (query.time && query.time.dimension !== concept2.primary_time_dimension) {
     issues.push(issue(
       "TIME_DIMENSION_INVALID",
       `${basePath}/time/dimension`,
-      `Concept ${concept.id} buckets time by ${concept.primary_time_dimension}.`,
+      `Concept ${concept2.id} buckets time by ${concept2.primary_time_dimension}.`,
       {
         actual: query.time.dimension,
-        allowed: [concept.primary_time_dimension],
-        suggested_patch: [{ op: "replace", path: `${basePath}/time/dimension`, value: concept.primary_time_dimension }]
+        allowed: [concept2.primary_time_dimension],
+        suggested_patch: [{ op: "replace", path: `${basePath}/time/dimension`, value: concept2.primary_time_dimension }]
       }
     ));
   }
@@ -18376,28 +18718,28 @@ function validateAnalyticsQuery(query, catalog, basePath, options = {}) {
     }
   });
   (query.fixed_filters ?? []).forEach((filter, i) => {
-    const dimension2 = catalog.getDimension(filter.dimension);
-    if (!dimension2) {
+    const dimension3 = catalog.getDimension(filter.dimension);
+    if (!dimension3) {
       issues.push(issue(
         "UNKNOWN_DIMENSION",
         `${basePath}/fixed_filters/${i}/dimension`,
         `Dimension ${filter.dimension} is not in the catalog.`,
         { actual: filter.dimension }
       ));
-    } else if (!dimension2.operators.includes(filter.operator)) {
+    } else if (!dimension3.operators.includes(filter.operator)) {
       issues.push(issue(
         "OPERATOR_NOT_SUPPORTED",
         `${basePath}/fixed_filters/${i}/operator`,
         `Dimension ${filter.dimension} does not support the ${filter.operator} operator.`,
         {
           actual: filter.operator,
-          allowed: dimension2.operators,
-          suggested_patch: [{ op: "replace", path: `${basePath}/fixed_filters/${i}/operator`, value: dimension2.operators[0] }]
+          allowed: dimension3.operators,
+          suggested_patch: [{ op: "replace", path: `${basePath}/fixed_filters/${i}/operator`, value: dimension3.operators[0] }]
         }
       ));
     }
   });
-  issues.push(...validateComparison(query, concept, catalog, basePath));
+  issues.push(...validateComparison(query, concept2, catalog, basePath));
   return issues;
 }
 var COMPARE_TARGET_FIELDS = {
@@ -18406,7 +18748,7 @@ var COMPARE_TARGET_FIELDS = {
   scope: "compare_scope",
   intervention: "compare_anchor"
 };
-function validateComparison(query, concept, catalog, basePath) {
+function validateComparison(query, concept2, catalog, basePath) {
   const issues = [];
   const mode = query.compare;
   const required = mode && mode in COMPARE_TARGET_FIELDS ? COMPARE_TARGET_FIELDS[mode] : void 0;
@@ -18432,22 +18774,22 @@ function validateComparison(query, concept, catalog, basePath) {
     }
   }
   if (query.compare_segment) {
-    const { dimension: dimension2 } = query.compare_segment;
-    if (!catalog.getDimension(dimension2)) {
+    const { dimension: dimension3 } = query.compare_segment;
+    if (!catalog.getDimension(dimension3)) {
       issues.push(issue(
         "UNKNOWN_DIMENSION",
         `${basePath}/compare_segment/dimension`,
-        `Dimension ${dimension2} is not in the catalog.`,
-        { actual: dimension2 }
+        `Dimension ${dimension3} is not in the catalog.`,
+        { actual: dimension3 }
       ));
-    } else if (!concept.dimensions.includes(dimension2)) {
+    } else if (!concept2.dimensions.includes(dimension3)) {
       issues.push(issue(
         "DIMENSION_NOT_IN_CONCEPT",
         `${basePath}/compare_segment/dimension`,
-        `Dimension ${dimension2} is not available on concept ${concept.id}.`,
+        `Dimension ${dimension3} is not available on concept ${concept2.id}.`,
         {
-          actual: dimension2,
-          allowed: concept.dimensions
+          actual: dimension3,
+          allowed: concept2.dimensions
         }
       ));
     }
@@ -18470,8 +18812,8 @@ function validateRender(render, query, catalog, basePath) {
     ));
     return issues;
   }
-  const concept = catalog.getConcept(query.concept);
-  if (!concept) return issues;
+  const concept2 = catalog.getConcept(query.concept);
+  if (!concept2) return issues;
   const fields2 = queryFields(query);
   const requireField = (field2, path) => {
     if (!fields2.has(field2)) {
@@ -18494,14 +18836,14 @@ function validateRender(render, query, catalog, basePath) {
         `Dimension ${field2} is not in the catalog.`,
         { actual: field2 }
       ));
-    } else if (!concept.dimensions.includes(field2)) {
+    } else if (!concept2.dimensions.includes(field2)) {
       issues.push(issue(
         "DIMENSION_NOT_IN_CONCEPT",
         path,
-        `Dimension ${field2} is not available on concept ${concept.id}.`,
+        `Dimension ${field2} is not available on concept ${concept2.id}.`,
         {
           actual: field2,
-          allowed: concept.dimensions
+          allowed: concept2.dimensions
         }
       ));
     }
@@ -18587,8 +18929,8 @@ function validateFilters(view, catalog) {
   const issues = [];
   const blockIds = new Set(view.blocks.map((b) => b.id));
   view.filters.forEach((filter, i) => {
-    const dimension2 = catalog.getDimension(filter.dimension);
-    if (!dimension2) {
+    const dimension3 = catalog.getDimension(filter.dimension);
+    if (!dimension3) {
       issues.push(issue(
         "UNKNOWN_DIMENSION",
         `/filters/${i}/dimension`,
@@ -18598,15 +18940,15 @@ function validateFilters(view, catalog) {
       return;
     }
     filter.operators.forEach((op, j) => {
-      if (!dimension2.operators.includes(op)) {
+      if (!dimension3.operators.includes(op)) {
         issues.push(issue(
           "OPERATOR_NOT_SUPPORTED",
           `/filters/${i}/operators/${j}`,
           `Dimension ${filter.dimension} does not support the ${op} operator.`,
           {
             actual: op,
-            allowed: dimension2.operators,
-            suggested_patch: [{ op: "replace", path: `/filters/${i}/operators`, value: dimension2.operators }]
+            allowed: dimension3.operators,
+            suggested_patch: [{ op: "replace", path: `/filters/${i}/operators`, value: dimension3.operators }]
           }
         ));
       }
@@ -18678,11 +19020,11 @@ function validateUniqueIds(view) {
   const issues = [];
   const seen = /* @__PURE__ */ new Map();
   const check = (id14, path, kind) => {
-    const key4 = `${kind}:${id14}`;
-    if (seen.has(key4)) {
+    const key6 = `${kind}:${id14}`;
+    if (seen.has(key6)) {
       issues.push(issue("DUPLICATE_ELEMENT_ID", path, `Duplicate ${kind} id ${id14}.`, { actual: id14 }));
     }
-    seen.set(key4, path);
+    seen.set(key6, path);
   };
   view.blocks.forEach((b, i) => check(b.id, `/blocks/${i}/id`, "block"));
   view.filters.forEach((f, i) => check(f.id, `/filters/${i}/id`, "filter"));
@@ -18787,16 +19129,16 @@ function validateAnalyticsView(view, catalog, options = {}) {
   errors2.push(...validateLayout(view));
   view.blocks.forEach((block, i) => {
     const basePath = `/blocks/${i}`;
-    const concept = catalog.getConcept(block.query.concept);
-    if (concept && !concept.analytical_units.includes(view.analytical_unit)) {
+    const concept2 = catalog.getConcept(block.query.concept);
+    if (concept2 && !concept2.analytical_units.includes(view.analytical_unit)) {
       errors2.push(issue(
         "ANALYTICAL_UNIT_NOT_SUPPORTED",
         "/analytical_unit",
-        `Concept ${concept.id} does not support the ${view.analytical_unit} analytical unit.`,
+        `Concept ${concept2.id} does not support the ${view.analytical_unit} analytical unit.`,
         {
           actual: view.analytical_unit,
-          allowed: concept.analytical_units,
-          suggested_patch: [{ op: "replace", path: "/analytical_unit", value: concept.analytical_units[0] }]
+          allowed: concept2.analytical_units,
+          suggested_patch: [{ op: "replace", path: "/analytical_unit", value: concept2.analytical_units[0] }]
         }
       ));
     }
@@ -18937,12 +19279,12 @@ function compileAnalyticsDraft(draft, catalog, options = {}) {
     }];
     for (const dimensionId of RECOMMENDED_FILTER_DIMENSIONS) {
       if (!concepts.every((c) => c.dimensions.includes(dimensionId))) continue;
-      const dimension2 = catalog.getDimension(dimensionId);
+      const dimension3 = catalog.getDimension(dimensionId);
       filters.push({
         id: uniqueId(dimensionId.split(".").pop(), filterIds),
         dimension: dimensionId,
-        control: dimension2.control,
-        operators: dimension2.operators,
+        control: dimension3.control,
+        operators: dimension3.operators,
         required: false,
         pinned: dimensionId === "commercial.plan",
         applies_to: "all"
@@ -18951,7 +19293,7 @@ function compileAnalyticsDraft(draft, catalog, options = {}) {
     resolve("/filters", "filters.recommended.standard_bar", filters.map((f) => f.id));
   } else {
     filters = draft.filters.map((filter, i) => {
-      const dimension2 = catalog.getDimension(filter.dimension);
+      const dimension3 = catalog.getDimension(filter.dimension);
       let id14 = filter.id;
       if (!id14) {
         id14 = uniqueId(filter.dimension.split(".").pop(), filterIds);
@@ -18961,12 +19303,12 @@ function compileAnalyticsDraft(draft, catalog, options = {}) {
       }
       let control = filter.control;
       if (!control) {
-        control = dimension2?.control ?? "multi_select";
+        control = dimension3?.control ?? "multi_select";
         resolve(`/filters/${i}/control`, "filter.control.dimension_default", control);
       }
       let operators = filter.operators;
       if (!operators) {
-        operators = dimension2?.operators ?? ["in"];
+        operators = dimension3?.operators ?? ["in"];
         resolve(`/filters/${i}/operators`, "filter.operators.dimension_default", operators);
       }
       return {
@@ -19055,39 +19397,39 @@ function compileAnalyticsDraft(draft, catalog, options = {}) {
 }
 
 // scaffold/src/analytics/models/api-schema.ts
-import { z as z59 } from "zod";
+import { z as z61 } from "zod";
 
 // scaffold/src/core/openapi/environment-selection.ts
-import { z as z58 } from "zod";
+import { z as z60 } from "zod";
 
 // scaffold/src/core/auth/product-token-schema.ts
-import { z as z57 } from "zod";
+import { z as z59 } from "zod";
 var { Unrestricted: Unrestricted29 } = DataClassification;
 var PRODUCT_TOKEN_METADATA = {
   "x-revturbine-schema-persistence": SchemaPersistence.Transient,
   "x-revturbine-schema-exposure": SchemaExposure.Internal
 };
-var ProductKeyEnvironmentIdSchema = z57.string().regex(ENVIRONMENT_NAME_PATTERN).refine(
+var ProductKeyEnvironmentIdSchema = z59.string().regex(ENVIRONMENT_NAME_PATTERN).refine(
   (name) => name === PRODUCTION_ENVIRONMENT_NAME || environmentNameProblem(name) === null,
   { message: "Name production or a valid non-reserved environment." }
 ).meta({ id: "ProductKeyEnvironmentId", ...PRODUCT_TOKEN_METADATA });
-var ProductKeyMintEnvironmentSchema = z57.object({
+var ProductKeyMintEnvironmentSchema = z59.object({
   environment_id: ProductKeyEnvironmentIdSchema.optional().meta(Unrestricted29)
 }).meta({ id: "ProductKeyMintEnvironment", ...PRODUCT_TOKEN_METADATA });
-var TenantWideTokenMintEnvironmentSchema = z57.object({
-  environment_id: z57.null().optional().meta(Unrestricted29)
+var TenantWideTokenMintEnvironmentSchema = z59.object({
+  environment_id: z59.null().optional().meta(Unrestricted29)
 }).meta({ id: "TenantWideTokenMintEnvironment", ...PRODUCT_TOKEN_METADATA });
-var ProductKeyReadEnvironmentSchema = z57.object({
+var ProductKeyReadEnvironmentSchema = z59.object({
   environmentId: ProductKeyEnvironmentIdSchema.nullable().optional().meta({ ...Unrestricted29, readOnly: true })
 }).meta({ id: "ProductKeyReadEnvironment", ...PRODUCT_TOKEN_METADATA });
-var productTokenLabel = z57.string().trim().max(120).nullable().optional().meta(Unrestricted29);
-var ProductApiTokenMintRequestSchema = z57.discriminatedUnion("tokenType", [
+var productTokenLabel = z59.string().trim().max(120).nullable().optional().meta(Unrestricted29);
+var ProductApiTokenMintRequestSchema = z59.discriminatedUnion("tokenType", [
   TenantWideTokenMintEnvironmentSchema.extend({
-    tokenType: z57.literal("client").meta(Unrestricted29),
+    tokenType: z59.literal("client").meta(Unrestricted29),
     label: productTokenLabel
   }),
   ProductKeyMintEnvironmentSchema.extend({
-    tokenType: z57.literal("server").meta(Unrestricted29),
+    tokenType: z59.literal("server").meta(Unrestricted29),
     label: productTokenLabel
   })
 ]).meta({ id: "ProductApiTokenMintRequest", ...PRODUCT_TOKEN_METADATA });
@@ -19095,11 +19437,11 @@ var ProductApiTokenMintRequestSchema = z57.discriminatedUnion("tokenType", [
 // scaffold/src/core/openapi/environment-selection.ts
 var selector2 = ProductKeyEnvironmentIdSchema.optional();
 var environmentSelectionParams = {
-  header: z58.object({
+  header: z60.object({
     "x-rt-environment-id": selector2.describe("Select the environment for this operation. Takes precedence over the query parameter."),
     "x-environment-id": selector2.describe("Legacy environment selector header.")
   }),
-  query: z58.object({ environment_id: selector2.describe("Environment handle. Omit all selectors to use production.") })
+  query: z60.object({ environment_id: selector2.describe("Environment handle. Omit all selectors to use production.") })
 };
 var selectedEnvironmentResponseHeaders = {
   "x-rt-environment-id": {
@@ -19119,76 +19461,76 @@ var environmentSelectionErrors = {
 var { Unrestricted: Unrestricted30 } = DataClassification;
 var { Transient: Transient21 } = SchemaPersistence;
 var { Internal: Internal18 } = SchemaExposure;
-var meta11 = (id14) => ({
+var meta13 = (id14) => ({
   id: id14,
   "x-revturbine-schema-persistence": Transient21,
   "x-revturbine-schema-exposure": Internal18
 });
-var ElementIdField2 = z59.string().regex(VIEW_ELEMENT_ID_PATTERN);
-var AnalyticsFilterStateSchema = z59.strictObject({
+var ElementIdField2 = z61.string().regex(VIEW_ELEMENT_ID_PATTERN);
+var AnalyticsFilterStateSchema = z61.strictObject({
   filter_id: ElementIdField2.meta(Unrestricted30),
   value: AnalyticsFilterValueSchema.nullable().meta(Unrestricted30)
-}).meta(meta11("AnalyticsFilterState"));
-var AnalyticsQueryOverridesSchema = z59.strictObject({
+}).meta(meta13("AnalyticsFilterState"));
+var AnalyticsQueryOverridesSchema = z61.strictObject({
   time_grain: AnalyticsTimeGrainSchema.optional().meta(Unrestricted30),
   compare: AnalyticsCompareModeSchema.optional().meta(Unrestricted30),
   compare_delta: AnalyticsCompareDeltaSchema.optional().meta(Unrestricted30),
   compare_segment: AnalyticsCompareSegmentSchema.optional().meta(Unrestricted30),
   compare_experiment: AnalyticsCompareExperimentSchema.optional().meta(Unrestricted30),
   compare_scope: AnalyticsSourceScopeSchema.optional().meta(Unrestricted30),
-  compare_anchor: z59.string().datetime().optional().meta(Unrestricted30),
+  compare_anchor: z61.string().datetime().optional().meta(Unrestricted30),
   source_scope: AnalyticsSourceScopeSchema.optional().meta(Unrestricted30),
   /** Semantic-time basis switch (plan 219 REQ-4): as-occurred vs current classification. */
   historical_mode: AnalyticsHistoricalModeSchema.optional().meta(Unrestricted30)
-}).meta(meta11("AnalyticsQueryOverrides"));
-var AnalyticsQueryRequestSchema = z59.strictObject({
+}).meta(meta13("AnalyticsQueryOverrides"));
+var AnalyticsQueryRequestSchema = z61.strictObject({
   view_id: ElementIdField2.meta(Unrestricted30),
-  revision: z59.number().int().min(1).optional().meta(Unrestricted30),
-  block_ids: z59.array(ElementIdField2).min(1).max(24).optional().meta(Unrestricted30),
-  filter_state: z59.array(AnalyticsFilterStateSchema).max(20).optional().meta(Unrestricted30),
+  revision: z61.number().int().min(1).optional().meta(Unrestricted30),
+  block_ids: z61.array(ElementIdField2).min(1).max(24).optional().meta(Unrestricted30),
+  filter_state: z61.array(AnalyticsFilterStateSchema).max(20).optional().meta(Unrestricted30),
   overrides: AnalyticsQueryOverridesSchema.optional().meta(Unrestricted30)
-}).meta(meta11("AnalyticsQueryRequest"));
-var AnalyticsBlockErrorSchema = z59.object({
+}).meta(meta13("AnalyticsQueryRequest"));
+var AnalyticsBlockErrorSchema = z61.object({
   block_id: ElementIdField2.meta(Unrestricted30),
-  code: z59.string().regex(/^[A-Z][A-Z0-9_]{2,79}$/).meta(Unrestricted30),
-  message: z59.string().min(1).max(500).meta(Unrestricted30)
-}).meta(meta11("AnalyticsBlockError"));
-var AnalyticsBlockResultSchema = z59.object({
+  code: z61.string().regex(/^[A-Z][A-Z0-9_]{2,79}$/).meta(Unrestricted30),
+  message: z61.string().min(1).max(500).meta(Unrestricted30)
+}).meta(meta13("AnalyticsBlockError"));
+var AnalyticsBlockResultSchema = z61.object({
   block_id: ElementIdField2.meta(Unrestricted30),
   result: AnalyticsResultSchema.meta(Unrestricted30)
-}).meta(meta11("AnalyticsBlockResult"));
-var AnalyticsQueryResponseSchema = z59.object({
+}).meta(meta13("AnalyticsBlockResult"));
+var AnalyticsQueryResponseSchema = z61.object({
   view_id: ElementIdField2.meta(Unrestricted30),
-  revision: z59.number().int().min(1).meta(Unrestricted30),
-  catalog_version: z59.string().min(1).max(64).meta(Unrestricted30),
-  results: z59.array(AnalyticsBlockResultSchema).meta(Unrestricted30),
-  errors: z59.array(AnalyticsBlockErrorSchema).default([]).meta(Unrestricted30)
-}).meta(meta11("AnalyticsQueryResponse"));
-var CreateSavedViewRequestSchema = z59.strictObject({
+  revision: z61.number().int().min(1).meta(Unrestricted30),
+  catalog_version: z61.string().min(1).max(64).meta(Unrestricted30),
+  results: z61.array(AnalyticsBlockResultSchema).meta(Unrestricted30),
+  errors: z61.array(AnalyticsBlockErrorSchema).default([]).meta(Unrestricted30)
+}).meta(meta13("AnalyticsQueryResponse"));
+var CreateSavedViewRequestSchema = z61.strictObject({
   document: AnalyticsViewSchema.refine((view) => view.revision === 1, {
     message: "An initial saved view must have revision 1.",
     path: ["revision"]
   }),
-  name: z59.string().min(1).max(300).optional(),
+  name: z61.string().min(1).max(300).optional(),
   visibility: AnalyticsViewVisibilitySchema,
-  idempotency_key: z59.string().min(1).max(200),
-  base_template_id: z59.string().min(1).max(100).nullable().optional(),
-  base_template_version: z59.number().int().positive().nullable().optional()
-}).meta(meta11("CreateSavedViewRequest"));
-var PreviewAnalyticsViewRequestSchema = z59.strictObject({
+  idempotency_key: z61.string().min(1).max(200),
+  base_template_id: z61.string().min(1).max(100).nullable().optional(),
+  base_template_version: z61.number().int().positive().nullable().optional()
+}).meta(meta13("CreateSavedViewRequest"));
+var PreviewAnalyticsViewRequestSchema = z61.strictObject({
   document: AnalyticsViewSchema,
-  block_ids: z59.array(z59.string()).optional(),
-  filter_state: z59.array(AnalyticsFilterStateSchema).optional()
-}).meta(meta11("PreviewAnalyticsViewRequest"));
-var AppendSavedViewRevisionRequestSchema = z59.strictObject({
-  expected_revision: z59.number().int().positive(),
+  block_ids: z61.array(z61.string()).optional(),
+  filter_state: z61.array(AnalyticsFilterStateSchema).optional()
+}).meta(meta13("PreviewAnalyticsViewRequest"));
+var AppendSavedViewRevisionRequestSchema = z61.strictObject({
+  expected_revision: z61.number().int().positive(),
   document: AnalyticsViewSchema
-}).meta(meta11("AppendSavedViewRevisionRequest"));
-var savedViewCreateResult = z59.object({
-  created: z59.boolean(),
+}).meta(meta13("AppendSavedViewRevisionRequest"));
+var savedViewCreateResult = z61.object({
+  created: z61.boolean(),
   view: AnalyticsSavedViewSchema,
   revision: AnalyticsViewRevisionSchema,
-  request_id: z59.string()
+  request_id: z61.string()
 });
 var appendedRevision = AnalyticsViewRevisionSchema.pick({
   id: true,
@@ -19207,16 +19549,16 @@ var scopedSuccess = (description, schema) => ({
   headers: selectedEnvironmentResponseHeaders
 });
 var scopedViewOperation = { exposure: "internal", resource: "analytics-views" };
-var AnalyticsTemplateSummarySchema = z59.object({
+var AnalyticsTemplateSummarySchema = z61.object({
   id: ElementIdField2.meta(Unrestricted30),
-  version: z59.number().int().min(1).meta(Unrestricted30),
+  version: z61.number().int().min(1).meta(Unrestricted30),
   title: LocalizedTextSchema.meta(Unrestricted30),
   description: LocalizedTextSchema.optional().meta(Unrestricted30),
-  block_count: z59.number().int().min(1).meta(Unrestricted30)
-}).meta(meta11("AnalyticsTemplateSummary"));
-var CatalogSearchQuerySchema = z59.object({
-  q: z59.string().min(1).max(200),
-  limit: z59.coerce.number().int().min(1).max(50).optional()
+  block_count: z61.number().int().min(1).meta(Unrestricted30)
+}).meta(meta13("AnalyticsTemplateSummary"));
+var CatalogSearchQuerySchema = z61.object({
+  q: z61.string().min(1).max(200),
+  limit: z61.coerce.number().int().min(1).max(50).optional()
 });
 var analyticsViewPaths = {
   "/api/analytics/views": {
@@ -19317,7 +19659,7 @@ var analyticsViewPaths = {
   "/api/analytics/views/{viewId}": {
     get: operation({
       operationId: "getAnalyticsView",
-      requestParams: { ...environmentSelectionParams, path: z59.object({ viewId: z59.string() }) },
+      requestParams: { ...environmentSelectionParams, path: z61.object({ viewId: z61.string() }) },
       summary: "Load a system or saved view document",
       tags: ["analytics-views"],
       responses: { ...environmentSelectionErrors, "200": { description: "Canonical view document", headers: selectedEnvironmentResponseHeaders, content: { "application/json": { schema: AnalyticsViewSchema } } } },
@@ -19329,15 +19671,15 @@ var analyticsViewPaths = {
       operationId: "appendSavedAnalyticsViewRevision",
       summary: "Save a new revision of a view using its current revision",
       tags: ["analytics-views"],
-      requestParams: { ...environmentSelectionParams, path: z59.object({ viewId: z59.string() }) },
+      requestParams: { ...environmentSelectionParams, path: z61.object({ viewId: z61.string() }) },
       requestBody: { required: true, content: json2(AppendSavedViewRevisionRequestSchema) },
       responses: {
         ...environmentSelectionErrors,
-        "201": scopedSuccess("Revision created", z59.object({ view_id: z59.string(), revision: appendedRevision, request_id: z59.string() })),
-        "409": { description: "The view has a newer revision", content: json2(z59.object({
-          error: z59.literal("revision_conflict"),
+        "201": scopedSuccess("Revision created", z61.object({ view_id: z61.string(), revision: appendedRevision, request_id: z61.string() })),
+        "409": { description: "The view has a newer revision", content: json2(z61.object({
+          error: z61.literal("revision_conflict"),
           current_revision: appendedRevision,
-          request_id: z59.string()
+          request_id: z61.string()
         })) }
       },
       "x-revturbine-operation": scopedViewOperation
@@ -19360,11 +19702,11 @@ var analyticsViewPaths = {
       summary: "Read cash received in the selected environment",
       tags: ["analytics-views"],
       requestParams: { ...environmentSelectionParams, query: environmentSelectionParams.query.extend({
-        from: z59.iso.date().optional(),
-        to: z59.iso.date().optional(),
-        reporting_currency: z59.string().regex(/^[a-z]{3}$/i).optional()
+        from: z61.iso.date().optional(),
+        to: z61.iso.date().optional(),
+        reporting_currency: z61.string().regex(/^[a-z]{3}$/i).optional()
       }) },
-      responses: { ...environmentSelectionErrors, "200": scopedSuccess("Cash received", CashReadResultSchema.extend({ request_id: z59.string() })) },
+      responses: { ...environmentSelectionErrors, "200": scopedSuccess("Cash received", CashReadResultSchema.extend({ request_id: z61.string() })) },
       "x-revturbine-operation": scopedViewOperation
     })
   },
@@ -19376,10 +19718,10 @@ var analyticsViewPaths = {
       requestParams: environmentSelectionParams,
       responses: {
         ...environmentSelectionErrors,
-        "200": scopedSuccess("Loaded datasets", ListEnvelope(z59.object({
-          simulation_id: z59.string(),
-          event_count: z59.number(),
-          data_watermark: z59.string()
+        "200": scopedSuccess("Loaded datasets", ListEnvelope(z61.object({
+          simulation_id: z61.string(),
+          event_count: z61.number(),
+          data_watermark: z61.string()
         }))),
         "422": { description: "Simulation datasets are unavailable for a non-production environment" }
       },
@@ -19414,124 +19756,124 @@ var analyticsViewPaths = {
 };
 
 // scaffold/src/analytics/models/optimization-schema.ts
-import { z as z60 } from "zod";
+import { z as z62 } from "zod";
 var { Unrestricted: Unrestricted31 } = DataClassification;
 var { Transient: Transient22 } = SchemaPersistence;
 var { Internal: Internal19 } = SchemaExposure;
-var meta12 = (id14) => ({
+var meta14 = (id14) => ({
   id: id14,
   "x-revturbine-schema-persistence": Transient22,
   "x-revturbine-schema-exposure": Internal19
 });
-var GrowthSignalPointSchema = z60.object({
-  start: z60.string().datetime().meta(Unrestricted31),
-  end: z60.string().datetime().meta(Unrestricted31),
-  value: z60.number().meta(Unrestricted31),
-  numerator: z60.number().optional().meta(Unrestricted31),
-  denominator: z60.number().optional().meta(Unrestricted31),
-  sample_size: z60.number().int().min(0).optional().meta(Unrestricted31)
-}).meta(meta12("GrowthSignalPoint"));
-var GrowthSignalSeriesSchema = z60.object({
+var GrowthSignalPointSchema = z62.object({
+  start: z62.string().datetime().meta(Unrestricted31),
+  end: z62.string().datetime().meta(Unrestricted31),
+  value: z62.number().meta(Unrestricted31),
+  numerator: z62.number().optional().meta(Unrestricted31),
+  denominator: z62.number().optional().meta(Unrestricted31),
+  sample_size: z62.number().int().min(0).optional().meta(Unrestricted31)
+}).meta(meta14("GrowthSignalPoint"));
+var GrowthSignalSeriesSchema = z62.object({
   metric: AnalyticsSemanticIdSchema.meta(Unrestricted31),
   analytical_unit: AnalyticsAnalyticalUnitSchema.meta(Unrestricted31),
   source_scope: AnalyticsSourceScopeSchema.meta(Unrestricted31),
-  dimensions: z60.record(AnalyticsSemanticIdSchema, z60.string()).meta(Unrestricted31),
-  points: z60.array(GrowthSignalPointSchema).meta(Unrestricted31),
+  dimensions: z62.record(AnalyticsSemanticIdSchema, z62.string()).meta(Unrestricted31),
+  points: z62.array(GrowthSignalPointSchema).meta(Unrestricted31),
   provenance: ProviderProvenanceSchema.meta(Unrestricted31)
-}).meta(meta12("GrowthSignalSeries"));
-var GrowthSignalBundleSchema = z60.object({
+}).meta(meta14("GrowthSignalSeries"));
+var GrowthSignalBundleSchema = z62.object({
   availability: ProviderAvailabilitySchema.meta(Unrestricted31),
-  series: z60.array(GrowthSignalSeriesSchema).meta(Unrestricted31),
+  series: z62.array(GrowthSignalSeriesSchema).meta(Unrestricted31),
   provenance: ProviderProvenanceSchema.meta(Unrestricted31)
-}).meta(meta12("GrowthSignalBundle"));
-var TrendFeaturesSchema = z60.object({
-  current: z60.number().meta(Unrestricted31),
-  baseline: z60.number().meta(Unrestricted31),
-  absolute_delta: z60.number().meta(Unrestricted31),
-  relative_delta: z60.number().meta(Unrestricted31),
-  short_window: z60.number().meta(Unrestricted31),
-  long_window: z60.number().meta(Unrestricted31),
-  slope: z60.number().meta(Unrestricted31),
-  acceleration: z60.number().meta(Unrestricted31),
-  volatility: z60.number().meta(Unrestricted31),
-  persistence: z60.number().meta(Unrestricted31),
-  seasonal_expected: z60.number().optional().meta(Unrestricted31),
-  seasonal_deviation: z60.number().optional().meta(Unrestricted31),
-  peer_value: z60.number().optional().meta(Unrestricted31),
-  peer_gap: z60.number().optional().meta(Unrestricted31),
-  sample_size: z60.number().int().min(0).optional().meta(Unrestricted31)
-}).meta(meta12("TrendFeatures"));
-var EvidenceRequirementSchema = z60.object({
-  min_units: z60.number().int().min(0).optional().meta(Unrestricted31),
-  min_events: z60.number().int().min(0).optional().meta(Unrestricted31),
-  min_periods: z60.number().int().min(0).optional().meta(Unrestricted31),
-  min_denominator: z60.number().min(0).optional().meta(Unrestricted31)
-}).meta(meta12("EvidenceRequirement"));
-var OpportunityInterpretationSchema = z60.enum([
+}).meta(meta14("GrowthSignalBundle"));
+var TrendFeaturesSchema = z62.object({
+  current: z62.number().meta(Unrestricted31),
+  baseline: z62.number().meta(Unrestricted31),
+  absolute_delta: z62.number().meta(Unrestricted31),
+  relative_delta: z62.number().meta(Unrestricted31),
+  short_window: z62.number().meta(Unrestricted31),
+  long_window: z62.number().meta(Unrestricted31),
+  slope: z62.number().meta(Unrestricted31),
+  acceleration: z62.number().meta(Unrestricted31),
+  volatility: z62.number().meta(Unrestricted31),
+  persistence: z62.number().meta(Unrestricted31),
+  seasonal_expected: z62.number().optional().meta(Unrestricted31),
+  seasonal_deviation: z62.number().optional().meta(Unrestricted31),
+  peer_value: z62.number().optional().meta(Unrestricted31),
+  peer_gap: z62.number().optional().meta(Unrestricted31),
+  sample_size: z62.number().int().min(0).optional().meta(Unrestricted31)
+}).meta(meta14("TrendFeatures"));
+var EvidenceRequirementSchema = z62.object({
+  min_units: z62.number().int().min(0).optional().meta(Unrestricted31),
+  min_events: z62.number().int().min(0).optional().meta(Unrestricted31),
+  min_periods: z62.number().int().min(0).optional().meta(Unrestricted31),
+  min_denominator: z62.number().min(0).optional().meta(Unrestricted31)
+}).meta(meta14("EvidenceRequirement"));
+var OpportunityInterpretationSchema = z62.enum([
   "increase",
   "decrease",
   "level_shift",
   "threshold",
   "peer_gap",
   "correlation"
-]).meta(meta12("OpportunityInterpretation"));
-var OpportunityEvidenceSchema = z60.object({
+]).meta(meta14("OpportunityInterpretation"));
+var OpportunityEvidenceSchema = z62.object({
   metric: AnalyticsSemanticIdSchema.meta(Unrestricted31),
-  current: z60.number().meta(Unrestricted31),
-  baseline: z60.number().optional().meta(Unrestricted31),
-  relative_delta: z60.number().optional().meta(Unrestricted31),
-  window: z60.object({
-    start: z60.string().datetime().meta(Unrestricted31),
-    end: z60.string().datetime().meta(Unrestricted31)
+  current: z62.number().meta(Unrestricted31),
+  baseline: z62.number().optional().meta(Unrestricted31),
+  relative_delta: z62.number().optional().meta(Unrestricted31),
+  window: z62.object({
+    start: z62.string().datetime().meta(Unrestricted31),
+    end: z62.string().datetime().meta(Unrestricted31)
   }).meta(Unrestricted31),
-  sample_size: z60.number().int().min(0).optional().meta(Unrestricted31),
+  sample_size: z62.number().int().min(0).optional().meta(Unrestricted31),
   source_scope: AnalyticsSourceScopeSchema.meta(Unrestricted31),
   interpretation: OpportunityInterpretationSchema.meta(Unrestricted31)
-}).meta(meta12("OpportunityEvidence"));
-var DetectorRequirementsSchema = z60.object({
-  required_metrics: z60.array(AnalyticsSemanticIdSchema).min(1).meta(Unrestricted31),
+}).meta(meta14("OpportunityEvidence"));
+var DetectorRequirementsSchema = z62.object({
+  required_metrics: z62.array(AnalyticsSemanticIdSchema).min(1).meta(Unrestricted31),
   evidence: EvidenceRequirementSchema.meta(Unrestricted31)
-}).meta(meta12("DetectorRequirements"));
-var OpaqueStructuredPayloadSchema = z60.record(z60.string(), z60.unknown());
-var OpportunityCandidateSchema = z60.object({
-  detector_id: z60.string().min(1).meta(Unrestricted31),
-  detector_version: z60.number().int().min(1).meta(Unrestricted31),
-  opportunity_type: z60.string().min(1).meta(Unrestricted31),
-  resource: z60.object({
-    type: z60.string().min(1).meta(Unrestricted31),
-    handle: z60.string().min(1).meta(Unrestricted31)
+}).meta(meta14("DetectorRequirements"));
+var OpaqueStructuredPayloadSchema = z62.record(z62.string(), z62.unknown());
+var OpportunityCandidateSchema = z62.object({
+  detector_id: z62.string().min(1).meta(Unrestricted31),
+  detector_version: z62.number().int().min(1).meta(Unrestricted31),
+  opportunity_type: z62.string().min(1).meta(Unrestricted31),
+  resource: z62.object({
+    type: z62.string().min(1).meta(Unrestricted31),
+    handle: z62.string().min(1).meta(Unrestricted31)
   }).optional().meta(Unrestricted31),
-  segment_handles: z60.array(z60.string().min(1)).optional().meta(Unrestricted31),
-  evidence: z60.array(OpportunityEvidenceSchema).min(1).meta(Unrestricted31),
-  hypothesis: z60.string().min(1).meta(Unrestricted31),
-  confidence: z60.number().min(0).max(1).meta(Unrestricted31),
+  segment_handles: z62.array(z62.string().min(1)).optional().meta(Unrestricted31),
+  evidence: z62.array(OpportunityEvidenceSchema).min(1).meta(Unrestricted31),
+  hypothesis: z62.string().min(1).meta(Unrestricted31),
+  confidence: z62.number().min(0).max(1).meta(Unrestricted31),
   impact: OpaqueStructuredPayloadSchema.optional().meta(Unrestricted31),
   suggested_action: OpaqueStructuredPayloadSchema.optional().meta(Unrestricted31),
   suggested_experiment: OpaqueStructuredPayloadSchema.optional().meta(Unrestricted31)
-}).meta(meta12("OpportunityCandidate"));
+}).meta(meta14("OpportunityCandidate"));
 
 // scaffold/src/events/models/schema.ts
-import { z as z63 } from "zod";
+import { z as z65 } from "zod";
 
 // scaffold/src/config/models/delivery.ts
-import { z as z61 } from "zod";
+import { z as z63 } from "zod";
 var DELIVERY_PLAYBOOK_FORMAT_VERSION = "1.1.0";
 var DeliveryVersionIdSchema = PlaybookHeaderSchema.shape.playbook_version_id.removeDefault().unwrap().min(1);
-var draftPlaybookSource = z61.object({ kind: z61.literal("draft"), draft_id: DeliveryVersionIdSchema }).strict();
-var PlaybookSourceSchema = z61.discriminatedUnion("kind", [
+var draftPlaybookSource = z63.object({ kind: z63.literal("draft"), draft_id: DeliveryVersionIdSchema }).strict();
+var PlaybookSourceSchema = z63.discriminatedUnion("kind", [
   draftPlaybookSource,
-  z61.object({ kind: z61.literal("released"), reason: z61.literal("no_active_draft") }).strict()
+  z63.object({ kind: z63.literal("released"), reason: z63.literal("no_active_draft") }).strict()
 ]).meta({
   id: "PlaybookSource",
   "x-revturbine-schema-persistence": SchemaPersistence.Transient,
   "x-revturbine-schema-exposure": SchemaExposure.External
 });
-var DeliveryEnvironmentIdSchema = z61.string().refine(
+var DeliveryEnvironmentIdSchema = z63.string().refine(
   (name) => environmentNameProblem(name) === null,
   { message: "environment_id must be a valid non-production environment name" }
 );
 var DeliveryHeaderObjectSchema = PlaybookHeaderSchema.extend({
-  format_version: z61.literal(DELIVERY_PLAYBOOK_FORMAT_VERSION),
+  format_version: z63.literal(DELIVERY_PLAYBOOK_FORMAT_VERSION),
   tenant_id: PlaybookHeaderSchema.shape.tenant_id.unwrap(),
   environment_id: DeliveryEnvironmentIdSchema,
   playbook_version_id: DeliveryVersionIdSchema,
@@ -19548,8 +19890,8 @@ var DeliveryPlaybookHeaderSchema = DeliveryHeaderObjectSchema.strict().refine(so
 var DeliveryPlaybookSchema = DeliveryHeaderObjectSchema.extend(PlaybookBodySchema.omit({ environments: true }).shape).strict().refine(sourceMatchesVersion, sourceMismatch).meta({ ...PlaybookBodySchema.meta(), id: "DeliveryPlaybook" });
 
 // scaffold/src/core/content-digest.ts
-import { z as z62 } from "zod";
-var sha256HexField = z62.string().regex(/^[a-f0-9]{64}$/, "sha256 must be 64-char lowercase hex");
+import { z as z64 } from "zod";
+var sha256HexField = z64.string().regex(/^[a-f0-9]{64}$/, "sha256 must be 64-char lowercase hex");
 
 // scaffold/src/events/models/playbook-provenance.ts
 var DraftEventProvenanceSchema = draftPlaybookSource.extend({
@@ -19578,7 +19920,7 @@ var playbookReferenceJsonSchema = {
 var { Unrestricted: Unrestricted32, Pii: Pii4 } = DataClassification;
 var { Persisted: Persisted16, Transient: Transient23 } = SchemaPersistence;
 var { Internal: Internal20, External: External12 } = SchemaExposure;
-var EventSourceSchema = z63.enum(["clickstream", "telemetry", "sdk", "workflow", "system"]).meta(
+var EventSourceSchema = z65.enum(["clickstream", "telemetry", "sdk", "workflow", "system"]).meta(
   {
     id: "EventSource",
     "x-revturbine-schema-persistence": Transient23,
@@ -19586,9 +19928,9 @@ var EventSourceSchema = z63.enum(["clickstream", "telemetry", "sdk", "workflow",
   }
 );
 var EventEnvelopeSchema = IdField.extend({
-  event_type: z63.string().min(1).meta(Unrestricted32),
+  event_type: z65.string().min(1).meta(Unrestricted32),
   source: EventSourceSchema.default("sdk").meta(Unrestricted32),
-  tenant_id: z63.string().min(1).optional().meta(Unrestricted32),
+  tenant_id: z65.string().min(1).optional().meta(Unrestricted32),
   /**
    * Identity keys are `Unrestricted` on EVERY lane (BL-0131, Kent's **D-19**,
    * 2026-09-25): *"Not treated as PII, but a PII leak still detectable. We
@@ -19611,12 +19953,12 @@ var EventEnvelopeSchema = IdField.extend({
    * client-context filter is an allowlist keyed on field-level `external`
    * exposure, which these fields do not carry, so they stay `server_only`.
    */
-  user_id: z63.string().min(1).optional().meta(Unrestricted32),
-  session_id: z63.string().min(1).optional().meta(Pii4),
-  occurred_at: z63.string().datetime().meta(Unrestricted32),
-  request_id: z63.string().min(1).meta(Unrestricted32),
-  attributes: z63.record(z63.string(), z63.unknown()).default({}).meta(Unrestricted32),
-  payload: z63.record(z63.string(), z63.unknown()).default({}).meta(Unrestricted32)
+  user_id: z65.string().min(1).optional().meta(Unrestricted32),
+  session_id: z65.string().min(1).optional().meta(Pii4),
+  occurred_at: z65.string().datetime().meta(Unrestricted32),
+  request_id: z65.string().min(1).meta(Unrestricted32),
+  attributes: z65.record(z65.string(), z65.unknown()).default({}).meta(Unrestricted32),
+  payload: z65.record(z65.string(), z65.unknown()).default({}).meta(Unrestricted32)
 }).meta(
   {
     id: "EventEnvelope",
@@ -19625,7 +19967,7 @@ var EventEnvelopeSchema = IdField.extend({
   }
 );
 var IngestedEventSchema = EventEnvelopeSchema.extend({
-  ingested_at: z63.string().datetime().meta(Unrestricted32)
+  ingested_at: z65.string().datetime().meta(Unrestricted32)
 }).meta(
   {
     id: "IngestedEvent",
@@ -19633,21 +19975,21 @@ var IngestedEventSchema = EventEnvelopeSchema.extend({
     "x-revturbine-schema-exposure": Internal20
   }
 );
-var EventIngestBatchSchema = z63.array(
-  z63.object({
-    id: z63.string().min(1).optional().meta(Unrestricted32),
-    event_type: z63.string().min(1).meta(Unrestricted32),
-    occurred_at: z63.string().datetime().optional().meta(Unrestricted32),
-    tenant_id: z63.string().min(1).optional().meta(Unrestricted32),
+var EventIngestBatchSchema = z65.array(
+  z65.object({
+    id: z65.string().min(1).optional().meta(Unrestricted32),
+    event_type: z65.string().min(1).meta(Unrestricted32),
+    occurred_at: z65.string().datetime().optional().meta(Unrestricted32),
+    tenant_id: z65.string().min(1).optional().meta(Unrestricted32),
     // Identity key — `Unrestricted` on every lane (BL-0131, D-19); see
     // `EventEnvelopeSchema.user_id`.
-    user_id: z63.string().min(1).optional().meta(Unrestricted32),
-    session_id: z63.string().min(1).optional().meta(Pii4),
-    attributes: z63.record(z63.string(), z63.unknown()).optional().meta(Unrestricted32),
-    payload: z63.record(z63.string(), z63.unknown()).optional().meta(Unrestricted32),
-    message: z63.string().optional().meta(Unrestricted32),
-    level: z63.string().optional().meta(Unrestricted32),
-    path: z63.string().optional().meta(Unrestricted32)
+    user_id: z65.string().min(1).optional().meta(Unrestricted32),
+    session_id: z65.string().min(1).optional().meta(Pii4),
+    attributes: z65.record(z65.string(), z65.unknown()).optional().meta(Unrestricted32),
+    payload: z65.record(z65.string(), z65.unknown()).optional().meta(Unrestricted32),
+    message: z65.string().optional().meta(Unrestricted32),
+    level: z65.string().optional().meta(Unrestricted32),
+    path: z65.string().optional().meta(Unrestricted32)
   })
 ).meta(
   {
@@ -19656,7 +19998,7 @@ var EventIngestBatchSchema = z63.array(
     "x-revturbine-schema-exposure": Internal20
   }
 );
-var TreatmentInteractionTypeSchema = z63.enum([
+var TreatmentInteractionTypeSchema = z65.enum([
   "impression",
   "dismiss",
   "remind_me_later",
@@ -19670,10 +20012,10 @@ var TreatmentInteractionTypeSchema = z63.enum([
     "x-revturbine-schema-exposure": External12
   }
 );
-var TreatmentInteractionInputSchema = z63.object({
+var TreatmentInteractionInputSchema = z65.object({
   // Identity key — `Unrestricted` on every lane (BL-0131, D-19); see
   // `EventEnvelopeSchema.user_id` for the full rationale.
-  user_id: z63.string().min(1).meta(Unrestricted32),
+  user_id: z65.string().min(1).meta(Unrestricted32),
   /**
    * The account / organization the user acted on behalf of (plan 232 REQ-4).
    *
@@ -19694,23 +20036,23 @@ var TreatmentInteractionInputSchema = z63.object({
    * personal data, and a PII-shaped value is detected and consistently
    * hashed at the ingest boundary instead of being re-labelled here.
    */
-  account_id: z63.string().min(1).optional().meta(Unrestricted32),
-  placement_id: z63.string().min(1).meta(Unrestricted32),
-  treatment_id: z63.string().min(1).optional().meta(Unrestricted32),
+  account_id: z65.string().min(1).optional().meta(Unrestricted32),
+  placement_id: z65.string().min(1).meta(Unrestricted32),
+  treatment_id: z65.string().min(1).optional().meta(Unrestricted32),
   // Presentation context (plan 114) — carried so a treatment interaction can
   // be persisted as a `placement_presentations` row. Optional for back-compat:
   // callers that only record an interaction (not a full presentation) omit them.
-  surface_slot_id: z63.string().min(1).optional().meta(Unrestricted32),
-  surface_template_id: z63.string().min(1).optional().meta(Unrestricted32),
-  payload_id: z63.string().min(1).optional().meta(Unrestricted32),
+  surface_slot_id: z65.string().min(1).optional().meta(Unrestricted32),
+  surface_template_id: z65.string().min(1).optional().meta(Unrestricted32),
+  payload_id: z65.string().min(1).optional().meta(Unrestricted32),
   interaction_type: TreatmentInteractionTypeSchema.meta(Unrestricted32),
-  interaction_at: z63.string().datetime().optional().meta(Unrestricted32),
+  interaction_at: z65.string().datetime().optional().meta(Unrestricted32),
   // ST-1425: absent on pre-0.18 clients; labels stay event-only.
-  cta_index: z63.number().int().min(0).max(4).nullable().optional().meta(Unrestricted32),
-  cta_label: z63.string().nullable().optional().meta(Unrestricted32),
-  cta_role: z63.string().nullable().optional().meta(Unrestricted32),
-  cta_role_overridden: z63.boolean().nullable().optional().meta(Unrestricted32),
-  cta_target: z63.string().nullable().optional().meta(Unrestricted32),
+  cta_index: z65.number().int().min(0).max(4).nullable().optional().meta(Unrestricted32),
+  cta_label: z65.string().nullable().optional().meta(Unrestricted32),
+  cta_role: z65.string().nullable().optional().meta(Unrestricted32),
+  cta_role_overridden: z65.boolean().nullable().optional().meta(Unrestricted32),
+  cta_target: z65.string().nullable().optional().meta(Unrestricted32),
   // Attribution context (plan 182 TASK-2a). Without these the presentation row
   // is written with nulls and the message / experiment analytics pipes return
   // nothing at all — `message_impact` filters on an equality that a null can
@@ -19722,10 +20064,10 @@ var TreatmentInteractionInputSchema = z63.object({
   // "how does this message perform?"), an `id` addresses one specific version
   // (group by it to ask "how did THIS version perform?" — what makes a content
   // edit measurable). Optional for back-compat: pre-182 SDKs omit them.
-  message_block_handle: z63.string().min(1).optional().meta(Unrestricted32),
-  message_block_id: z63.string().min(1).optional().meta(Unrestricted32),
-  experiment_id: z63.string().min(1).optional().meta(Unrestricted32),
-  variant_key: z63.string().min(1).optional().meta(Unrestricted32),
+  message_block_handle: z65.string().min(1).optional().meta(Unrestricted32),
+  message_block_id: z65.string().min(1).optional().meta(Unrestricted32),
+  experiment_id: z65.string().min(1).optional().meta(Unrestricted32),
+  variant_key: z65.string().min(1).optional().meta(Unrestricted32),
   /**
    * The `unique_handle` of the rule whose treatment was presented (BL-0200).
    *
@@ -19749,7 +20091,7 @@ var TreatmentInteractionInputSchema = z63.object({
    * an interaction with no decision in scope, `null` = no rule matched, a
    * string = the winning rule.
    */
-  rule_handle: z63.string().min(1).nullable().optional().meta(Unrestricted32),
+  rule_handle: z65.string().min(1).nullable().optional().meta(Unrestricted32),
   /**
    * What triggered the slot this exposure belongs to, stamped by the SDK at
    * exposure time (ST-912 TASK-1, Kent 2026-11-03). The SDK has one honest
@@ -19761,19 +20103,19 @@ var TreatmentInteractionInputSchema = z63.object({
    * trigger from configuration. Optional AND nullable for the same reason as
    * `rule_handle`: a required field would reject every deployed SDK.
    */
-  trigger_source: z63.enum(["gate"]).nullable().optional().meta(Unrestricted32),
+  trigger_source: z65.enum(["gate"]).nullable().optional().meta(Unrestricted32),
   /**
    * The entitlement the gate-triggered slot was requested for, stamped with
    * `trigger_source = 'gate'` (ST-912 TASK-1). Keys the gate lane of
    * attribution and `gate_table`'s exposure columns.
    */
-  entitlement_handle: z63.string().min(1).nullable().optional().meta(Unrestricted32),
+  entitlement_handle: z65.string().min(1).nullable().optional().meta(Unrestricted32),
   /**
    * The Playbook release the presentation was decided under (the SDK's
    * configured release id, `playbook_version_id`; ST-912 TASK-1). Until the
    * SDK sends it the presentation row's `playbook_version` stays NULL.
    */
-  playbook_version: z63.string().min(1).nullable().optional().meta(Unrestricted32),
+  playbook_version: z65.string().min(1).nullable().optional().meta(Unrestricted32),
   /**
    * The decision that produced the presented treatment (plan 282 TASK-8,
    * REQ-5) — `PlacementOutput.decision_id`, the key the lifecycle,
@@ -19783,7 +20125,7 @@ var TreatmentInteractionInputSchema = z63.object({
    * Optional for the same reason as `rule_handle`: a required field would
    * quarantine every pre-282 SDK's interactions at the ingest boundary.
    */
-  decision_id: z63.string().min(1).optional().meta(Unrestricted32),
+  decision_id: z65.string().min(1).optional().meta(Unrestricted32),
   /**
    * The segments the user was in when the treatment was presented, as segment
    * **handles** (plan 282 TASK-8; BL-0461, Kent 2026-09-29): the SDK's
@@ -19793,21 +20135,21 @@ var TreatmentInteractionInputSchema = z63.object({
    * producer that resolved segments and found none — a real observation, not
    * a gap.
    */
-  segment_handles: z63.array(z63.string().min(1)).optional().meta(Unrestricted32),
+  segment_handles: z65.array(z65.string().min(1)).optional().meta(Unrestricted32),
   /**
    * Minted segment ids, for telemetry only (BL-0461, Kent 2026-09-29). A
    * hosted context can supply them; a local-mode SDK evaluates segments from
    * the Playbook and holds only handles, so it omits this key. Never a join
    * key — `segment_handles` is.
    */
-  segment_ids: z63.array(z63.string().min(1)).optional().meta(Unrestricted32),
+  segment_ids: z65.array(z65.string().min(1)).optional().meta(Unrestricted32),
   /**
    * Caller-declared test traffic (plan 164) — mirrors `TrackEvent.test` so
    * the presentation/interaction feed (the dashboard denominators) carries
    * the same default-excluded, `include_test`-toggleable dimension.
    */
-  test: z63.boolean().optional().meta(Unrestricted32),
-  metadata: z63.record(z63.string(), z63.unknown()).optional().meta(Unrestricted32)
+  test: z65.boolean().optional().meta(Unrestricted32),
+  metadata: z65.record(z65.string(), z65.unknown()).optional().meta(Unrestricted32)
 }).meta(
   {
     id: "TreatmentInteractionInput",
@@ -19815,7 +20157,7 @@ var TreatmentInteractionInputSchema = z63.object({
     "x-revturbine-schema-exposure": External12
   }
 );
-var TriggerEventTypeSchema = z63.enum([
+var TriggerEventTypeSchema = z65.enum([
   "trial_midpoint",
   "trial_expiring",
   "trial_expired",
@@ -19838,8 +20180,8 @@ var TriggerEventTypeSchema = z63.enum([
     "x-revturbine-schema-exposure": External12
   }
 );
-var TrialTriggerPayloadSchema = z63.object({
-  days_remaining: z63.number().int().min(0).optional().meta(Unrestricted32)
+var TrialTriggerPayloadSchema = z65.object({
+  days_remaining: z65.number().int().min(0).optional().meta(Unrestricted32)
 }).meta(
   {
     id: "TrialTriggerPayload",
@@ -19847,16 +20189,16 @@ var TrialTriggerPayloadSchema = z63.object({
     "x-revturbine-schema-exposure": External12
   }
 );
-var UsageTriggerPayloadSchema = z63.object({
-  entitlement_handle: z63.string().optional().meta(Unrestricted32),
-  current_usage: z63.number().min(0).optional().meta(Unrestricted32),
-  usage_limit: z63.number().min(0).optional().meta(Unrestricted32),
-  usage_percent: z63.number().min(0).max(100).optional().meta(Unrestricted32),
-  threshold: z63.number().min(0).optional().meta(Unrestricted32),
-  balance: z63.number().min(0).optional().meta(Unrestricted32),
-  allocation: z63.number().min(0).optional().meta(Unrestricted32),
-  seats_used: z63.number().int().min(0).optional().meta(Unrestricted32),
-  seats_allowed: z63.number().int().min(0).optional().meta(Unrestricted32)
+var UsageTriggerPayloadSchema = z65.object({
+  entitlement_handle: z65.string().optional().meta(Unrestricted32),
+  current_usage: z65.number().min(0).optional().meta(Unrestricted32),
+  usage_limit: z65.number().min(0).optional().meta(Unrestricted32),
+  usage_percent: z65.number().min(0).max(100).optional().meta(Unrestricted32),
+  threshold: z65.number().min(0).optional().meta(Unrestricted32),
+  balance: z65.number().min(0).optional().meta(Unrestricted32),
+  allocation: z65.number().min(0).optional().meta(Unrestricted32),
+  seats_used: z65.number().int().min(0).optional().meta(Unrestricted32),
+  seats_allowed: z65.number().int().min(0).optional().meta(Unrestricted32)
 }).meta(
   {
     id: "UsageTriggerPayload",
@@ -19864,8 +20206,8 @@ var UsageTriggerPayloadSchema = z63.object({
     "x-revturbine-schema-exposure": External12
   }
 );
-var FeatureGateTriggerPayloadSchema = z63.object({
-  feature: z63.string().min(1).meta(Unrestricted32)
+var FeatureGateTriggerPayloadSchema = z65.object({
+  feature: z65.string().min(1).meta(Unrestricted32)
 }).meta(
   {
     id: "FeatureGateTriggerPayload",
@@ -19873,9 +20215,9 @@ var FeatureGateTriggerPayloadSchema = z63.object({
     "x-revturbine-schema-exposure": External12
   }
 );
-var PaymentTriggerPayloadSchema = z63.object({
-  retry_count: z63.number().int().min(0).optional().meta(Unrestricted32),
-  renewal_date: z63.string().optional().meta(Unrestricted32)
+var PaymentTriggerPayloadSchema = z65.object({
+  retry_count: z65.number().int().min(0).optional().meta(Unrestricted32),
+  renewal_date: z65.string().optional().meta(Unrestricted32)
 }).meta(
   {
     id: "PaymentTriggerPayload",
@@ -19883,9 +20225,9 @@ var PaymentTriggerPayloadSchema = z63.object({
     "x-revturbine-schema-exposure": External12
   }
 );
-var SemanticEventSchema = z63.object({
-  event_type: z63.string().min(1).meta(Unrestricted32),
-  payload: z63.record(z63.string(), z63.unknown()).default({}).meta(Unrestricted32)
+var SemanticEventSchema = z65.object({
+  event_type: z65.string().min(1).meta(Unrestricted32),
+  payload: z65.record(z65.string(), z65.unknown()).default({}).meta(Unrestricted32)
 }).meta(
   {
     id: "SemanticEvent",
@@ -19893,7 +20235,7 @@ var SemanticEventSchema = z63.object({
     "x-revturbine-schema-exposure": External12
   }
 );
-var ControlPlaneEventSourceSchema = z63.enum(["system", "workflow"]).meta(
+var ControlPlaneEventSourceSchema = z65.enum(["system", "workflow"]).meta(
   {
     id: "ControlPlaneEventSource",
     "x-revturbine-schema-persistence": Transient23,
@@ -19904,7 +20246,7 @@ var ControlPlaneEventTypeSchema = (
   // DERIVED from the taxonomy (plan 181 REQ-8), never a second list: adding a
   // control-plane event means adding it to CONTROL_PLANE_EVENT_NAMES, and this
   // enum follows. The tuple is `as const`, so literal types survive.
-  z63.enum(CONTROL_PLANE_EVENT_NAMES).meta(
+  z65.enum(CONTROL_PLANE_EVENT_NAMES).meta(
     {
       id: "ControlPlaneEventType",
       "x-revturbine-schema-persistence": Transient23,
@@ -19912,10 +20254,10 @@ var ControlPlaneEventTypeSchema = (
     }
   )
 );
-var ControlPlaneSemanticEventSchema = z63.object({
+var ControlPlaneSemanticEventSchema = z65.object({
   event_type: ControlPlaneEventTypeSchema.meta(Unrestricted32),
   source: ControlPlaneEventSourceSchema.meta(Unrestricted32),
-  payload: z63.record(z63.string(), z63.unknown()).default({}).meta(Unrestricted32)
+  payload: z65.record(z65.string(), z65.unknown()).default({}).meta(Unrestricted32)
 }).meta(
   {
     id: "ControlPlaneSemanticEvent",
@@ -19923,14 +20265,14 @@ var ControlPlaneSemanticEventSchema = z63.object({
     "x-revturbine-schema-exposure": External12
   }
 );
-var EventSearchParamsSchema = z63.object({
-  q: z63.string().optional().meta(Unrestricted32),
+var EventSearchParamsSchema = z65.object({
+  q: z65.string().optional().meta(Unrestricted32),
   source: EventSourceSchema.optional().meta(Unrestricted32),
-  event_type: z63.string().optional().meta(Unrestricted32),
-  from: z63.string().datetime().optional().meta(Unrestricted32),
-  to: z63.string().datetime().optional().meta(Unrestricted32),
-  page: z63.coerce.number().int().min(1).default(1).meta(Unrestricted32),
-  per_page: z63.coerce.number().int().min(1).max(100).default(25).meta(Unrestricted32)
+  event_type: z65.string().optional().meta(Unrestricted32),
+  from: z65.string().datetime().optional().meta(Unrestricted32),
+  to: z65.string().datetime().optional().meta(Unrestricted32),
+  page: z65.coerce.number().int().min(1).default(1).meta(Unrestricted32),
+  per_page: z65.coerce.number().int().min(1).max(100).default(25).meta(Unrestricted32)
 }).meta(
   {
     id: "EventSearchParams",
@@ -19938,14 +20280,14 @@ var EventSearchParamsSchema = z63.object({
     "x-revturbine-schema-exposure": Internal20
   }
 );
-var WebhookEventSourceSchema = z63.enum(["stripe", "apple", "google"]).meta(
+var WebhookEventSourceSchema = z65.enum(["stripe", "apple", "google"]).meta(
   {
     id: "WebhookEventSource",
     "x-revturbine-schema-persistence": Transient23,
     "x-revturbine-schema-exposure": Internal20
   }
 );
-var WebhookEventStatusSchema = z63.enum(["processed", "failed", "skipped", "pending", "error"]).meta(
+var WebhookEventStatusSchema = z65.enum(["processed", "failed", "skipped", "pending", "error"]).meta(
   {
     id: "WebhookEventStatus",
     "x-revturbine-schema-persistence": Transient23,
@@ -19954,13 +20296,13 @@ var WebhookEventStatusSchema = z63.enum(["processed", "failed", "skipped", "pend
 );
 var WebhookEventLogSchema = IdField.merge(TimestampFields).merge(TenantIdField).extend({
   billing_scope_key: BillingScopeKeyField,
-  event_id: z63.string().min(1).meta(Unrestricted32),
-  event_type: z63.string().min(1).meta(Unrestricted32),
+  event_id: z65.string().min(1).meta(Unrestricted32),
+  event_type: z65.string().min(1).meta(Unrestricted32),
   source: WebhookEventSourceSchema.meta(Unrestricted32),
-  payload: z63.record(z63.string(), z63.unknown()).default({}).meta(Unrestricted32),
+  payload: z65.record(z65.string(), z65.unknown()).default({}).meta(Unrestricted32),
   status: WebhookEventStatusSchema.default("processed").meta(Unrestricted32),
-  processed_at: z63.string().datetime().optional().meta(Unrestricted32),
-  error_message: z63.string().optional().meta(Unrestricted32)
+  processed_at: z65.string().datetime().optional().meta(Unrestricted32),
+  error_message: z65.string().optional().meta(Unrestricted32)
 }).meta(
   {
     id: "WebhookEventLog",
@@ -19989,8 +20331,8 @@ var WebhookEventLogResponseSchema = WebhookEventLogSchema.pick({
   "x-revturbine-schema-persistence": Transient23,
   "x-revturbine-schema-exposure": Internal20
 });
-var EventIngestResponseSchema = z63.object({
-  accepted: z63.number().int().min(0).meta(Unrestricted32)
+var EventIngestResponseSchema = z65.object({
+  accepted: z65.number().int().min(0).meta(Unrestricted32)
 }).meta(
   {
     id: "null",
@@ -19999,18 +20341,18 @@ var EventIngestResponseSchema = z63.object({
   }
 );
 var MAX_TRACK_EVENTS_PER_BATCH = 500;
-var EventOriginSchema = z63.enum(["explicit", "automatic", "derived", "raw"]).meta(
+var EventOriginSchema = z65.enum(["explicit", "automatic", "derived", "raw"]).meta(
   {
     id: "EventOrigin",
     "x-revturbine-schema-persistence": Transient23,
     "x-revturbine-schema-exposure": External12
   }
 );
-var SdkTrackEventSchema = z63.object({
-  environment_id: z63.string().min(1).meta(Unrestricted32),
+var SdkTrackEventSchema = z65.object({
+  environment_id: z65.string().min(1).meta(Unrestricted32),
   // Identity key — `Unrestricted` on every lane (BL-0131, D-19); see
   // `EventEnvelopeSchema.user_id` for the full rationale.
-  user_id: z63.string().min(1).meta(Unrestricted32),
+  user_id: z65.string().min(1).meta(Unrestricted32),
   /**
    * The account / organization the user acted on behalf of (BL-0117).
    *
@@ -20029,17 +20371,17 @@ var SdkTrackEventSchema = z63.object({
    * BL-0011 (#507) made the same change on the interactions lane
    * (`TreatmentInteractionInput.account_id`); this is the clickstream half.
    */
-  account_id: z63.string().min(1).optional().meta(Unrestricted32),
-  event_name: z63.string().min(1).max(120).meta(Unrestricted32),
-  event_ts: z63.string().datetime().meta(Unrestricted32),
-  properties: z63.string().optional().meta(Unrestricted32),
-  surface_slot_id: z63.string().nullable().optional().meta(Unrestricted32),
-  placement_id: z63.string().nullable().optional().meta(Unrestricted32),
-  payload_id: z63.string().nullable().optional().meta(Unrestricted32),
-  request_id: z63.string().optional().meta(Unrestricted32),
-  experiment_id: z63.string().nullable().optional().meta(Unrestricted32),
-  variant_key: z63.string().nullable().optional().meta(Unrestricted32),
-  tenant_id: z63.string().optional().meta(Unrestricted32),
+  account_id: z65.string().min(1).optional().meta(Unrestricted32),
+  event_name: z65.string().min(1).max(120).meta(Unrestricted32),
+  event_ts: z65.string().datetime().meta(Unrestricted32),
+  properties: z65.string().optional().meta(Unrestricted32),
+  surface_slot_id: z65.string().nullable().optional().meta(Unrestricted32),
+  placement_id: z65.string().nullable().optional().meta(Unrestricted32),
+  payload_id: z65.string().nullable().optional().meta(Unrestricted32),
+  request_id: z65.string().optional().meta(Unrestricted32),
+  experiment_id: z65.string().nullable().optional().meta(Unrestricted32),
+  variant_key: z65.string().nullable().optional().meta(Unrestricted32),
+  tenant_id: z65.string().optional().meta(Unrestricted32),
   // ── Lifted provenance ────────────────────────────────────────────────
   //
   // `properties` is a serialized JSON string, so anything left inside it is
@@ -20054,13 +20396,13 @@ var SdkTrackEventSchema = z63.object({
   // route genuinely new high-volume event classes to their own datasource
   // rather than widening this one.
   /** Sortable unique id minted at capture. Carried now so historical rows have it if dedup ever moves off `request_id` — a destructive sorting-key change not worth paying for while storage-layer dedup already collapses re-delivery. */
-  event_id: z63.string().nullable().optional().meta(Unrestricted32),
+  event_id: z65.string().nullable().optional().meta(Unrestricted32),
   /** See {@link EventOriginSchema}. Low cardinality; every scoring query filters on it. */
   origin: EventOriginSchema.nullable().optional().meta(Unrestricted32),
   /** Immutable Playbook version that produced the experience. The field that makes a past decision reproducible. */
-  playbook_version: z63.string().nullable().optional().meta(Unrestricted32),
+  playbook_version: z65.string().nullable().optional().meta(Unrestricted32),
   /** Correlates every event caused by one decision — a join key, not a group-by. */
-  decision_id: z63.string().nullable().optional().meta(Unrestricted32),
+  decision_id: z65.string().nullable().optional().meta(Unrestricted32),
   /**
    * Caller-declared test traffic (plan 164): set from the SDK's `test` init
    * option, stamped on every emitted event. Analytics pipes exclude
@@ -20069,7 +20411,7 @@ var SdkTrackEventSchema = z63.object({
    * placement "Test Mode" (plan 08c), which is a server-decided per-user
    * flag on DECISIONING responses — this one marks EMITTED events.
    */
-  test: z63.boolean().optional().meta(Unrestricted32)
+  test: z65.boolean().optional().meta(Unrestricted32)
 }).meta(
   {
     id: "SdkTrackEvent",
@@ -20080,10 +20422,10 @@ var SdkTrackEventSchema = z63.object({
 var TrackEventSchema = SdkTrackEventSchema.extend({ playbook_provenance: eventDraftField }).refine(consistentPlaybookReference, conflictingPlaybookReference).meta({ ...playbookReferenceJsonSchema, id: "TrackEvent", "x-revturbine-schema-persistence": Transient23, "x-revturbine-schema-exposure": External12 });
 var DraftTrackEventSchema = SdkTrackEventSchema.extend({
   playbook_provenance: DraftEventProvenanceSchema.meta(Unrestricted32),
-  playbook_version: z63.null().optional().meta(Unrestricted32)
+  playbook_version: z65.null().optional().meta(Unrestricted32)
 }).meta({ id: "DraftTrackEvent", "x-revturbine-schema-persistence": Transient23, "x-revturbine-schema-exposure": External12 });
-var TrackIngestBatchSchema = z63.object({
-  events: z63.array(TrackEventSchema).min(1).max(MAX_TRACK_EVENTS_PER_BATCH).meta(Unrestricted32)
+var TrackIngestBatchSchema = z65.object({
+  events: z65.array(TrackEventSchema).min(1).max(MAX_TRACK_EVENTS_PER_BATCH).meta(Unrestricted32)
 }).meta(
   {
     id: "TrackIngestBatch",
@@ -20092,22 +20434,22 @@ var TrackIngestBatchSchema = z63.object({
   }
 );
 var MAX_SDK_META_EVENTS_PER_BATCH = 10;
-var SdkMetaEventTypeSchema = z63.enum(["sdk_init", "sdk_error", "sdk_validation_warning", "resolution_failure"]).meta(
+var SdkMetaEventTypeSchema = z65.enum(["sdk_init", "sdk_error", "sdk_validation_warning", "resolution_failure"]).meta(
   {
     id: "SdkMetaEventType",
     "x-revturbine-schema-persistence": Transient23,
     "x-revturbine-schema-exposure": External12
   }
 );
-var SdkConfigShapeSchema = z63.object({
-  plans: z63.number().int().min(0).meta(Unrestricted32),
-  entitlements: z63.number().int().min(0).meta(Unrestricted32),
-  entitlement_rules: z63.number().int().min(0).meta(Unrestricted32),
-  segments: z63.number().int().min(0).meta(Unrestricted32),
-  placements: z63.number().int().min(0).meta(Unrestricted32),
-  placement_payloads: z63.number().int().min(0).meta(Unrestricted32),
-  content_ui_paths: z63.number().int().min(0).meta(Unrestricted32),
-  surface_templates: z63.number().int().min(0).meta(Unrestricted32)
+var SdkConfigShapeSchema = z65.object({
+  plans: z65.number().int().min(0).meta(Unrestricted32),
+  entitlements: z65.number().int().min(0).meta(Unrestricted32),
+  entitlement_rules: z65.number().int().min(0).meta(Unrestricted32),
+  segments: z65.number().int().min(0).meta(Unrestricted32),
+  placements: z65.number().int().min(0).meta(Unrestricted32),
+  placement_payloads: z65.number().int().min(0).meta(Unrestricted32),
+  content_ui_paths: z65.number().int().min(0).meta(Unrestricted32),
+  surface_templates: z65.number().int().min(0).meta(Unrestricted32)
 }).meta(
   {
     id: "SdkConfigShape",
@@ -20115,34 +20457,34 @@ var SdkConfigShapeSchema = z63.object({
     "x-revturbine-schema-exposure": External12
   }
 );
-var SdkMetaEventSchema = z63.object({
+var SdkMetaEventSchema = z65.object({
   event_type: SdkMetaEventTypeSchema.meta(Unrestricted32),
-  occurred_at: z63.string().datetime().meta(Unrestricted32),
-  request_id: z63.string().min(1).optional().meta(Unrestricted32),
+  occurred_at: z65.string().datetime().meta(Unrestricted32),
+  request_id: z65.string().min(1).optional().meta(Unrestricted32),
   // One-way, non-reversible hash of a non-secret config identifier (e.g.
   // truncated SHA-256 of config_hash / bundle id). Counts distinct
   // deployments without exposing the real id (REQ-7).
-  config_hash_id: z63.string().min(1).max(64).optional().meta(Unrestricted32),
-  sdk_version: z63.string().min(1).max(64).optional().meta(Unrestricted32),
-  runtime_mode: z63.string().min(1).max(64).optional().meta(Unrestricted32),
-  schema_version: z63.string().min(1).max(64).optional().meta(Unrestricted32),
-  bundle_version: z63.string().min(1).max(64).optional().meta(Unrestricted32),
+  config_hash_id: z65.string().min(1).max(64).optional().meta(Unrestricted32),
+  sdk_version: z65.string().min(1).max(64).optional().meta(Unrestricted32),
+  runtime_mode: z65.string().min(1).max(64).optional().meta(Unrestricted32),
+  schema_version: z65.string().min(1).max(64).optional().meta(Unrestricted32),
+  bundle_version: z65.string().min(1).max(64).optional().meta(Unrestricted32),
   // Present for sdk_init; config-shape counts only, no user context (REQ-6).
   config_shape: SdkConfigShapeSchema.optional().meta(Unrestricted32),
   // Short non-PII diagnostic for sdk_error / sdk_validation_warning.
-  message: z63.string().max(500).optional().meta(Unrestricted32),
+  message: z65.string().max(500).optional().meta(Unrestricted32),
   // Diagnostic fields for `resolution_failure` (plan 144 TASK-20; absorbed
   // plan 124 REQ-5/AC-6 — its Q-1 allow-list, append-only). Every value is
   // an AUTHOR-DEFINED handle or a closed reason code — never user-supplied
   // free text; `message` above remains the only prose field and stays
   // length-capped. Emitted from the SDK's fallback/deny sites so a
   // placement that silently resolves to nothing becomes observable.
-  reason: z63.string().min(1).max(64).optional().meta(Unrestricted32),
-  placement_handle: z63.string().min(1).max(64).optional().meta(Unrestricted32),
-  slot_handle: z63.string().min(1).max(64).optional().meta(Unrestricted32),
-  surface: z63.string().min(1).max(64).optional().meta(Unrestricted32),
-  plan_handle: z63.string().min(1).max(64).optional().meta(Unrestricted32),
-  entitlement_handle: z63.string().min(1).max(64).optional().meta(Unrestricted32)
+  reason: z65.string().min(1).max(64).optional().meta(Unrestricted32),
+  placement_handle: z65.string().min(1).max(64).optional().meta(Unrestricted32),
+  slot_handle: z65.string().min(1).max(64).optional().meta(Unrestricted32),
+  surface: z65.string().min(1).max(64).optional().meta(Unrestricted32),
+  plan_handle: z65.string().min(1).max(64).optional().meta(Unrestricted32),
+  entitlement_handle: z65.string().min(1).max(64).optional().meta(Unrestricted32)
 }).meta(
   {
     id: "SdkMetaEvent",
@@ -20150,8 +20492,8 @@ var SdkMetaEventSchema = z63.object({
     "x-revturbine-schema-exposure": External12
   }
 );
-var SdkMetaIngestBatchSchema = z63.object({
-  events: z63.array(SdkMetaEventSchema).min(1).max(MAX_SDK_META_EVENTS_PER_BATCH).meta(Unrestricted32)
+var SdkMetaIngestBatchSchema = z65.object({
+  events: z65.array(SdkMetaEventSchema).min(1).max(MAX_SDK_META_EVENTS_PER_BATCH).meta(Unrestricted32)
 }).meta(
   {
     id: "SdkMetaIngestBatch",
@@ -20195,21 +20537,21 @@ var eventPaths = {
       tags: ["events"],
       requestParams: {
         ...environmentSelectionParams,
-        query: environmentSelectionParams.query.extend({ window_days: z63.coerce.number().optional() })
+        query: environmentSelectionParams.query.extend({ window_days: z65.coerce.number().optional() })
       },
       responses: { ...environmentSelectionErrors, "200": {
         description: "Observed event vocabulary",
         headers: selectedEnvironmentResponseHeaders,
-        content: { "application/json": { schema: z63.object({
-          items: z63.array(z63.object({
-            event_name: z63.string(),
-            source: z63.string(),
-            last_received: z63.string(),
-            areas: z63.array(z63.string()),
-            taxonomy: z63.object({ purpose: z63.string(), stability: z63.string(), surface: z63.string() }).nullable()
+        content: { "application/json": { schema: z65.object({
+          items: z65.array(z65.object({
+            event_name: z65.string(),
+            source: z65.string(),
+            last_received: z65.string(),
+            areas: z65.array(z65.string()),
+            taxonomy: z65.object({ purpose: z65.string(), stability: z65.string(), surface: z65.string() }).nullable()
           })),
-          window_days: z63.number(),
-          data_mode: z63.enum(["live", "simulation"])
+          window_days: z65.number(),
+          data_mode: z65.enum(["live", "simulation"])
         }) } }
       } },
       "x-revturbine-operation": { exposure: "internal", resource: "events" }
@@ -20221,13 +20563,13 @@ var eventPaths = {
       summary: "Search ingested events",
       requestParams: { ...environmentSelectionParams, query: EventSearchParamsSchema.extend({
         ...environmentSelectionParams.query.shape,
-        from: z63.string().optional(),
-        to: z63.string().optional(),
-        window: z63.enum(["1h", "24h", "7d", "30d", "90d"]).optional(),
-        noun: z63.enum(["user_id", "account_id", "request_id"]).optional(),
-        id: z63.string().optional(),
-        pagination: z63.literal("cursor").optional(),
-        cursor: z63.string().optional()
+        from: z65.string().optional(),
+        to: z65.string().optional(),
+        window: z65.enum(["1h", "24h", "7d", "30d", "90d"]).optional(),
+        noun: z65.enum(["user_id", "account_id", "request_id"]).optional(),
+        id: z65.string().optional(),
+        pagination: z65.literal("cursor").optional(),
+        cursor: z65.string().optional()
       }) },
       tags: ["events"],
       responses: {
@@ -20236,15 +20578,15 @@ var eventPaths = {
           description: "Paginated event results",
           headers: selectedEnvironmentResponseHeaders,
           content: { "application/json": { schema: PaginatedResponseSchema(IngestedEventSchema.extend({
-            account_id: z63.string(),
-            environment_id: z63.string(),
-            event_key: z63.string(),
-            stored_event_ts: z63.string()
+            account_id: z65.string(),
+            environment_id: z65.string(),
+            event_key: z65.string(),
+            stored_event_ts: z65.string()
           })).omit({ has_more: true }).extend({
-            data_mode: z63.enum(["live", "simulation"]),
-            truncated: z63.boolean(),
-            account_users_capped: z63.boolean(),
-            next_cursor: z63.string().nullable()
+            data_mode: z65.enum(["live", "simulation"]),
+            truncated: z65.boolean(),
+            account_users_capped: z65.boolean(),
+            next_cursor: z65.string().nullable()
           }) } }
         },
         default: { description: "Error response", content: { "application/json": { schema: ErrorEnvelope } } }
@@ -20273,7 +20615,7 @@ var eventPaths = {
 };
 
 // scaffold/src/events/models/segment-envelope.ts
-import { z as z64 } from "zod";
+import { z as z66 } from "zod";
 var { Unrestricted: Unrestricted33, Pii: Pii5 } = DataClassification;
 var { Transient: Transient24 } = SchemaPersistence;
 var { Internal: Internal21, External: External13 } = SchemaExposure;
@@ -20289,10 +20631,10 @@ var MAX_EVENT_JSON_DEPTH = 32;
 var MAX_EVENT_TAGS = 32;
 var MAX_EVENT_TAG_LENGTH = 64;
 var PERSON_IDENTITY_ANY_OF = [{ required: ["userId"] }, { required: ["anonymousId"] }];
-var isoDateTime3 = () => z64.iso.datetime({ offset: true });
-var identityKey = () => z64.string().min(1);
-var jsonObject = () => z64.record(z64.string(), z64.unknown());
-var RevturbineIdentitySourceSchema = z64.enum(["account_primary_contact"]).meta({
+var isoDateTime3 = () => z66.iso.datetime({ offset: true });
+var identityKey = () => z66.string().min(1);
+var jsonObject = () => z66.record(z66.string(), z66.unknown());
+var RevturbineIdentitySourceSchema = z66.enum(["account_primary_contact"]).meta({
   id: "RevturbineIdentitySource",
   "x-revturbine-schema-persistence": Transient24,
   "x-revturbine-schema-exposure": External13
@@ -20305,7 +20647,7 @@ var revturbineContextOptionalFields = {
   /** Observation provenance — describes, never authorizes. */
   origin: EventOriginSchema.optional().meta(Unrestricted33),
   /** Caller-declared test traffic (plan 164); default-excluded from analytics denominators. */
-  test: z64.boolean().optional().meta(Unrestricted33),
+  test: z66.boolean().optional().meta(Unrestricted33),
   /** Immutable Playbook version that produced the experience. */
   playbook_version: identityKey().optional().meta(Unrestricted33),
   /** Correlates every event one decision caused. */
@@ -20314,7 +20656,7 @@ var revturbineContextOptionalFields = {
   request_id: identityKey().optional().meta(Unrestricted33),
   /** SDK session identifier; existing session privacy classification applies. */
   session_id: identityKey().optional().meta(Pii5),
-  tags: z64.array(z64.string().min(1).max(MAX_EVENT_TAG_LENGTH)).max(MAX_EVENT_TAGS).optional().meta(Unrestricted33),
+  tags: z66.array(z66.string().min(1).max(MAX_EVENT_TAG_LENGTH)).max(MAX_EVENT_TAGS).optional().meta(Unrestricted33),
   surface_slot_id: identityKey().optional().meta(Unrestricted33),
   placement_id: identityKey().optional().meta(Unrestricted33),
   payload_id: identityKey().optional().meta(Unrestricted33),
@@ -20327,8 +20669,8 @@ var revturbineContextOptionalFields = {
   simulation_scenario_id: identityKey().optional().meta(Unrestricted33),
   identity_source: RevturbineIdentitySourceSchema.optional().meta(Unrestricted33)
 };
-var envelopeVersion = () => z64.number().int().min(FIRST_SEGMENT_EVENT_ENVELOPE_SCHEMA_VERSION).max(EVENT_ENVELOPE_SCHEMA_VERSION);
-var SdkRevturbineEventContextSchema = z64.looseObject({
+var envelopeVersion = () => z66.number().int().min(FIRST_SEGMENT_EVENT_ENVELOPE_SCHEMA_VERSION).max(EVENT_ENVELOPE_SCHEMA_VERSION);
+var SdkRevturbineEventContextSchema = z66.looseObject({
   schema_version: envelopeVersion().optional().meta(Unrestricted33),
   ...revturbineContextOptionalFields
 }).meta({
@@ -20337,9 +20679,9 @@ var SdkRevturbineEventContextSchema = z64.looseObject({
   "x-revturbine-schema-exposure": External13
 });
 var RevturbineEventContextSchema = SdkRevturbineEventContextSchema.extend({ playbook_provenance: eventDraftField }).refine(consistentPlaybookReference, conflictingPlaybookReference).meta({ ...playbookReferenceJsonSchema, id: "RevturbineEventContext", "x-revturbine-schema-persistence": Transient24, "x-revturbine-schema-exposure": External13 });
-var SdkRevturbineProducerEventContextSchema = z64.strictObject({
+var SdkRevturbineProducerEventContextSchema = z66.strictObject({
   ...revturbineContextOptionalFields,
-  schema_version: z64.literal(EVENT_ENVELOPE_SCHEMA_VERSION).meta(Unrestricted33),
+  schema_version: z66.literal(EVENT_ENVELOPE_SCHEMA_VERSION).meta(Unrestricted33),
   environment_id: identityKey().meta(Unrestricted33),
   origin: EventOriginSchema.meta(Unrestricted33)
 }).meta({
@@ -20348,7 +20690,7 @@ var SdkRevturbineProducerEventContextSchema = z64.strictObject({
   "x-revturbine-schema-exposure": External13
 });
 var RevturbineProducerEventContextSchema = SdkRevturbineProducerEventContextSchema.extend({ playbook_provenance: eventDraftField }).refine(consistentPlaybookReference, conflictingPlaybookReference).meta({ ...playbookReferenceJsonSchema, id: "RevturbineProducerEventContext", "x-revturbine-schema-persistence": Transient24, "x-revturbine-schema-exposure": External13 });
-var SdkRevturbineCanonicalEventContextSchema = z64.looseObject({
+var SdkRevturbineCanonicalEventContextSchema = z66.looseObject({
   ...revturbineContextOptionalFields,
   schema_version: envelopeVersion().meta(Unrestricted33),
   tenant_id: identityKey().meta(Unrestricted33),
@@ -20359,20 +20701,20 @@ var SdkRevturbineCanonicalEventContextSchema = z64.looseObject({
   "x-revturbine-schema-exposure": Internal21
 });
 var RevturbineCanonicalEventContextSchema = SdkRevturbineCanonicalEventContextSchema.extend({ playbook_provenance: eventDraftField }).refine(consistentPlaybookReference, conflictingPlaybookReference).meta({ ...playbookReferenceJsonSchema, id: "RevturbineCanonicalEventContext", "x-revturbine-schema-persistence": Transient24, "x-revturbine-schema-exposure": Internal21 });
-var SegmentPageContextSchema = z64.looseObject({
-  path: z64.string().optional().meta(Unrestricted33),
-  referrer: z64.string().optional().meta(Unrestricted33),
-  search: z64.string().optional().meta(Unrestricted33),
-  title: z64.string().optional().meta(Unrestricted33),
-  url: z64.string().optional().meta(Unrestricted33)
+var SegmentPageContextSchema = z66.looseObject({
+  path: z66.string().optional().meta(Unrestricted33),
+  referrer: z66.string().optional().meta(Unrestricted33),
+  search: z66.string().optional().meta(Unrestricted33),
+  title: z66.string().optional().meta(Unrestricted33),
+  url: z66.string().optional().meta(Unrestricted33)
 }).meta({
   id: "SegmentPageContext",
   "x-revturbine-schema-persistence": Transient24,
   "x-revturbine-schema-exposure": External13
 });
-var SegmentLibraryContextSchema = z64.looseObject({
-  name: z64.string().min(1).optional().meta(Unrestricted33),
-  version: z64.string().min(1).optional().meta(Unrestricted33)
+var SegmentLibraryContextSchema = z66.looseObject({
+  name: z66.string().min(1).optional().meta(Unrestricted33),
+  version: z66.string().min(1).optional().meta(Unrestricted33)
 }).meta({
   id: "SegmentLibraryContext",
   "x-revturbine-schema-persistence": Transient24,
@@ -20383,12 +20725,12 @@ var segmentContextFields = {
   traits: jsonObject().optional().meta(Pii5),
   page: SegmentPageContextSchema.optional().meta(Unrestricted33),
   library: SegmentLibraryContextSchema.optional().meta(Unrestricted33),
-  ip: z64.string().min(1).optional().meta(Pii5),
-  userAgent: z64.string().min(1).optional().meta(Unrestricted33),
-  locale: z64.string().min(1).optional().meta(Unrestricted33),
-  timezone: z64.string().min(1).optional().meta(Unrestricted33)
+  ip: z66.string().min(1).optional().meta(Pii5),
+  userAgent: z66.string().min(1).optional().meta(Unrestricted33),
+  locale: z66.string().min(1).optional().meta(Unrestricted33),
+  timezone: z66.string().min(1).optional().meta(Unrestricted33)
 };
-var SegmentEventContextSchema = z64.looseObject({
+var SegmentEventContextSchema = z66.looseObject({
   ...segmentContextFields,
   revturbine: RevturbineEventContextSchema.optional().meta(Unrestricted33)
 }).meta({
@@ -20396,7 +20738,7 @@ var SegmentEventContextSchema = z64.looseObject({
   "x-revturbine-schema-persistence": Transient24,
   "x-revturbine-schema-exposure": External13
 });
-var RevturbineProducerSegmentContextSchema = z64.looseObject({
+var RevturbineProducerSegmentContextSchema = z66.looseObject({
   ...segmentContextFields,
   revturbine: RevturbineProducerEventContextSchema.meta(Unrestricted33)
 }).meta({
@@ -20404,7 +20746,7 @@ var RevturbineProducerSegmentContextSchema = z64.looseObject({
   "x-revturbine-schema-persistence": Transient24,
   "x-revturbine-schema-exposure": External13
 });
-var CanonicalSegmentContextSchema = z64.looseObject({
+var CanonicalSegmentContextSchema = z66.looseObject({
   ...segmentContextFields,
   revturbine: RevturbineCanonicalEventContextSchema.meta(Unrestricted33)
 }).meta({
@@ -20460,7 +20802,7 @@ function refineMessage(tier2) {
 var segmentCommonFields = {
   userId: identityKey().optional().meta(Unrestricted33),
   anonymousId: identityKey().optional().meta(Unrestricted33),
-  messageId: z64.string().min(1).max(SEGMENT_MAX_MESSAGE_ID_LENGTH).optional().meta(Unrestricted33),
+  messageId: z66.string().min(1).max(SEGMENT_MAX_MESSAGE_ID_LENGTH).optional().meta(Unrestricted33),
   /** Captured source-occurrence time. */
   timestamp: isoDateTime3().optional().meta(Unrestricted33),
   /** Send time — never a substitute for `timestamp`. */
@@ -20468,7 +20810,7 @@ var segmentCommonFields = {
   /** Trusted receive time; server-owned on the canonical record. */
   receivedAt: isoDateTime3().optional().meta(Unrestricted33),
   originalTimestamp: isoDateTime3().optional().meta(Unrestricted33),
-  channel: z64.string().min(1).optional().meta(Unrestricted33),
+  channel: z66.string().min(1).optional().meta(Unrestricted33),
   integrations: jsonObject().optional().meta(Unrestricted33)
 };
 var inputCommonFields = {
@@ -20477,46 +20819,46 @@ var inputCommonFields = {
 };
 var producerCommonFields = {
   ...segmentCommonFields,
-  messageId: z64.string().min(1).max(SEGMENT_MAX_MESSAGE_ID_LENGTH).meta(Unrestricted33),
+  messageId: z66.string().min(1).max(SEGMENT_MAX_MESSAGE_ID_LENGTH).meta(Unrestricted33),
   timestamp: isoDateTime3().meta(Unrestricted33),
   context: RevturbineProducerSegmentContextSchema.meta(Unrestricted33)
 };
 var canonicalCommonFields = {
   ...segmentCommonFields,
-  messageId: z64.string().min(1).max(SEGMENT_MAX_MESSAGE_ID_LENGTH).meta(Unrestricted33),
+  messageId: z66.string().min(1).max(SEGMENT_MAX_MESSAGE_ID_LENGTH).meta(Unrestricted33),
   timestamp: isoDateTime3().meta(Unrestricted33),
   receivedAt: isoDateTime3().meta(Unrestricted33),
   context: CanonicalSegmentContextSchema.meta(Unrestricted33)
 };
 var trackFields = {
-  type: z64.literal("track").meta(Unrestricted33),
+  type: z66.literal("track").meta(Unrestricted33),
   /** Exact canonical event text — preserved verbatim, never normalized or prefixed. */
-  event: z64.string().min(1).meta(Unrestricted33),
+  event: z66.string().min(1).meta(Unrestricted33),
   properties: jsonObject().optional().meta(Unrestricted33)
 };
 var identifyFields = {
-  type: z64.literal("identify").meta(Unrestricted33),
+  type: z66.literal("identify").meta(Unrestricted33),
   traits: jsonObject().optional().meta(Pii5)
 };
 var groupFields = {
-  type: z64.literal("group").meta(Unrestricted33),
+  type: z66.literal("group").meta(Unrestricted33),
   /** The customer account being associated — an analytics association, never RT tenant membership. */
   groupId: identityKey().meta(Unrestricted33),
   traits: jsonObject().optional().meta(Pii5)
 };
 var pageFields = {
-  type: z64.literal("page").meta(Unrestricted33),
-  name: z64.string().min(1).optional().meta(Unrestricted33),
+  type: z66.literal("page").meta(Unrestricted33),
+  name: z66.string().min(1).optional().meta(Unrestricted33),
   /** Page `category`, where supplied, travels inside `properties`. */
   properties: jsonObject().optional().meta(Unrestricted33)
 };
 var screenFields = {
-  type: z64.literal("screen").meta(Unrestricted33),
-  name: z64.string().min(1).optional().meta(Unrestricted33),
+  type: z66.literal("screen").meta(Unrestricted33),
+  name: z66.string().min(1).optional().meta(Unrestricted33),
   properties: jsonObject().optional().meta(Unrestricted33)
 };
 var aliasFields = {
-  type: z64.literal("alias").meta(Unrestricted33),
+  type: z66.literal("alias").meta(Unrestricted33),
   /** The earlier identity being associated. Identity key — hashed in the same domain as `userId`/`anonymousId` at ingress (REQ-8). */
   previousId: identityKey().meta(Unrestricted33)
 };
@@ -20526,13 +20868,13 @@ var methodMeta = (id14, exposure) => ({
   "x-revturbine-schema-exposure": exposure,
   anyOf: PERSON_IDENTITY_ANY_OF
 });
-var SegmentTrackInputSchema = z64.looseObject({ ...inputCommonFields, ...trackFields }).superRefine(refineMessage("input")).meta(methodMeta("SegmentTrackInput", External13));
-var SegmentIdentifyInputSchema = z64.looseObject({ ...inputCommonFields, ...identifyFields }).superRefine(refineMessage("input")).meta(methodMeta("SegmentIdentifyInput", External13));
-var SegmentGroupInputSchema = z64.looseObject({ ...inputCommonFields, ...groupFields }).superRefine(refineMessage("input")).meta(methodMeta("SegmentGroupInput", External13));
-var SegmentPageInputSchema = z64.looseObject({ ...inputCommonFields, ...pageFields }).superRefine(refineMessage("input")).meta(methodMeta("SegmentPageInput", External13));
-var SegmentScreenInputSchema = z64.looseObject({ ...inputCommonFields, ...screenFields }).superRefine(refineMessage("input")).meta(methodMeta("SegmentScreenInput", External13));
-var SegmentAliasInputSchema = z64.looseObject({ ...inputCommonFields, ...aliasFields }).superRefine(refineMessage("input")).meta(methodMeta("SegmentAliasInput", External13));
-var SegmentEventInputSchema = z64.discriminatedUnion("type", [
+var SegmentTrackInputSchema = z66.looseObject({ ...inputCommonFields, ...trackFields }).superRefine(refineMessage("input")).meta(methodMeta("SegmentTrackInput", External13));
+var SegmentIdentifyInputSchema = z66.looseObject({ ...inputCommonFields, ...identifyFields }).superRefine(refineMessage("input")).meta(methodMeta("SegmentIdentifyInput", External13));
+var SegmentGroupInputSchema = z66.looseObject({ ...inputCommonFields, ...groupFields }).superRefine(refineMessage("input")).meta(methodMeta("SegmentGroupInput", External13));
+var SegmentPageInputSchema = z66.looseObject({ ...inputCommonFields, ...pageFields }).superRefine(refineMessage("input")).meta(methodMeta("SegmentPageInput", External13));
+var SegmentScreenInputSchema = z66.looseObject({ ...inputCommonFields, ...screenFields }).superRefine(refineMessage("input")).meta(methodMeta("SegmentScreenInput", External13));
+var SegmentAliasInputSchema = z66.looseObject({ ...inputCommonFields, ...aliasFields }).superRefine(refineMessage("input")).meta(methodMeta("SegmentAliasInput", External13));
+var SegmentEventInputSchema = z66.discriminatedUnion("type", [
   SegmentTrackInputSchema,
   SegmentIdentifyInputSchema,
   SegmentGroupInputSchema,
@@ -20544,12 +20886,12 @@ var SegmentEventInputSchema = z64.discriminatedUnion("type", [
   "x-revturbine-schema-persistence": Transient24,
   "x-revturbine-schema-exposure": External13
 });
-var RevturbineProducerTrackEventSchema = z64.looseObject({ ...producerCommonFields, ...trackFields }).superRefine(refineMessage("producer")).meta(methodMeta("RevturbineProducerTrackEvent", External13));
-var RevturbineProducerIdentifyEventSchema = z64.looseObject({ ...producerCommonFields, ...identifyFields }).superRefine(refineMessage("producer")).meta(methodMeta("RevturbineProducerIdentifyEvent", External13));
-var RevturbineProducerGroupEventSchema = z64.looseObject({ ...producerCommonFields, ...groupFields }).superRefine(refineMessage("producer")).meta(methodMeta("RevturbineProducerGroupEvent", External13));
-var RevturbineProducerPageEventSchema = z64.looseObject({ ...producerCommonFields, ...pageFields }).superRefine(refineMessage("producer")).meta(methodMeta("RevturbineProducerPageEvent", External13));
-var RevturbineProducerScreenEventSchema = z64.looseObject({ ...producerCommonFields, ...screenFields }).superRefine(refineMessage("producer")).meta(methodMeta("RevturbineProducerScreenEvent", External13));
-var RevturbineProducerAliasEventSchema = z64.looseObject({
+var RevturbineProducerTrackEventSchema = z66.looseObject({ ...producerCommonFields, ...trackFields }).superRefine(refineMessage("producer")).meta(methodMeta("RevturbineProducerTrackEvent", External13));
+var RevturbineProducerIdentifyEventSchema = z66.looseObject({ ...producerCommonFields, ...identifyFields }).superRefine(refineMessage("producer")).meta(methodMeta("RevturbineProducerIdentifyEvent", External13));
+var RevturbineProducerGroupEventSchema = z66.looseObject({ ...producerCommonFields, ...groupFields }).superRefine(refineMessage("producer")).meta(methodMeta("RevturbineProducerGroupEvent", External13));
+var RevturbineProducerPageEventSchema = z66.looseObject({ ...producerCommonFields, ...pageFields }).superRefine(refineMessage("producer")).meta(methodMeta("RevturbineProducerPageEvent", External13));
+var RevturbineProducerScreenEventSchema = z66.looseObject({ ...producerCommonFields, ...screenFields }).superRefine(refineMessage("producer")).meta(methodMeta("RevturbineProducerScreenEvent", External13));
+var RevturbineProducerAliasEventSchema = z66.looseObject({
   ...producerCommonFields,
   ...aliasFields,
   userId: identityKey().meta(Unrestricted33)
@@ -20558,7 +20900,7 @@ var RevturbineProducerAliasEventSchema = z64.looseObject({
   "x-revturbine-schema-persistence": Transient24,
   "x-revturbine-schema-exposure": External13
 });
-var RevturbineProducerEventSchema = z64.discriminatedUnion("type", [
+var RevturbineProducerEventSchema = z66.discriminatedUnion("type", [
   RevturbineProducerTrackEventSchema,
   RevturbineProducerIdentifyEventSchema,
   RevturbineProducerGroupEventSchema,
@@ -20570,13 +20912,13 @@ var RevturbineProducerEventSchema = z64.discriminatedUnion("type", [
   "x-revturbine-schema-persistence": Transient24,
   "x-revturbine-schema-exposure": External13
 });
-var CanonicalTrackEventSchema = z64.looseObject({ ...canonicalCommonFields, ...trackFields }).superRefine(refineMessage("canonical")).meta(methodMeta("CanonicalTrackEvent", Internal21));
-var CanonicalIdentifyEventSchema = z64.looseObject({ ...canonicalCommonFields, ...identifyFields }).superRefine(refineMessage("canonical")).meta(methodMeta("CanonicalIdentifyEvent", Internal21));
-var CanonicalGroupEventSchema = z64.looseObject({ ...canonicalCommonFields, ...groupFields }).superRefine(refineMessage("canonical")).meta(methodMeta("CanonicalGroupEvent", Internal21));
-var CanonicalPageEventSchema = z64.looseObject({ ...canonicalCommonFields, ...pageFields }).superRefine(refineMessage("canonical")).meta(methodMeta("CanonicalPageEvent", Internal21));
-var CanonicalScreenEventSchema = z64.looseObject({ ...canonicalCommonFields, ...screenFields }).superRefine(refineMessage("canonical")).meta(methodMeta("CanonicalScreenEvent", Internal21));
-var CanonicalAliasEventSchema = z64.looseObject({ ...canonicalCommonFields, ...aliasFields }).superRefine(refineMessage("canonical")).meta(methodMeta("CanonicalAliasEvent", Internal21));
-var CanonicalAnalyticsEventSchema = z64.discriminatedUnion("type", [
+var CanonicalTrackEventSchema = z66.looseObject({ ...canonicalCommonFields, ...trackFields }).superRefine(refineMessage("canonical")).meta(methodMeta("CanonicalTrackEvent", Internal21));
+var CanonicalIdentifyEventSchema = z66.looseObject({ ...canonicalCommonFields, ...identifyFields }).superRefine(refineMessage("canonical")).meta(methodMeta("CanonicalIdentifyEvent", Internal21));
+var CanonicalGroupEventSchema = z66.looseObject({ ...canonicalCommonFields, ...groupFields }).superRefine(refineMessage("canonical")).meta(methodMeta("CanonicalGroupEvent", Internal21));
+var CanonicalPageEventSchema = z66.looseObject({ ...canonicalCommonFields, ...pageFields }).superRefine(refineMessage("canonical")).meta(methodMeta("CanonicalPageEvent", Internal21));
+var CanonicalScreenEventSchema = z66.looseObject({ ...canonicalCommonFields, ...screenFields }).superRefine(refineMessage("canonical")).meta(methodMeta("CanonicalScreenEvent", Internal21));
+var CanonicalAliasEventSchema = z66.looseObject({ ...canonicalCommonFields, ...aliasFields }).superRefine(refineMessage("canonical")).meta(methodMeta("CanonicalAliasEvent", Internal21));
+var CanonicalAnalyticsEventSchema = z66.discriminatedUnion("type", [
   CanonicalTrackEventSchema,
   CanonicalIdentifyEventSchema,
   CanonicalGroupEventSchema,
@@ -20588,8 +20930,8 @@ var CanonicalAnalyticsEventSchema = z64.discriminatedUnion("type", [
   "x-revturbine-schema-persistence": Transient24,
   "x-revturbine-schema-exposure": Internal21
 });
-var SegmentIngestBatchSchema = z64.strictObject({
-  batch: z64.array(SegmentEventInputSchema).min(1).max(MAX_SEGMENT_MESSAGES_PER_BATCH).meta(Unrestricted33),
+var SegmentIngestBatchSchema = z66.strictObject({
+  batch: z66.array(SegmentEventInputSchema).min(1).max(MAX_SEGMENT_MESSAGES_PER_BATCH).meta(Unrestricted33),
   sentAt: isoDateTime3().optional().meta(Unrestricted33)
 }).meta({
   id: "SegmentIngestBatch",
@@ -20642,8 +20984,8 @@ function liftTrackEventToSegmentInput(event) {
     experiment_id: event.experiment_id,
     variant_key: event.variant_key
   };
-  for (const [key4, value] of Object.entries(carried)) {
-    if (value !== null && value !== void 0) revturbine[key4] = value;
+  for (const [key6, value] of Object.entries(carried)) {
+    if (value !== null && value !== void 0) revturbine[key6] = value;
   }
   const candidate2 = {
     type: "track",
@@ -20665,46 +21007,46 @@ function liftTrackEventToSegmentInput(event) {
 }
 
 // scaffold/src/customers/models/primary-contact.ts
-import { z as z65 } from "zod";
+import { z as z67 } from "zod";
 var { Unrestricted: Unrestricted34 } = DataClassification;
 var { Transient: Transient25 } = SchemaPersistence;
 var { Internal: Internal22 } = SchemaExposure;
-var PrimaryContactDesignationSchema = z65.enum(["first_user_default", "explicit"]).meta({
+var PrimaryContactDesignationSchema = z67.enum(["first_user_default", "explicit"]).meta({
   id: "PrimaryContactDesignation",
   "x-revturbine-schema-persistence": Transient25,
   "x-revturbine-schema-exposure": Internal22
 });
-var AccountPrimaryContactBindingSchema = z65.strictObject({
-  tenant_id: z65.string().min(1).meta(Unrestricted34),
-  account_id: z65.string().min(1).meta(Unrestricted34),
-  contact_user_id: z65.string().min(1).meta(Unrestricted34),
+var AccountPrimaryContactBindingSchema = z67.strictObject({
+  tenant_id: z67.string().min(1).meta(Unrestricted34),
+  account_id: z67.string().min(1).meta(Unrestricted34),
+  contact_user_id: z67.string().min(1).meta(Unrestricted34),
   designation: PrimaryContactDesignationSchema.meta(Unrestricted34),
-  revision: z65.number().int().min(1).meta(Unrestricted34),
-  designated_at: z65.iso.datetime({ offset: true }).meta(Unrestricted34)
+  revision: z67.number().int().min(1).meta(Unrestricted34),
+  designated_at: z67.iso.datetime({ offset: true }).meta(Unrestricted34)
 }).meta({
   id: "AccountPrimaryContactBinding",
   "x-revturbine-schema-persistence": Transient25,
   "x-revturbine-schema-exposure": Internal22
 });
-var PrimaryContactUnresolvedReasonSchema = z65.enum(["no_binding", "ambiguous_binding", "contact_deleted", "out_of_scope"]).meta({
+var PrimaryContactUnresolvedReasonSchema = z67.enum(["no_binding", "ambiguous_binding", "contact_deleted", "out_of_scope"]).meta({
   id: "PrimaryContactUnresolvedReason",
   "x-revturbine-schema-persistence": Transient25,
   "x-revturbine-schema-exposure": Internal22
 });
 var PRIMARY_CONTACT_UNRESOLVED_CODE = "primary_contact_unresolved";
-var PrimaryContactResolutionSchema = z65.discriminatedUnion("status", [
-  z65.strictObject({
-    status: z65.literal("resolved").meta(Unrestricted34),
+var PrimaryContactResolutionSchema = z67.discriminatedUnion("status", [
+  z67.strictObject({
+    status: z67.literal("resolved").meta(Unrestricted34),
     binding: AccountPrimaryContactBindingSchema.meta(Unrestricted34),
-    resolved_at: z65.iso.datetime({ offset: true }).meta(Unrestricted34)
+    resolved_at: z67.iso.datetime({ offset: true }).meta(Unrestricted34)
   }),
-  z65.strictObject({
-    status: z65.literal("unresolved").meta(Unrestricted34),
-    code: z65.literal(PRIMARY_CONTACT_UNRESOLVED_CODE).meta(Unrestricted34),
+  z67.strictObject({
+    status: z67.literal("unresolved").meta(Unrestricted34),
+    code: z67.literal(PRIMARY_CONTACT_UNRESOLVED_CODE).meta(Unrestricted34),
     reason: PrimaryContactUnresolvedReasonSchema.meta(Unrestricted34),
-    tenant_id: z65.string().min(1).meta(Unrestricted34),
-    account_id: z65.string().min(1).meta(Unrestricted34),
-    resolved_at: z65.iso.datetime({ offset: true }).meta(Unrestricted34)
+    tenant_id: z67.string().min(1).meta(Unrestricted34),
+    account_id: z67.string().min(1).meta(Unrestricted34),
+    resolved_at: z67.iso.datetime({ offset: true }).meta(Unrestricted34)
   })
 ]).meta({
   id: "PrimaryContactResolution",
@@ -20756,7 +21098,7 @@ function applyPrimaryContactEnrichment(message2, resolution, authenticatedTenant
 }
 
 // scaffold/src/customers/models/stripe-discovery.ts
-import { z as z66 } from "zod";
+import { z as z68 } from "zod";
 var priv = { ...DataClassification.Operational, ...ServerOnly, readOnly: true };
 var privBilling = { ...DataClassification.Financial, ...ServerOnly, readOnly: true };
 var safe = { ...DataClassification.Operational, readOnly: true };
@@ -20772,24 +21114,24 @@ var persisted7 = (id14, table, uniqueBy, indexes) => ({
   ...schemaFacets(SchemaContext.Billing, { sdkInput: false, source: SchemaSource.Stripe }),
   "x-revturbine-persistence": { table, uniqueBy, indexes }
 });
-var providerId5 = () => z66.string().min(1).max(255);
-var isoTime = () => z66.string().datetime();
-var optionalTime2 = (meta14 = priv) => isoTime().nullable().default(null).meta(meta14);
+var providerId5 = () => z68.string().min(1).max(255);
+var isoTime = () => z68.string().datetime();
+var optionalTime2 = (meta16 = priv) => isoTime().nullable().default(null).meta(meta16);
 var STRIPE_DISCOVERY_PAGE_SIZE = 100;
 var STRIPE_DISCOVERY_MAX_PROVIDER_CALLS_PER_ATTEMPT = 12;
 var STRIPE_DISCOVERY_MAX_ATTEMPT_MS = 15e3;
 var STRIPE_DISCOVERY_PENDING_LIMIT = STRIPE_DISCOVERY_PAGE_SIZE;
 var STRIPE_DISCOVERY_MAX_BINDINGS_PER_TICK = 5;
-var StripeDiscoveryPopulationSchema = z66.discriminatedUnion("kind", [
-  z66.strictObject({ kind: z66.literal("ordinary").meta(priv) }),
-  z66.strictObject({
-    kind: z66.literal("restricted").meta(priv),
+var StripeDiscoveryPopulationSchema = z68.discriminatedUnion("kind", [
+  z68.strictObject({ kind: z68.literal("ordinary").meta(priv) }),
+  z68.strictObject({
+    kind: z68.literal("restricted").meta(priv),
     created_gte: isoTime().optional().meta(priv),
     created_lte: isoTime().optional().meta(priv),
     customer_ref: providerId5().optional().meta(privBilling),
     price_ref: providerId5().optional().meta(privBilling),
     test_clock_ref: providerId5().optional().meta(priv),
-    dataset_id: z66.string().min(1).max(255).optional().meta(priv)
+    dataset_id: z68.string().min(1).max(255).optional().meta(priv)
   })
 ]).superRefine((population, ctx) => {
   if (population.kind !== "restricted") return;
@@ -20850,7 +21192,7 @@ function stripeProofPopulationVerdict(source, population) {
   return { compatible: true };
 }
 var STRIPE_DISCOVERY_PHASES = ["customers", "subscriptions", "health", "done"];
-var StripeDiscoveryPhaseSchema = z66.enum(STRIPE_DISCOVERY_PHASES).meta(transient13("StripeDiscoveryPhase"));
+var StripeDiscoveryPhaseSchema = z68.enum(STRIPE_DISCOVERY_PHASES).meta(transient13("StripeDiscoveryPhase"));
 var STRIPE_DISCOVERY_TRIGGERS = [
   "oauth_connect",
   "oauth_reconnect",
@@ -20859,7 +21201,7 @@ var STRIPE_DISCOVERY_TRIGGERS = [
   "periodic",
   "webhook_repair"
 ];
-var StripeDiscoveryTriggerSchema = z66.enum(STRIPE_DISCOVERY_TRIGGERS).meta(transient13("StripeDiscoveryTrigger"));
+var StripeDiscoveryTriggerSchema = z68.enum(STRIPE_DISCOVERY_TRIGGERS).meta(transient13("StripeDiscoveryTrigger"));
 var STRIPE_DISCOVERY_RUN_STATUSES = [
   "idle",
   "running",
@@ -20868,7 +21210,7 @@ var STRIPE_DISCOVERY_RUN_STATUSES = [
   "invalid_binding",
   "complete"
 ];
-var StripeDiscoveryRunStatusSchema = z66.enum(STRIPE_DISCOVERY_RUN_STATUSES).meta(transient13("StripeDiscoveryRunStatus"));
+var StripeDiscoveryRunStatusSchema = z68.enum(STRIPE_DISCOVERY_RUN_STATUSES).meta(transient13("StripeDiscoveryRunStatus"));
 var STRIPE_DISCOVERY_FAILURE_CODES = [
   "rate_limited",
   "provider_timeout",
@@ -20883,12 +21225,12 @@ var STRIPE_DISCOVERY_FAILURE_CODES = [
   "enqueue_failed",
   "health_repair_cas_exhausted"
 ];
-var StripeDiscoveryFailureCodeSchema = z66.enum(STRIPE_DISCOVERY_FAILURE_CODES).meta(transient13("StripeDiscoveryFailureCode"));
-var StripeDiscoveryFailureColumnSchema = z66.enum(["none", ...STRIPE_DISCOVERY_FAILURE_CODES]).meta(transient13("StripeDiscoveryFailureColumn"));
+var StripeDiscoveryFailureCodeSchema = z68.enum(STRIPE_DISCOVERY_FAILURE_CODES).meta(transient13("StripeDiscoveryFailureCode"));
+var StripeDiscoveryFailureColumnSchema = z68.enum(["none", ...STRIPE_DISCOVERY_FAILURE_CODES]).meta(transient13("StripeDiscoveryFailureColumn"));
 var STRIPE_DISCOVERY_USER_LINK_STATUSES = ["unmatched", "linked", "conflict"];
 var STRIPE_DISCOVERY_ACCOUNT_LINK_STATUSES = ["unmapped", "mapped", "conflict"];
-var StripeDiscoveryUserLinkStatusSchema = z66.enum(STRIPE_DISCOVERY_USER_LINK_STATUSES).meta(transient13("StripeDiscoveryUserLinkStatus"));
-var StripeDiscoveryAccountLinkStatusSchema = z66.enum(STRIPE_DISCOVERY_ACCOUNT_LINK_STATUSES).meta(transient13("StripeDiscoveryAccountLinkStatus"));
+var StripeDiscoveryUserLinkStatusSchema = z68.enum(STRIPE_DISCOVERY_USER_LINK_STATUSES).meta(transient13("StripeDiscoveryUserLinkStatus"));
+var StripeDiscoveryAccountLinkStatusSchema = z68.enum(STRIPE_DISCOVERY_ACCOUNT_LINK_STATUSES).meta(transient13("StripeDiscoveryAccountLinkStatus"));
 var STRIPE_DISCOVERY_UNRESOLVED_REASONS = [
   "none",
   "no_identity_metadata",
@@ -20896,15 +21238,15 @@ var STRIPE_DISCOVERY_UNRESOLVED_REASONS = [
   "unverified_scope",
   "awaiting_operator"
 ];
-var StripeDiscoveryUnresolvedReasonSchema = z66.enum(STRIPE_DISCOVERY_UNRESOLVED_REASONS).meta(transient13("StripeDiscoveryUnresolvedReason"));
+var StripeDiscoveryUnresolvedReasonSchema = z68.enum(STRIPE_DISCOVERY_UNRESOLVED_REASONS).meta(transient13("StripeDiscoveryUnresolvedReason"));
 var STRIPE_DISCOVERY_LINK_EVIDENCE = ["none", "explicit_metadata", "operator_mapping"];
-var StripeDiscoveryLinkEvidenceSchema = z66.enum(STRIPE_DISCOVERY_LINK_EVIDENCE).meta(transient13("StripeDiscoveryLinkEvidence"));
+var StripeDiscoveryLinkEvidenceSchema = z68.enum(STRIPE_DISCOVERY_LINK_EVIDENCE).meta(transient13("StripeDiscoveryLinkEvidence"));
 var scopeColumns = {
   account_id: providerId5().meta(priv),
-  livemode: z66.boolean().meta(priv),
-  simulation_id: z66.string().min(1).max(255).nullable().default(null).meta(priv),
-  population_key: z66.string().min(1).max(1024).meta(priv),
-  scope_key: z66.string().min(1).max(1536).meta(priv)
+  livemode: z68.boolean().meta(priv),
+  simulation_id: z68.string().min(1).max(255).nullable().default(null).meta(priv),
+  population_key: z68.string().min(1).max(1024).meta(priv),
+  scope_key: z68.string().min(1).max(1536).meta(priv)
 };
 function checkScopeColumns(row3, ctx) {
   const source = {
@@ -20930,24 +21272,24 @@ function checkScopeColumns(row3, ctx) {
   }
 }
 var StripeCustomerInventorySchema = IdField.merge(TenantIdField).merge(TimestampFields).extend({
-  inventory_version: z66.literal(1).meta(priv),
+  inventory_version: z68.literal(1).meta(priv),
   ...scopeColumns,
   customer_ref: providerId5().meta(privBilling),
   first_observed_at: isoTime().meta(priv),
   last_observed_at: isoTime().meta(priv),
   source_created_at: optionalTime2(),
-  provider_state: z66.enum(["present", "deleted"]).default("present").meta(priv),
+  provider_state: z68.enum(["present", "deleted"]).default("present").meta(priv),
   deleted_at: optionalTime2(),
   user_link_status: StripeDiscoveryUserLinkStatusSchema.default("unmatched").meta(priv),
-  rt_user_id: z66.string().min(1).max(255).nullable().default(null).meta(priv),
+  rt_user_id: z68.string().min(1).max(255).nullable().default(null).meta(priv),
   account_link_status: StripeDiscoveryAccountLinkStatusSchema.default("unmapped").meta(priv),
-  rt_account_id: z66.string().min(1).max(255).nullable().default(null).meta(priv),
-  account_mapping_revision: z66.number().int().min(1).nullable().default(null).meta(priv),
+  rt_account_id: z68.string().min(1).max(255).nullable().default(null).meta(priv),
+  account_mapping_revision: z68.number().int().min(1).nullable().default(null).meta(priv),
   link_evidence: StripeDiscoveryLinkEvidenceSchema.default("none").meta(priv),
   unresolved_reason: StripeDiscoveryUnresolvedReasonSchema.default("no_identity_metadata").meta(priv),
-  observation_revision: z66.number().int().min(0).default(0).describe("Compare-and-set fence: a customer observation or link write names the revision it read.").meta(priv),
-  dirty: z66.boolean().default(false).describe("A webhook landed after the last observation; the next pass refetches this customer.").meta(priv),
-  last_run_generation: z66.number().int().min(0).default(0).meta(priv)
+  observation_revision: z68.number().int().min(0).default(0).describe("Compare-and-set fence: a customer observation or link write names the revision it read.").meta(priv),
+  dirty: z68.boolean().default(false).describe("A webhook landed after the last observation; the next pass refetches this customer.").meta(priv),
+  last_run_generation: z68.number().int().min(0).default(0).meta(priv)
 }).strict().superRefine((row3, ctx) => {
   const fail = (field2, message2) => ctx.addIssue({ code: "custom", path: [field2], message: message2 });
   checkScopeColumns(row3, ctx);
@@ -20996,8 +21338,8 @@ var observationBody = {
   price_id: providerId5().nullable().default(null).describe("Provider price reference as observed; never used as a mapping target and never trusted as verified.").meta(privBilling),
   subscription_status: StripeSubscriptionStatusSchema.meta(priv),
   protection: SubscriptionProtectionSchema.meta(priv),
-  quantity: z66.number().int().min(0).nullable().default(null).meta(priv),
-  cancel_at_period_end: z66.boolean().default(false).meta(priv),
+  quantity: z68.number().int().min(0).nullable().default(null).meta(priv),
+  cancel_at_period_end: z68.boolean().default(false).meta(priv),
   source_created_at: optionalTime2()
 };
 var observationRefinement = (row3, ctx) => {
@@ -21009,22 +21351,22 @@ var observationRefinement = (row3, ctx) => {
     });
   }
 };
-var StripeDiscoveryPendingSubscriptionSchema = z66.strictObject({
+var StripeDiscoveryPendingSubscriptionSchema = z68.strictObject({
   subscription_id: providerId5().meta(privBilling),
   customer_ref: providerId5().meta(privBilling),
   subscription_status: StripeSubscriptionStatusSchema.meta(priv),
-  cancel_at_period_end: z66.boolean().default(false).meta(priv),
+  cancel_at_period_end: z68.boolean().default(false).meta(priv),
   source_created_at: optionalTime2(),
   /** Next item page cursor for this subscription; null once its items are exhausted. */
   items_cursor: providerId5().nullable().default(null).meta(priv),
-  items_complete: z66.boolean().meta(priv),
-  items_seen: z66.number().int().min(0).meta(priv)
+  items_complete: z68.boolean().meta(priv),
+  items_seen: z68.number().int().min(0).meta(priv)
 }).meta(transient13("StripeDiscoveryPendingSubscription"));
 var StripeDiscoveryObservationSchema = IdField.merge(TenantIdField).merge(TimestampFields).extend({
-  observation_version: z66.literal(1).meta(priv),
+  observation_version: z68.literal(1).meta(priv),
   ...scopeColumns,
   ...observationBody,
-  run_generation: z66.number().int().min(0).meta(priv),
+  run_generation: z68.number().int().min(0).meta(priv),
   observed_at: isoTime().meta(priv)
 }).strict().superRefine((row3, ctx) => {
   checkScopeColumns(row3, ctx);
@@ -21038,51 +21380,51 @@ var StripeDiscoveryObservationSchema = IdField.merge(TenantIdField).merge(Timest
   )
 );
 var STRIPE_DISCOVERY_HEALTH_STATES = ["not_required", "pending", "retry_wait", "complete"];
-var StripeDiscoveryHealthStateSchema = z66.enum(STRIPE_DISCOVERY_HEALTH_STATES).meta(transient13("StripeDiscoveryHealthState"));
+var StripeDiscoveryHealthStateSchema = z68.enum(STRIPE_DISCOVERY_HEALTH_STATES).meta(transient13("StripeDiscoveryHealthState"));
 var StripeDiscoveryRunSchema = IdField.merge(TenantIdField).merge(TimestampFields).extend({
-  run_version: z66.literal(1).meta(priv),
+  run_version: z68.literal(1).meta(priv),
   ...scopeColumns,
   population: StripeDiscoveryPopulationSchema.meta(priv),
-  binding_id: z66.string().min(1).max(255).meta(priv),
-  binding_fingerprint: z66.string().min(1).max(255).describe("Account/mode fingerprint: a config id alone may not change when fields change.").meta(priv),
-  generation: z66.number().int().min(0).meta(priv),
-  run_id: z66.string().min(1).max(128).describe("Derived from the unique scope and generation, so unique by construction.").meta(priv),
+  binding_id: z68.string().min(1).max(255).meta(priv),
+  binding_fingerprint: z68.string().min(1).max(255).describe("Account/mode fingerprint: a config id alone may not change when fields change.").meta(priv),
+  generation: z68.number().int().min(0).meta(priv),
+  run_id: z68.string().min(1).max(128).describe("Derived from the unique scope and generation, so unique by construction.").meta(priv),
   trigger: StripeDiscoveryTriggerSchema.meta(priv),
   phase: StripeDiscoveryPhaseSchema.default("customers").meta(priv),
   status: StripeDiscoveryRunStatusSchema.default("idle").meta(priv),
-  outcome: z66.literal("positive_only").default("positive_only").describe("Discovery never sweeps shared items or publishes complete price coverage.").meta(priv),
+  outcome: z68.literal("positive_only").default("positive_only").describe("Discovery never sweeps shared items or publishes complete price coverage.").meta(priv),
   scan_started_at: optionalTime2(),
   observation_cutoff: optionalTime2(),
   customer_cursor: providerId5().nullable().default(null).meta(priv),
-  customers_done: z66.boolean().default(false).meta(priv),
+  customers_done: z68.boolean().default(false).meta(priv),
   subscription_cursor: providerId5().nullable().default(null).meta(priv),
-  subscriptions_done: z66.boolean().default(false).meta(priv),
-  pending: z66.array(StripeDiscoveryPendingSubscriptionSchema).max(STRIPE_DISCOVERY_PENDING_LIMIT).default([]).meta(priv),
-  lease_owner: z66.string().min(1).max(255).nullable().default(null).meta(priv),
+  subscriptions_done: z68.boolean().default(false).meta(priv),
+  pending: z68.array(StripeDiscoveryPendingSubscriptionSchema).max(STRIPE_DISCOVERY_PENDING_LIMIT).default([]).meta(priv),
+  lease_owner: z68.string().min(1).max(255).nullable().default(null).meta(priv),
   lease_expires_at: optionalTime2(),
-  version: z66.number().int().min(0).default(0).meta(priv),
-  attempts: z66.number().int().min(0).default(0).meta(priv),
-  customers_attempted: z66.number().int().min(0).default(0).meta(priv),
-  customers_committed: z66.number().int().min(0).default(0).meta(priv),
-  subscriptions_attempted: z66.number().int().min(0).default(0).meta(priv),
-  subscriptions_committed: z66.number().int().min(0).default(0).meta(priv),
-  items_committed: z66.number().int().min(0).default(0).meta(priv),
+  version: z68.number().int().min(0).default(0).meta(priv),
+  attempts: z68.number().int().min(0).default(0).meta(priv),
+  customers_attempted: z68.number().int().min(0).default(0).meta(priv),
+  customers_committed: z68.number().int().min(0).default(0).meta(priv),
+  subscriptions_attempted: z68.number().int().min(0).default(0).meta(priv),
+  subscriptions_committed: z68.number().int().min(0).default(0).meta(priv),
+  items_committed: z68.number().int().min(0).default(0).meta(priv),
   retry_after: optionalTime2(),
   failure_code: StripeDiscoveryFailureColumnSchema.default("none").meta(priv),
-  failure_message: z66.string().max(500).nullable().default(null).describe("Sanitized diagnostic only; never credentials, headers or provider payloads.").meta(priv),
+  failure_message: z68.string().max(500).nullable().default(null).describe("Sanitized diagnostic only; never credentials, headers or provider payloads.").meta(priv),
   last_attempt_at: optionalTime2(),
   dirty_since: optionalTime2(),
   health_state: StripeDiscoveryHealthStateSchema.default("not_required").meta(priv),
   health_attempted_at: optionalTime2(),
   // Last complete run (retained while a newer run is partial or failed).
-  last_complete_generation: z66.number().int().min(0).nullable().default(null).meta(priv),
+  last_complete_generation: z68.number().int().min(0).nullable().default(null).meta(priv),
   last_complete_started_at: optionalTime2(),
   last_complete_at: optionalTime2(),
   last_complete_cutoff: optionalTime2(),
-  last_complete_customers: z66.number().int().min(0).nullable().default(null).meta(priv),
-  last_complete_subscriptions: z66.number().int().min(0).nullable().default(null).meta(priv),
-  last_complete_items: z66.number().int().min(0).nullable().default(null).meta(priv),
-  last_complete_binding_fingerprint: z66.string().min(1).max(255).nullable().default(null).meta(priv)
+  last_complete_customers: z68.number().int().min(0).nullable().default(null).meta(priv),
+  last_complete_subscriptions: z68.number().int().min(0).nullable().default(null).meta(priv),
+  last_complete_items: z68.number().int().min(0).nullable().default(null).meta(priv),
+  last_complete_binding_fingerprint: z68.string().min(1).max(255).nullable().default(null).meta(priv)
 }).strict().superRefine((row3, ctx) => {
   const fail = (field2, message2) => ctx.addIssue({ code: "custom", path: [field2], message: message2 });
   checkScopeColumns(row3, ctx);
@@ -21141,11 +21483,11 @@ var STRIPE_DISCOVERY_STATES = [
   "partial",
   "complete"
 ];
-var StripeDiscoveryStateSchema = z66.enum(STRIPE_DISCOVERY_STATES).meta(transient13("StripeDiscoveryState"));
+var StripeDiscoveryStateSchema = z68.enum(STRIPE_DISCOVERY_STATES).meta(transient13("StripeDiscoveryState"));
 var mintedRef = mintedRefSchema;
 var tenantId = tenantSuppliedIdSchema;
 var sanitizedText = browserSafeTextSchema;
-var countOrNull = () => z66.number().int().min(0).nullable().meta(safe);
+var countOrNull = () => z68.number().int().min(0).nullable().meta(safe);
 var STRIPE_DISCOVERY_OPENING_STATES = [
   "not_requested",
   "pending",
@@ -21153,13 +21495,13 @@ var STRIPE_DISCOVERY_OPENING_STATES = [
   "failed",
   "scope_mismatch"
 ];
-var StripeDiscoveryStatusSchema = z66.strictObject({
-  status_version: z66.literal(1).meta(safe),
+var StripeDiscoveryStatusSchema = z68.strictObject({
+  status_version: z68.literal(1).meta(safe),
   state: StripeDiscoveryStateSchema.meta(safe),
-  mode: z66.enum(["live", "test", "unknown"]).meta(safe),
-  run_id: z66.string().max(255).nullable().meta(safe),
+  mode: z68.enum(["live", "test", "unknown"]).meta(safe),
+  run_id: z68.string().max(255).nullable().meta(safe),
   phase: StripeDiscoveryPhaseSchema.nullable().meta(safe),
-  progress: z66.strictObject({
+  progress: z68.strictObject({
     customers_discovered: countOrNull(),
     subscriptions_discovered: countOrNull(),
     items_discovered: countOrNull(),
@@ -21168,42 +21510,42 @@ var StripeDiscoveryStatusSchema = z66.strictObject({
     conflicted: countOrNull()
   }).meta(safe),
   last_attempt_at: isoTime().nullable().meta(safe),
-  last_complete: z66.strictObject({
+  last_complete: z68.strictObject({
     started_at: isoTime().nullable().meta(safe),
     finished_at: isoTime().meta(safe),
     observation_cutoff: isoTime().nullable().meta(safe),
-    mode: z66.enum(["live", "test"]).meta(safe),
+    mode: z68.enum(["live", "test"]).meta(safe),
     customers: countOrNull(),
     subscriptions: countOrNull()
   }).nullable().meta(safe),
-  error: z66.strictObject({
+  error: z68.strictObject({
     code: StripeDiscoveryFailureCodeSchema.meta(safe),
     message: sanitizedText(500).meta(safe),
     retry_after: isoTime().nullable().meta(safe),
-    retryable: z66.boolean().meta(safe)
+    retryable: z68.boolean().meta(safe)
   }).nullable().meta(safe),
-  coverage: z66.strictObject({
-    status_filter: z66.literal("all").meta(safe),
-    test_clocks: z66.literal("excluded").meta(safe),
-    population: z66.enum(["ordinary", "restricted"]).meta(safe),
+  coverage: z68.strictObject({
+    status_filter: z68.literal("all").meta(safe),
+    test_clocks: z68.literal("excluded").meta(safe),
+    population: z68.enum(["ordinary", "restricted"]).meta(safe),
     history_cutoff: isoTime().nullable().meta(safe),
-    positive_only: z66.literal(true).meta(safe)
+    positive_only: z68.literal(true).meta(safe)
   }).meta(safe),
-  subscriptions: z66.strictObject({
-    state: z66.enum(["none_observed", "observed", "unknown"]).meta(safe),
+  subscriptions: z68.strictObject({
+    state: z68.enum(["none_observed", "observed", "unknown"]).meta(safe),
     observed_count: countOrNull()
   }).meta(safe),
-  external_contract: z66.strictObject({
-    state: z66.literal("not_provided").meta(safe),
-    import_supported: z66.literal(false).meta(safe),
-    owners: z66.array(z66.string().max(64)).max(4).meta(safe),
-    required_evidence: z66.array(z66.string().max(200)).max(16).meta(safe)
+  external_contract: z68.strictObject({
+    state: z68.literal("not_provided").meta(safe),
+    import_supported: z68.literal(false).meta(safe),
+    owners: z68.array(z68.string().max(64)).max(4).meta(safe),
+    required_evidence: z68.array(z68.string().max(200)).max(16).meta(safe)
   }).meta(safe),
-  readiness: z66.strictObject({
-    opening_stock: z66.enum(STRIPE_DISCOVERY_OPENING_STATES).meta(safe),
-    history_complete: z66.literal(false).meta(safe)
+  readiness: z68.strictObject({
+    opening_stock: z68.enum(STRIPE_DISCOVERY_OPENING_STATES).meta(safe),
+    history_complete: z68.literal(false).meta(safe)
   }).meta(safe),
-  can_start: z66.boolean().meta(safe)
+  can_start: z68.boolean().meta(safe)
 }).meta(transient13("StripeDiscoveryStatus"));
 var STRIPE_DISCOVERY_EXTERNAL_CONTRACT_EVIDENCE = [
   "Source owner/provider and authenticated account/mode",
@@ -21216,7 +21558,7 @@ var STRIPE_DISCOVERY_EXTERNAL_CONTRACT_EVIDENCE = [
   "Source revision and observation time",
   "Coverage boundary and unknown prehistory"
 ];
-var StripeDiscoveryUnmatchedItemSchema = z66.strictObject({
+var StripeDiscoveryUnmatchedItemSchema = z68.strictObject({
   inventory_key: mintedRef(255).meta(safe),
   display_ref: mintedRef(64).meta(safe),
   user_link_status: StripeDiscoveryUserLinkStatusSchema.meta(safe),
@@ -21224,74 +21566,74 @@ var StripeDiscoveryUnmatchedItemSchema = z66.strictObject({
   reason: StripeDiscoveryUnresolvedReasonSchema.meta(safe),
   first_observed_at: isoTime().meta(safe),
   source_created_at: isoTime().nullable().meta(safe),
-  observation_revision: z66.number().int().min(0).meta(safe)
+  observation_revision: z68.number().int().min(0).meta(safe)
 }).meta(transient13("StripeDiscoveryUnmatchedItem"));
-var StripeDiscoveryUnmatchedPageSchema = z66.strictObject({
-  items: z66.array(StripeDiscoveryUnmatchedItemSchema).max(100).meta(safe),
-  next_cursor: z66.string().max(255).nullable().meta(safe)
+var StripeDiscoveryUnmatchedPageSchema = z68.strictObject({
+  items: z68.array(StripeDiscoveryUnmatchedItemSchema).max(100).meta(safe),
+  next_cursor: z68.string().max(255).nullable().meta(safe)
 }).meta(transient13("StripeDiscoveryUnmatchedPage"));
-var StripeDiscoveryMapRequestSchema = z66.strictObject({
+var StripeDiscoveryMapRequestSchema = z68.strictObject({
   inventory_key: mintedRef(255).meta(safe),
   rt_user_id: tenantId(255).optional().meta(safe),
   rt_account_id: tenantId(255).optional().meta(safe),
-  expected_observation_revision: z66.number().int().min(0).meta(safe)
+  expected_observation_revision: z68.number().int().min(0).meta(safe)
 }).refine((request) => request.rt_user_id !== void 0 || request.rt_account_id !== void 0, {
   message: "Name an RT user id, an RT account id, or both.",
   path: ["rt_user_id"]
 }).meta(transient13("StripeDiscoveryMapRequest"));
-var StripeDiscoveryMapResultSchema = z66.strictObject({
-  outcome: z66.enum(["linked", "already_linked", "conflict", "stale", "not_found"]).meta(safe),
+var StripeDiscoveryMapResultSchema = z68.strictObject({
+  outcome: z68.enum(["linked", "already_linked", "conflict", "stale", "not_found"]).meta(safe),
   user_link_status: StripeDiscoveryUserLinkStatusSchema.nullable().meta(safe),
   account_link_status: StripeDiscoveryAccountLinkStatusSchema.nullable().meta(safe),
-  observation_revision: z66.number().int().min(0).nullable().meta(safe)
+  observation_revision: z68.number().int().min(0).nullable().meta(safe)
 }).meta(transient13("StripeDiscoveryMapResult"));
-var StripeDiscoveryStartResultSchema = z66.strictObject({
-  accepted: z66.boolean().meta(safe),
-  run_id: z66.string().max(255).nullable().meta(safe),
-  coalesced: z66.boolean().meta(safe)
+var StripeDiscoveryStartResultSchema = z68.strictObject({
+  accepted: z68.boolean().meta(safe),
+  run_id: z68.string().max(255).nullable().meta(safe),
+  coalesced: z68.boolean().meta(safe)
 }).meta(transient13("StripeDiscoveryStartResult"));
 function stripeDiscoveryDisplayRef(inventoryKey) {
   return inventoryKey.length === 0 ? "Customer UNKNOWN" : `Customer ${sha256Hex(inventoryKey).slice(0, 6).toUpperCase()}`;
 }
 
 // scaffold/src/customers/models/payer-account-links.ts
-import { z as z67 } from "zod";
+import { z as z69 } from "zod";
 var safe2 = { ...DataClassification.Operational, readOnly: true };
 var transient14 = (id14) => ({
   id: id14,
   "x-revturbine-schema-persistence": SchemaPersistence.Transient,
   "x-revturbine-schema-exposure": SchemaExposure.Internal
 });
-var isoTime2 = () => z67.string().datetime({ offset: true });
+var isoTime2 = () => z69.string().datetime({ offset: true });
 var PAYER_KEY_PATTERN = /^payer:pay_[0-9a-f]{16}$/;
-var PayerKeySchema = z67.string().regex(PAYER_KEY_PATTERN).meta(transient14("PayerKey"));
+var PayerKeySchema = z69.string().regex(PAYER_KEY_PATTERN).meta(transient14("PayerKey"));
 var PAYER_ACCOUNT_LINK_STATES = ["unmatched", "linked", "no_account"];
-var PayerAccountLinkStateSchema = z67.enum(PAYER_ACCOUNT_LINK_STATES).meta(transient14("PayerAccountLinkState"));
-var PayerAccountMoneySchema = z67.strictObject({
-  currency: z67.string().regex(/^[A-Z]{3}$/).meta(safe2),
-  amount_minor: z67.string().regex(/^-?\d{1,20}$/).meta(safe2)
+var PayerAccountLinkStateSchema = z69.enum(PAYER_ACCOUNT_LINK_STATES).meta(transient14("PayerAccountLinkState"));
+var PayerAccountMoneySchema = z69.strictObject({
+  currency: z69.string().regex(/^[A-Z]{3}$/).meta(safe2),
+  amount_minor: z69.string().regex(/^-?\d{1,20}$/).meta(safe2)
 }).meta(transient14("PayerAccountMoney"));
 var PAYER_ACCOUNT_CHANGED_BY = ["automatic_matching", "workspace_member", "unknown"];
-var PayerAccountLinkItemSchema = z67.strictObject({
+var PayerAccountLinkItemSchema = z69.strictObject({
   payer_key: PayerKeySchema.meta(safe2),
   state: PayerAccountLinkStateSchema.meta(safe2),
   rt_account_id: tenantAccountIdSchema(255).nullable().meta(safe2),
   /** Existing active provisional account, separate from a verified app-account link (ST-1565). */
   provisional_account_id: tenantAccountIdSchema(255).nullable().optional().meta(safe2),
-  evidence_kind: z67.enum(BILLING_ACCOUNT_BINDING_EVIDENCE_KINDS).nullable().meta(safe2),
-  confidence: z67.enum(BILLING_ACCOUNT_BINDING_CONFIDENCE).nullable().meta(safe2),
+  evidence_kind: z69.enum(BILLING_ACCOUNT_BINDING_EVIDENCE_KINDS).nullable().meta(safe2),
+  confidence: z69.enum(BILLING_ACCOUNT_BINDING_CONFIDENCE).nullable().meta(safe2),
   /** The latest binding revision (0 with none): an operator's change names it. */
-  mapping_revision: z67.number().int().min(0).meta(safe2),
+  mapping_revision: z69.number().int().min(0).meta(safe2),
   changed_at: isoTime2().nullable().meta(safe2),
-  changed_by: z67.enum(PAYER_ACCOUNT_CHANGED_BY).nullable().meta(safe2),
+  changed_by: z69.enum(PAYER_ACCOUNT_CHANGED_BY).nullable().meta(safe2),
   /** MRR at the series' last complete day, per currency; empty when the payer pays nothing then. */
-  mrr: z67.array(PayerAccountMoneySchema).max(8).meta(safe2),
+  mrr: z69.array(PayerAccountMoneySchema).max(8).meta(safe2),
   last_payment_at: isoTime2().nullable().meta(safe2),
-  active_subscriptions: z67.number().int().min(0).meta(safe2),
+  active_subscriptions: z69.number().int().min(0).meta(safe2),
   /** All distinct, nondeleted subscriptions in the current mirrored provider scope. */
-  subscription_count: z67.number().int().min(0).optional().meta(safe2),
+  subscription_count: z69.number().int().min(0).optional().meta(safe2),
   /** Plan or product handles the payer's current items are bound to, when the Playbook binds them. */
-  plans: z67.array(browserSafeTextSchema(120)).max(8).meta(safe2)
+  plans: z69.array(browserSafeTextSchema(120)).max(8).meta(safe2)
 }).superRefine((item, ctx) => {
   if (item.state === "linked" !== (item.rt_account_id !== null)) {
     ctx.addIssue({ code: "custom", path: ["rt_account_id"], message: "only a linked payer names an account" });
@@ -21300,68 +21642,68 @@ var PayerAccountLinkItemSchema = z67.strictObject({
     ctx.addIssue({ code: "custom", path: ["evidence_kind"], message: "a payer with no revision has no evidence and no change" });
   }
 }).meta(transient14("PayerAccountLinkItem"));
-var PayerAccountLinkSummarySchema = z67.strictObject({
-  payers: z67.number().int().min(0).meta(safe2),
-  unmatched: z67.number().int().min(0).meta(safe2),
-  linked: z67.number().int().min(0).meta(safe2),
-  no_account: z67.number().int().min(0).meta(safe2),
+var PayerAccountLinkSummarySchema = z69.strictObject({
+  payers: z69.number().int().min(0).meta(safe2),
+  unmatched: z69.number().int().min(0).meta(safe2),
+  linked: z69.number().int().min(0).meta(safe2),
+  no_account: z69.number().int().min(0).meta(safe2),
   /** Distinct existing provisional account IDs, not a count of unmatched payers. */
-  provisional_accounts: z67.number().int().min(0).optional().meta(safe2),
+  provisional_accounts: z69.number().int().min(0).optional().meta(safe2),
   /** Unmatched payers that pay something at the last complete day. */
-  unmatched_paying: z67.number().int().min(0).meta(safe2),
+  unmatched_paying: z69.number().int().min(0).meta(safe2),
   /** The MRR those unmatched payers pay, per currency. */
-  unmatched_mrr: z67.array(PayerAccountMoneySchema).max(8).meta(safe2),
-  linked_by_evidence: z67.array(z67.strictObject({ evidence_kind: z67.enum(BILLING_ACCOUNT_BINDING_EVIDENCE_KINDS).meta(safe2), payers: z67.number().int().min(1).meta(safe2) })).max(BILLING_ACCOUNT_BINDING_EVIDENCE_KINDS.length).meta(safe2)
+  unmatched_mrr: z69.array(PayerAccountMoneySchema).max(8).meta(safe2),
+  linked_by_evidence: z69.array(z69.strictObject({ evidence_kind: z69.enum(BILLING_ACCOUNT_BINDING_EVIDENCE_KINDS).meta(safe2), payers: z69.number().int().min(1).meta(safe2) })).max(BILLING_ACCOUNT_BINDING_EVIDENCE_KINDS.length).meta(safe2)
 }).meta(transient14("PayerAccountLinkSummary"));
 var PAYER_ACCOUNT_LINK_MAX_PAGE = 100;
-var PayerAccountLinkListQuerySchema = z67.strictObject({
-  state: z67.enum([...PAYER_ACCOUNT_LINK_STATES, "all"]).default("unmatched").meta(safe2),
+var PayerAccountLinkListQuerySchema = z69.strictObject({
+  state: z69.enum([...PAYER_ACCOUNT_LINK_STATES, "all"]).default("unmatched").meta(safe2),
   /** A payer key, an account id, a plan handle, or the exact provider customer id (hashed server-side, never echoed). */
-  q: z67.string().trim().max(255).optional().meta(safe2),
-  page: z67.coerce.number().int().min(1).default(1).meta(safe2),
-  per_page: z67.coerce.number().int().min(1).max(PAYER_ACCOUNT_LINK_MAX_PAGE).default(25).meta(safe2)
+  q: z69.string().trim().max(255).optional().meta(safe2),
+  page: z69.coerce.number().int().min(1).default(1).meta(safe2),
+  per_page: z69.coerce.number().int().min(1).max(PAYER_ACCOUNT_LINK_MAX_PAGE).default(25).meta(safe2)
 }).meta(transient14("PayerAccountLinkListQuery"));
-var PayerAccountLinkListSchema = z67.strictObject({
-  items: z67.array(PayerAccountLinkItemSchema).max(PAYER_ACCOUNT_LINK_MAX_PAGE).meta(safe2),
-  page: z67.number().int().min(1).meta(safe2),
-  per_page: z67.number().int().min(1).max(PAYER_ACCOUNT_LINK_MAX_PAGE).meta(safe2),
+var PayerAccountLinkListSchema = z69.strictObject({
+  items: z69.array(PayerAccountLinkItemSchema).max(PAYER_ACCOUNT_LINK_MAX_PAGE).meta(safe2),
+  page: z69.number().int().min(1).meta(safe2),
+  per_page: z69.number().int().min(1).max(PAYER_ACCOUNT_LINK_MAX_PAGE).meta(safe2),
   /** Payers matching the filter and search. */
-  total: z67.number().int().min(0).meta(safe2),
+  total: z69.number().int().min(0).meta(safe2),
   summary: PayerAccountLinkSummarySchema.meta(safe2),
   /** The local day the MRR figures are at (the revenue series' last complete day); null before the first derivation. */
-  as_of: z67.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().meta(safe2),
+  as_of: z69.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().meta(safe2),
   /** Whether the tenant has a connected billing provider; with none there is nothing to link. */
-  connected: z67.boolean().meta(safe2),
+  connected: z69.boolean().meta(safe2),
   /** `simulated` for the Growth Lab's synthetic Stripe account: its payers and links are simulated, never live. */
-  provenance: z67.enum(["live", "simulated"]).meta(safe2)
+  provenance: z69.enum(["live", "simulated"]).meta(safe2)
 }).meta(transient14("PayerAccountLinkList"));
-var PayerAccountLinkHistoryEntrySchema = z67.strictObject({
-  mapping_revision: z67.number().int().min(1).meta(safe2),
+var PayerAccountLinkHistoryEntrySchema = z69.strictObject({
+  mapping_revision: z69.number().int().min(1).meta(safe2),
   state: PayerAccountLinkStateSchema.meta(safe2),
   rt_account_id: tenantAccountIdSchema(255).nullable().meta(safe2),
-  evidence_kind: z67.enum(BILLING_ACCOUNT_BINDING_EVIDENCE_KINDS).nullable().meta(safe2),
-  confidence: z67.enum(BILLING_ACCOUNT_BINDING_CONFIDENCE).nullable().meta(safe2),
-  changed_by: z67.enum(PAYER_ACCOUNT_CHANGED_BY).meta(safe2),
+  evidence_kind: z69.enum(BILLING_ACCOUNT_BINDING_EVIDENCE_KINDS).nullable().meta(safe2),
+  confidence: z69.enum(BILLING_ACCOUNT_BINDING_CONFIDENCE).nullable().meta(safe2),
+  changed_by: z69.enum(PAYER_ACCOUNT_CHANGED_BY).meta(safe2),
   /** True when the signed-in member made this change. */
-  changed_by_you: z67.boolean().meta(safe2),
+  changed_by_you: z69.boolean().meta(safe2),
   reason: browserSafeTextSchema(500).nullable().meta(safe2),
   changed_at: isoTime2().meta(safe2)
 }).meta(transient14("PayerAccountLinkHistoryEntry"));
-var PayerAccountLinkHistorySchema = z67.strictObject({
+var PayerAccountLinkHistorySchema = z69.strictObject({
   payer_key: PayerKeySchema.meta(safe2),
   /** Newest first. */
-  revisions: z67.array(PayerAccountLinkHistoryEntrySchema).max(200).meta(safe2)
+  revisions: z69.array(PayerAccountLinkHistoryEntrySchema).max(200).meta(safe2)
 }).meta(transient14("PayerAccountLinkHistory"));
 var changeCommon = {
   payer_key: PayerKeySchema.meta(safe2),
   /** The latest revision the operator saw (0 with none); a different latest is `stale`. */
-  expected_revision: z67.number().int().min(0).meta(safe2),
+  expected_revision: z69.number().int().min(0).meta(safe2),
   reason: browserSafeTextSchema(500).optional().meta(safe2)
 };
-var PayerAccountLinkRequestSchema = z67.discriminatedUnion("action", [
-  z67.strictObject({ ...changeCommon, action: z67.literal("link").meta(safe2), rt_account_id: tenantAccountIdSchema(255).meta(safe2) }),
-  z67.strictObject({ ...changeCommon, action: z67.literal("no_account").meta(safe2) }),
-  z67.strictObject({ ...changeCommon, action: z67.literal("unlink").meta(safe2) })
+var PayerAccountLinkRequestSchema = z69.discriminatedUnion("action", [
+  z69.strictObject({ ...changeCommon, action: z69.literal("link").meta(safe2), rt_account_id: tenantAccountIdSchema(255).meta(safe2) }),
+  z69.strictObject({ ...changeCommon, action: z69.literal("no_account").meta(safe2) }),
+  z69.strictObject({ ...changeCommon, action: z69.literal("unlink").meta(safe2) })
 ]).meta(transient14("PayerAccountLinkRequest"));
 var PAYER_ACCOUNT_LINK_OUTCOMES = [
   "linked",
@@ -21373,58 +21715,58 @@ var PAYER_ACCOUNT_LINK_OUTCOMES = [
   "unknown_account",
   "not_linked"
 ];
-var PayerAccountLinkResultSchema = z67.strictObject({
-  outcome: z67.enum(PAYER_ACCOUNT_LINK_OUTCOMES).meta(safe2),
+var PayerAccountLinkResultSchema = z69.strictObject({
+  outcome: z69.enum(PAYER_ACCOUNT_LINK_OUTCOMES).meta(safe2),
   /** The payer's latest revision after the request. */
-  mapping_revision: z67.number().int().min(0).meta(safe2),
+  mapping_revision: z69.number().int().min(0).meta(safe2),
   /** Whether the revenue series was asked to re-derive under the new binding. */
-  rederive: z67.enum(["requested", "not_requested"]).meta(safe2)
+  rederive: z69.enum(["requested", "not_requested"]).meta(safe2)
 }).meta(transient14("PayerAccountLinkResult"));
 var PAYER_ACCOUNT_MATCH_MISSES = ["no_evidence", "ambiguous", "operator_decision", "provider_unread"];
-var PayerAccountMatchResultSchema = z67.strictObject({
-  payers: z67.number().int().min(0).meta(safe2),
-  linked: z67.number().int().min(0).meta(safe2),
-  relinked: z67.number().int().min(0).meta(safe2),
-  unchanged: z67.number().int().min(0).meta(safe2),
-  missed: z67.array(z67.strictObject({ reason: z67.enum(PAYER_ACCOUNT_MATCH_MISSES).meta(safe2), payers: z67.number().int().min(1).meta(safe2) })).max(PAYER_ACCOUNT_MATCH_MISSES.length).meta(safe2),
-  by_evidence: z67.array(z67.strictObject({ evidence_kind: z67.enum(BILLING_ACCOUNT_BINDING_AUTO_KINDS).meta(safe2), payers: z67.number().int().min(1).meta(safe2) })).max(BILLING_ACCOUNT_BINDING_AUTO_KINDS.length).meta(safe2),
+var PayerAccountMatchResultSchema = z69.strictObject({
+  payers: z69.number().int().min(0).meta(safe2),
+  linked: z69.number().int().min(0).meta(safe2),
+  relinked: z69.number().int().min(0).meta(safe2),
+  unchanged: z69.number().int().min(0).meta(safe2),
+  missed: z69.array(z69.strictObject({ reason: z69.enum(PAYER_ACCOUNT_MATCH_MISSES).meta(safe2), payers: z69.number().int().min(1).meta(safe2) })).max(PAYER_ACCOUNT_MATCH_MISSES.length).meta(safe2),
+  by_evidence: z69.array(z69.strictObject({ evidence_kind: z69.enum(BILLING_ACCOUNT_BINDING_AUTO_KINDS).meta(safe2), payers: z69.number().int().min(1).meta(safe2) })).max(BILLING_ACCOUNT_BINDING_AUTO_KINDS.length).meta(safe2),
   /** Whether the provider's customer records (metadata, email) were read: all of them, some, or none. */
-  provider_reads: z67.enum(["complete", "partial", "unavailable"]).meta(safe2),
-  rederive: z67.enum(["requested", "not_requested"]).meta(safe2)
+  provider_reads: z69.enum(["complete", "partial", "unavailable"]).meta(safe2),
+  rederive: z69.enum(["requested", "not_requested"]).meta(safe2)
 }).meta(transient14("PayerAccountMatchResult"));
 
 // scaffold/src/customers/models/managed-revenue.ts
-import { z as z68 } from "zod";
-var meta13 = (id14) => ({
+import { z as z70 } from "zod";
+var meta15 = (id14) => ({
   id: id14,
   ...DataClassification.Financial,
   ...ServerOnly,
   "x-revturbine-schema-exposure": SchemaExposure.Internal,
   "x-revturbine-schema-persistence": SchemaPersistence.Transient
 });
-var id12 = () => z68.string().min(1).max(512);
-var time5 = () => z68.iso.datetime({ offset: true }).max(128);
-var money3 = () => z68.string().max(512).regex(/^(0|[1-9][0-9]*)(\/[1-9][0-9]*)?$/);
+var id12 = () => z70.string().min(1).max(512);
+var time5 = () => z70.iso.datetime({ offset: true }).max(128);
+var money3 = () => z70.string().max(512).regex(/^(0|[1-9][0-9]*)(\/[1-9][0-9]*)?$/);
 var reference = () => id12();
-var unknown = z68.strictObject({ state: z68.literal("unknown"), reason: id12() });
-var ManagedActivationSchema = z68.discriminatedUnion("state", [
-  z68.strictObject({
-    state: z68.literal("known"),
+var unknown = z70.strictObject({ state: z70.literal("unknown"), reason: id12() });
+var ManagedActivationSchema = z70.discriminatedUnion("state", [
+  z70.strictObject({
+    state: z70.literal("known"),
     at: time5(),
     tenant_id: id12(),
     environment_id: id12(),
     product_id: id12(),
     deployment_reference: reference()
   }),
-  z68.strictObject({ state: z68.literal("absent"), evidence_reference: reference() }),
+  z70.strictObject({ state: z70.literal("absent"), evidence_reference: reference() }),
   unknown
-]).meta(meta13("ManagedActivation"));
-var ManagedEvidenceSchema = z68.discriminatedUnion("state", [
-  z68.strictObject({ state: z68.literal("known"), evidence_reference: reference() }),
-  z68.strictObject({ state: z68.literal("absent"), evidence_reference: reference() }),
+]).meta(meta15("ManagedActivation"));
+var ManagedEvidenceSchema = z70.discriminatedUnion("state", [
+  z70.strictObject({ state: z70.literal("known"), evidence_reference: reference() }),
+  z70.strictObject({ state: z70.literal("absent"), evidence_reference: reference() }),
   unknown
-]).meta(meta13("ManagedEvidence"));
-var ManagedItemHistorySchema = z68.strictObject({
+]).meta(meta15("ManagedEvidence"));
+var ManagedItemHistorySchema = z70.strictObject({
   subscription_id: id12(),
   revision: BillingAccountingRevisionSchema,
   normalization: BillingRecurringNormalizationInputSchema
@@ -21435,44 +21777,44 @@ var ManagedItemHistorySchema = z68.strictObject({
     ctx.addIssue({ code: "custom", path: ["revision", "profile"], message: "subscription history required" });
   if (["retract", "source_observed"].includes(row3.revision.kind))
     ctx.addIssue({ code: "custom", path: ["revision", "kind"], message: "retractions are not qualified complete stock replacements" });
-}).meta(meta13("ManagedItemHistory"));
-var ManagedItemSubjectSchema = z68.strictObject({
+}).meta(meta15("ManagedItemHistory"));
+var ManagedItemSubjectSchema = z70.strictObject({
   subscription_id: id12(),
   item_id: id12(),
   /** Existing items need no creation claim. Unknown replacement provenance
    * prevents treating a newly observed identity as a genuinely new item. */
-  creation: z68.discriminatedUnion("state", [
-    z68.strictObject({
-      state: z68.literal("known"),
+  creation: z70.discriminatedUnion("state", [
+    z70.strictObject({
+      state: z70.literal("known"),
       subscription_id: id12(),
       item_id: id12(),
       revision: BillingAccountingRevisionSchema,
-      lineage: z68.literal("verified_no_predecessor"),
+      lineage: z70.literal("verified_no_predecessor"),
       evidence_reference: reference()
     }),
     unknown
   ]),
   identity: ManagedEvidenceSchema,
   binding: ManagedEvidenceSchema,
-  historical_managed_account: z68.discriminatedUnion("state", [
-    z68.strictObject({ state: z68.literal("known"), managed_at_activation: z68.boolean(), evidence_reference: reference() }),
+  historical_managed_account: z70.discriminatedUnion("state", [
+    z70.strictObject({ state: z70.literal("known"), managed_at_activation: z70.boolean(), evidence_reference: reference() }),
     unknown
   ])
-}).meta(meta13("ManagedItemSubject"));
-var ManagedBaselineInputSchema = z68.strictObject({
+}).meta(meta15("ManagedItemSubject"));
+var ManagedBaselineInputSchema = z70.strictObject({
   source: BillingSourceScopeSchema,
   mode: ManagedEvidenceSchema,
   activation: ManagedActivationSchema,
   as_of: time5(),
   observed_cutoff: time5(),
-  history: z68.strictObject({
-    coverage: z68.enum(["complete", "partial"]),
+  history: z70.strictObject({
+    coverage: z70.enum(["complete", "partial"]),
     retained_from: time5(),
     complete_through: time5(),
     evidence_reference: reference()
   }),
-  snapshots: z68.array(ManagedItemHistorySchema).max(1e3),
-  subjects: z68.array(ManagedItemSubjectSchema).max(250)
+  snapshots: z70.array(ManagedItemHistorySchema).max(1e3),
+  subjects: z70.array(ManagedItemSubjectSchema).max(250)
 }).superRefine((input, ctx) => {
   const scope3 = (s) => JSON.stringify(billingSourceIdentityTuple(s));
   for (const [index, row3] of input.snapshots.entries()) {
@@ -21489,44 +21831,44 @@ var ManagedBaselineInputSchema = z68.strictObject({
     ctx.addIssue({ code: "custom", path: ["activation"], message: "cross-tenant activation" });
   if (compareValidatedBillingInstants(input.history.retained_from, input.history.complete_through) > 0)
     ctx.addIssue({ code: "custom", path: ["history"], message: "reversed retained history" });
-}).meta(meta13("ManagedBaselineInput"));
-var ManagedItemBaselineSchema = z68.strictObject({
+}).meta(meta15("ManagedBaselineInput"));
+var ManagedItemBaselineSchema = z70.strictObject({
   subscription_id: id12(),
   item_id: id12(),
-  status: z68.enum(["complete", "partial", "unavailable", "not_applicable"]),
-  baseline_basis: z68.enum(["activation_stock", "proven_post_activation_zero", "unknown", "not_applicable"]),
-  currency: z68.string().regex(/^[A-Z]{3}$/).nullable(),
-  currency_exponent: z68.number().int().min(0).max(4).nullable(),
+  status: z70.enum(["complete", "partial", "unavailable", "not_applicable"]),
+  baseline_basis: z70.enum(["activation_stock", "proven_post_activation_zero", "unknown", "not_applicable"]),
+  currency: z70.string().regex(/^[A-Z]{3}$/).nullable(),
+  currency_exponent: z70.number().int().min(0).max(4).nullable(),
   baseline_mrr_minor: money3().nullable(),
   current_mrr_minor: money3().nullable(),
   positive_growth_minor: money3().nullable(),
-  baseline_revision_key: z68.string().min(1).max(800).nullable(),
-  current_revision_key: z68.string().min(1).max(800).nullable(),
-  limitations: z68.array(id12()).max(250),
+  baseline_revision_key: z70.string().min(1).max(800).nullable(),
+  current_revision_key: z70.string().min(1).max(800).nullable(),
+  limitations: z70.array(id12()).max(250),
   identity: ManagedEvidenceSchema,
   binding: ManagedEvidenceSchema,
   historical_managed_account: ManagedItemSubjectSchema.shape.historical_managed_account
-}).meta(meta13("ManagedItemBaseline"));
-var ManagedBaselineResultSchema = z68.strictObject({
-  policy_version: z68.literal("managed-item-activation-baseline-v1"),
+}).meta(meta15("ManagedItemBaseline"));
+var ManagedBaselineResultSchema = z70.strictObject({
+  policy_version: z70.literal("managed-item-activation-baseline-v1"),
   source: BillingSourceScopeSchema,
   activation: ManagedActivationSchema,
   as_of: time5(),
   observed_cutoff: time5(),
-  status: z68.enum(["complete", "partial", "unavailable", "not_applicable"]),
-  items: z68.array(ManagedItemBaselineSchema).max(250),
-  limitations: z68.array(id12()).max(250)
-}).meta(meta13("ManagedBaselineResult"));
+  status: z70.enum(["complete", "partial", "unavailable", "not_applicable"]),
+  items: z70.array(ManagedItemBaselineSchema).max(250),
+  limitations: z70.array(id12()).max(250)
+}).meta(meta15("ManagedBaselineResult"));
 
 // scaffold/src/customers/models/billing-history.ts
-import { z as z69 } from "zod";
-var ops15 = { ...DataClassification.Operational, ...ServerOnly, readOnly: true };
+import { z as z71 } from "zod";
+var ops16 = { ...DataClassification.Operational, ...ServerOnly, readOnly: true };
 var fin10 = { ...DataClassification.Financial, ...ServerOnly, readOnly: true };
-var key2 = () => z69.string().min(1).meta(ops15);
-var isoTime3 = z69.iso.datetime({ offset: true });
-var time6 = () => isoTime3.meta(ops15);
-var nullableRef = () => z69.string().min(1).max(255).nullable().meta(fin10);
-var base2 = { id: key2(), tenant_id: key2(), scope_key: key2() };
+var key4 = () => z71.string().min(1).meta(ops16);
+var isoTime3 = z71.iso.datetime({ offset: true });
+var time6 = () => isoTime3.meta(ops16);
+var nullableRef = () => z71.string().min(1).max(255).nullable().meta(fin10);
+var base2 = { id: key4(), tenant_id: key4(), scope_key: key4() };
 var persisted8 = (id14, table, uniqueBy, indexes) => ({
   id: id14,
   "x-revturbine-schema-persistence": SchemaPersistence.Persisted,
@@ -21581,20 +21923,20 @@ function factIndex(fact) {
     owner_account_id: "economic_owner" in fact ? fact.economic_owner?.owner_account_id ?? null : null
   };
 }
-var BillingFactHistorySchema = z69.strictObject({
+var BillingFactHistorySchema = z71.strictObject({
   ...base2,
-  revision_key: key2(),
+  revision_key: key4(),
   effective_at: time6(),
   observed_at: time6(),
   customer_ref: nullableRef(),
-  currency: z69.string().regex(/^[A-Z]{3}$/).nullable().meta(fin10),
+  currency: z71.string().regex(/^[A-Z]{3}$/).nullable().meta(fin10),
   invoice_id: nullableRef(),
   payment_id: nullableRef(),
   refund_id: nullableRef(),
   credit_note_id: nullableRef(),
   fund_movement_id: nullableRef(),
   owner_account_id: nullableRef(),
-  revision: BillingAccountingRevisionSchema.meta(ops15),
+  revision: BillingAccountingRevisionSchema.meta(ops16),
   fact: BillingProfileSchema.meta(fin10)
 }).superRefine((row3, ctx) => {
   checkScope(row3, row3.fact.source, ctx);
@@ -21629,11 +21971,11 @@ function billingFactHistoryOf(id14, input) {
     fact
   });
 }
-var BillingFactReferenceSchema = z69.strictObject({
+var BillingFactReferenceSchema = z71.strictObject({
   ...base2,
-  revision_key: key2(),
-  ref_kind: z69.enum(["invoice", "invoice_line", "allocation", "credit_line", "refund", "fund_movement", "grant", "funding_occurrence", "reversed_occurrence"]).meta(ops15),
-  ref_key: key2()
+  revision_key: key4(),
+  ref_kind: z71.enum(["invoice", "invoice_line", "allocation", "credit_line", "refund", "fund_movement", "grant", "funding_occurrence", "reversed_occurrence"]).meta(ops16),
+  ref_key: key4()
 }).meta(persisted8("BillingFactReference", "billRef", ["scope_key", "revision_key", "ref_kind", "ref_key"], [
   ["scope_key", "ref_kind", "ref_key"]
 ]));
@@ -21704,13 +22046,13 @@ function billingFactReferencesOf(input) {
   }
   return [...refs].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([, ref]) => ref);
 }
-var BillingMappingHistorySchema = z69.strictObject({
+var BillingMappingHistorySchema = z71.strictObject({
   ...base2,
-  customer_ref: key2(),
-  mapping_revision: z69.number().int().min(1).meta(ops15),
+  customer_ref: key4(),
+  mapping_revision: z71.number().int().min(1).meta(ops16),
   effective_from: time6(),
   observed_at: time6(),
-  mapping: BillingAccountMappingRevisionSchema.meta(ops15)
+  mapping: BillingAccountMappingRevisionSchema.meta(ops16)
 }).superRefine((row3, ctx) => {
   checkScope(row3, row3.mapping.source, ctx);
   checkProjection(row3, {
@@ -21735,13 +22077,13 @@ function billingMappingHistoryOf(id14, mapping) {
     mapping
   });
 }
-var BillingGenerationRecordSchema = z69.strictObject({
+var BillingGenerationRecordSchema = z71.strictObject({
   ...base2,
-  generation_id: key2(),
-  status: z69.enum(["building", "shadow", "active", "superseded", "failed"]).meta(ops15),
-  policy_version: key2(),
+  generation_id: key4(),
+  status: z71.enum(["building", "shadow", "active", "superseded", "failed"]).meta(ops16),
+  policy_version: key4(),
   input_watermark: time6(),
-  generation: BillingGenerationSchema.meta(ops15)
+  generation: BillingGenerationSchema.meta(ops16)
 }).superRefine((row3, ctx) => {
   checkScope(row3, row3.generation.source, ctx);
   checkProjection(row3, {
@@ -21769,12 +22111,12 @@ function billingGenerationRecordOf(id14, generation2) {
 function billingCoverageAccountKey(account) {
   return account === null ? "source" : `account:${encodeURIComponent(account)}`;
 }
-var BillingCoverageRecordSchema = z69.strictObject({
+var BillingCoverageRecordSchema = z71.strictObject({
   ...base2,
-  account_key: key2(),
-  family: key2(),
+  account_key: key4(),
+  family: key4(),
   recorded_at: time6(),
-  checkpoint: BillingCoverageCheckpointSchema.meta(ops15)
+  checkpoint: BillingCoverageCheckpointSchema.meta(ops16)
 }).superRefine((row3, ctx) => {
   checkScope(row3, row3.checkpoint.source, ctx);
   checkProjection(row3, {
@@ -21797,8 +22139,8 @@ function billingCoverageRecordOf(id14, checkpoint) {
   });
 }
 var AccountPrimaryContactHistorySchema = AccountPrimaryContactBindingSchema.extend({
-  id: key2(),
-  binding: AccountPrimaryContactBindingSchema.meta(ops15)
+  id: key4(),
+  binding: AccountPrimaryContactBindingSchema.meta(ops16)
 }).superRefine((row3, ctx) => {
   checkProjection(row3, row3.binding, ctx, ["designated_at"]);
 }).meta(persisted8("AccountPrimaryContactHistory", "contactBinding", ["tenant_id", "account_id", "revision"], [
@@ -21815,7 +22157,7 @@ function accountPrimaryContactHistoryOf(id14, input) {
 }
 
 // scaffold/src/customers/models/billing-mirror.ts
-import { z as z70 } from "zod";
+import { z as z72 } from "zod";
 
 // scaffold/src/optimization/oracles/exact-rational.ts
 var ZERO = { num: 0n, den: 1n };
@@ -21865,7 +22207,7 @@ var CONTRIBUTING = new Set(MRR_CONTRIBUTING_STATUSES);
 var INTERVALS = new Set(MRR_RECURRING_INTERVALS);
 
 // scaffold/src/customers/models/billing-mirror.ts
-var ops16 = { ...DataClassification.Operational, ...ServerOnly, readOnly: true };
+var ops17 = { ...DataClassification.Operational, ...ServerOnly, readOnly: true };
 var fin11 = { ...DataClassification.Financial, ...ServerOnly, readOnly: true };
 var persisted9 = (id14, table, uniqueBy, indexes) => ({
   id: id14,
@@ -21879,10 +22221,10 @@ var persisted9 = (id14, table, uniqueBy, indexes) => ({
     indexes
   }
 });
-var instant3 = () => z70.iso.datetime({ offset: true });
-var providerRef = () => z70.string().min(1).max(255);
-var unsignedMinor6 = () => z70.string().regex(/^(0|[1-9][0-9]*)$/).max(40);
-var signedMinor3 = () => z70.string().regex(/^(0|-?[1-9][0-9]*)$/).max(41);
+var instant5 = () => z72.iso.datetime({ offset: true });
+var providerRef = () => z72.string().min(1).max(255);
+var unsignedMinor6 = () => z72.string().regex(/^(0|[1-9][0-9]*)$/).max(40);
+var signedMinor3 = () => z72.string().regex(/^(0|-?[1-9][0-9]*)$/).max(41);
 var recurringPrice = BillingRecurringPriceSchema.shape;
 var itemSnapshot = BillingSubscriptionItemSnapshotSchema.shape;
 var recurringLine = BillingInvoiceRecurringLineSchema.shape;
@@ -21906,33 +22248,33 @@ var named5 = (id14) => ({
   "x-revturbine-schema-persistence": SchemaPersistence.Transient,
   "x-revturbine-schema-exposure": SchemaExposure.Internal
 });
-var BillingMirrorProviderSchema = z70.enum(BILLING_MIRROR_PROVIDERS).meta(named5("BillingMirrorProvider"));
-var BillingMirrorCoverageStateSchema = z70.enum(BILLING_MIRROR_COVERAGE_STATES).meta(named5("BillingMirrorCoverageState"));
-var BillingMirrorPriceTypeSchema = z70.enum(["recurring", "one_time"]).meta(named5("BillingMirrorPriceType"));
-var BillingMirrorSubscriptionStatusSchema = z70.enum(BILLING_MIRROR_SUBSCRIPTION_STATUSES).meta(named5("BillingMirrorSubscriptionStatus"));
-var BillingMirrorInvoiceStatusSchema = z70.enum(BILLING_MIRROR_INVOICE_STATUSES).meta(named5("BillingMirrorInvoiceStatus"));
-var BillingMirrorPayerKindSchema = z70.enum(BILLING_MIRROR_PAYER_KINDS).meta(named5("BillingMirrorPayerKind"));
-var BillingMirrorInvoiceLineKindSchema = z70.enum(["subscription", "invoice_item", "unknown"]).meta(named5("BillingMirrorInvoiceLineKind"));
-var provider = () => BillingMirrorProviderSchema.meta(ops16);
-var currency7 = () => billingCurrencyFields.currency.meta(ops16);
-var currencyExponent = () => billingCurrencyFields.currency_exponent.meta(ops16);
+var BillingMirrorProviderSchema = z72.enum(BILLING_MIRROR_PROVIDERS).meta(named5("BillingMirrorProvider"));
+var BillingMirrorCoverageStateSchema = z72.enum(BILLING_MIRROR_COVERAGE_STATES).meta(named5("BillingMirrorCoverageState"));
+var BillingMirrorPriceTypeSchema = z72.enum(["recurring", "one_time"]).meta(named5("BillingMirrorPriceType"));
+var BillingMirrorSubscriptionStatusSchema = z72.enum(BILLING_MIRROR_SUBSCRIPTION_STATUSES).meta(named5("BillingMirrorSubscriptionStatus"));
+var BillingMirrorInvoiceStatusSchema = z72.enum(BILLING_MIRROR_INVOICE_STATUSES).meta(named5("BillingMirrorInvoiceStatus"));
+var BillingMirrorPayerKindSchema = z72.enum(BILLING_MIRROR_PAYER_KINDS).meta(named5("BillingMirrorPayerKind"));
+var BillingMirrorInvoiceLineKindSchema = z72.enum(["subscription", "invoice_item", "unknown"]).meta(named5("BillingMirrorInvoiceLineKind"));
+var provider = () => BillingMirrorProviderSchema.meta(ops17);
+var currency7 = () => billingCurrencyFields.currency.meta(ops17);
+var currencyExponent = () => billingCurrencyFields.currency_exponent.meta(ops17);
 var billingMirrorCommonFields = {
   billing_scope_key: BillingScopeKeyField,
-  tenant_id: z70.string().min(1).max(255).meta(ops16),
+  tenant_id: z72.string().min(1).max(255).meta(ops17),
   provider: provider(),
   provider_id: providerRef().meta(fin11),
   provider_account_id: providerRef().nullable().meta(fin11),
-  livemode: z70.boolean().meta(ops16),
-  source_updated_at: instant3().meta(ops16),
-  observed_at: instant3().meta(ops16),
-  last_synced_at: instant3().meta(ops16),
-  mirror_version: z70.number().int().min(1).max(2147483647).meta(ops16),
-  deleted_at: instant3().nullable().meta(ops16),
-  coverage_state: BillingMirrorCoverageStateSchema.meta(ops16),
+  livemode: z72.boolean().meta(ops17),
+  source_updated_at: instant5().meta(ops17),
+  observed_at: instant5().meta(ops17),
+  last_synced_at: instant5().meta(ops17),
+  mirror_version: z72.number().int().min(1).max(2147483647).meta(ops17),
+  deleted_at: instant5().nullable().meta(ops17),
+  coverage_state: BillingMirrorCoverageStateSchema.meta(ops17),
   /** Gap reasons when `partial` (one or more), one unavailable reason when `unavailable`, none when `complete`. */
-  coverage_reasons: z70.array(z70.union([BillingCoverageGapReasonSchema, BillingCoverageUnavailableReasonSchema])).max(MAX_BILLING_PROFILE_LIST).meta(ops16),
+  coverage_reasons: z72.array(z72.union([BillingCoverageGapReasonSchema, BillingCoverageUnavailableReasonSchema])).max(MAX_BILLING_PROFILE_LIST).meta(ops17),
   /** Provider-only fields, keyed by provider name (`{ clerk: { plan_slug: … } }`); JSON-plain. */
-  provider_extension: z70.record(z70.string().min(1).max(64), z70.unknown()).nullable().meta(fin11)
+  provider_extension: z72.record(z72.string().min(1).max(64), z72.unknown()).nullable().meta(fin11)
 };
 var BILLING_MIRROR_LOCAL_FIELDS = ["observed_at", "last_synced_at", "mirror_version"];
 var GAP_REASONS = new Set(BillingCoverageGapReasonSchema.options);
@@ -21956,7 +22298,7 @@ function checkCommon(row3, ctx) {
   }
   if (row3.provider_extension !== null) {
     const keys = Object.keys(row3.provider_extension);
-    if (keys.some((key4) => key4 !== row3.provider)) fail("provider_extension", "provider_extension holds only the row provider's own fields");
+    if (keys.some((key6) => key6 !== row3.provider)) fail("provider_extension", "provider_extension holds only the row provider's own fields");
   }
 }
 function checkInterval(row3, ctx, path = "period_end") {
@@ -21968,25 +22310,25 @@ var NATURAL_KEY = ["tenant_id", "provider", "provider_id"];
 var SCOPED_PROVIDER_KEY = ["tenant_id", "billing_scope_key", "provider", "provider_id"];
 var offeringShape = {
   ...billingMirrorCommonFields,
-  name: z70.string().min(1).max(500).nullable().meta(ops16),
-  active: z70.boolean().nullable().meta(ops16)
+  name: z72.string().min(1).max(500).nullable().meta(ops17),
+  active: z72.boolean().nullable().meta(ops17)
 };
-var BillingMirrorOfferingSchema = z70.strictObject(offeringShape).superRefine(checkCommon).meta(persisted9("BillingMirrorOffering", "billingMirrorOffering", NATURAL_KEY, [["tenant_id", "observed_at"]]));
+var BillingMirrorOfferingSchema = z72.strictObject(offeringShape).superRefine(checkCommon).meta(persisted9("BillingMirrorOffering", "billingMirrorOffering", NATURAL_KEY, [["tenant_id", "observed_at"]]));
 var priceShape = {
   ...billingMirrorCommonFields,
   /** `BillingRecurringPriceSchema.product_id`. */
   offering_provider_id: recurringPrice.product_id.unwrap().nullable(),
-  price_type: BillingMirrorPriceTypeSchema.meta(ops16),
-  active: z70.boolean().nullable().meta(ops16),
-  lookup_key: z70.string().min(1).max(255).nullable().meta(ops16)
+  price_type: BillingMirrorPriceTypeSchema.meta(ops17),
+  active: z72.boolean().nullable().meta(ops17),
+  lookup_key: z72.string().min(1).max(255).nullable().meta(ops17)
 };
-var BillingMirrorPriceSchema = z70.strictObject(priceShape).superRefine(checkCommon).meta(persisted9("BillingMirrorPrice", "billingMirrorPrice", NATURAL_KEY, [["tenant_id", "provider", "offering_provider_id"]]));
+var BillingMirrorPriceSchema = z72.strictObject(priceShape).superRefine(checkCommon).meta(persisted9("BillingMirrorPrice", "billingMirrorPrice", NATURAL_KEY, [["tenant_id", "provider", "offering_provider_id"]]));
 function billingMirrorTermKey(term) {
   return term.interval === null ? `one_time:${term.currency}` : `${term.interval}:${term.interval_count ?? ""}:${term.currency}`;
 }
 var priceTermShape = {
   ...billingMirrorCommonFields,
-  term_key: z70.string().min(1).max(64).meta(ops16),
+  term_key: z72.string().min(1).max(64).meta(ops17),
   currency: currency7(),
   currency_exponent: currencyExponent(),
   /** `BillingRecurringPriceSchema.interval`; null for a one-time price. */
@@ -22000,7 +22342,7 @@ var priceTermShape = {
   /** `BillingPriceTermsSchema`, as `BillingRecurringPriceSchema.terms` carries it. */
   terms: BillingPriceTermsSchema.nullable()
 };
-var BillingMirrorPriceTermSchema = z70.strictObject(priceTermShape).superRefine((row3, ctx) => {
+var BillingMirrorPriceTermSchema = z72.strictObject(priceTermShape).superRefine((row3, ctx) => {
   checkCommon(row3, ctx);
   const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
   if (row3.interval === null !== (row3.interval_count === null)) fail("interval_count", "interval and interval_count are both set or both null");
@@ -22013,12 +22355,12 @@ var BillingMirrorPriceTermSchema = z70.strictObject(priceTermShape).superRefine(
 }).meta(persisted9("BillingMirrorPriceTerm", "billingMirrorPriceTerm", [...NATURAL_KEY, "term_key"], []));
 var payerShape = {
   ...billingMirrorCommonFields,
-  payer_kind: BillingMirrorPayerKindSchema.meta(ops16),
+  payer_kind: BillingMirrorPayerKindSchema.meta(ops17),
   /** Whether a default payment method is on file; null when the provider did not say. */
-  has_default_payment_method: z70.boolean().nullable().meta(ops16),
+  has_default_payment_method: z72.boolean().nullable().meta(ops17),
   /** The provider's delinquency flag; null when the provider has none. */
-  delinquent: z70.boolean().nullable().meta(ops16),
-  currency: billingCurrencyFields.currency.nullable().meta(ops16),
+  delinquent: z72.boolean().nullable().meta(ops17),
+  currency: billingCurrencyFields.currency.nullable().meta(ops17),
   /**
    * The payer's own account identity as the provider holds it, when the tenant
    * stores one there (DEC-778: a Stripe Customer's `metadata.user_id`, which a
@@ -22026,12 +22368,12 @@ var payerShape = {
    * user id: it is used only when the identity map resolves no account. Null
    * when the provider holds none.
    */
-  account_external_id: z70.string().min(1).max(255).nullable().optional().meta(fin11),
+  account_external_id: z72.string().min(1).max(255).nullable().optional().meta(fin11),
   /** Where `account_external_id` was read ({@link BILLING_MIRROR_ACCOUNT_EXTERNAL_ID_SOURCES}); null exactly when it is. */
-  account_external_id_source: z70.enum(["customer_metadata.user_id"]).nullable().optional().meta(ops16)
+  account_external_id_source: z72.enum(["customer_metadata.user_id"]).nullable().optional().meta(ops17)
 };
 var BILLING_MIRROR_ACCOUNT_EXTERNAL_ID_SOURCES = ["customer_metadata.user_id"];
-var BillingMirrorPayerSchema = z70.strictObject(payerShape).superRefine((row3, ctx) => {
+var BillingMirrorPayerSchema = z72.strictObject(payerShape).superRefine((row3, ctx) => {
   checkCommon(row3, ctx);
   if ((row3.account_external_id ?? null) === null !== ((row3.account_external_id_source ?? null) === null)) {
     ctx.addIssue({ code: "custom", path: ["account_external_id_source"], message: "an account proxy names its source, and only a proxy has one" });
@@ -22041,24 +22383,24 @@ var STRIPE_STATUSES = new Set(StripeSubscriptionStatusSchema.options);
 var subscriptionShape = {
   ...billingMirrorCommonFields,
   payer_provider_id: providerRef().meta(fin11),
-  status: BillingMirrorSubscriptionStatusSchema.meta(ops16),
-  provider_status: z70.string().min(1).max(64).meta(ops16),
-  currency: billingCurrencyFields.currency.nullable().meta(ops16),
-  started_at: instant3().nullable().meta(ops16),
-  current_period_start: instant3().nullable().meta(ops16),
-  current_period_end: instant3().nullable().meta(ops16),
-  trial_start: instant3().nullable().meta(ops16),
-  trial_end: instant3().nullable().meta(ops16),
-  cancel_at_period_end: z70.boolean().meta(ops16),
-  cancel_at: instant3().nullable().meta(ops16),
-  canceled_at: instant3().nullable().meta(ops16),
-  ended_at: instant3().nullable().meta(ops16),
-  cancellation_reason: z70.string().min(1).max(64).nullable().meta(ops16),
-  has_default_payment_method: z70.boolean().nullable().meta(ops16),
+  status: BillingMirrorSubscriptionStatusSchema.meta(ops17),
+  provider_status: z72.string().min(1).max(64).meta(ops17),
+  currency: billingCurrencyFields.currency.nullable().meta(ops17),
+  started_at: instant5().nullable().meta(ops17),
+  current_period_start: instant5().nullable().meta(ops17),
+  current_period_end: instant5().nullable().meta(ops17),
+  trial_start: instant5().nullable().meta(ops17),
+  trial_end: instant5().nullable().meta(ops17),
+  cancel_at_period_end: z72.boolean().meta(ops17),
+  cancel_at: instant5().nullable().meta(ops17),
+  canceled_at: instant5().nullable().meta(ops17),
+  ended_at: instant5().nullable().meta(ops17),
+  cancellation_reason: z72.string().min(1).max(64).nullable().meta(ops17),
+  has_default_payment_method: z72.boolean().nullable().meta(ops17),
   /** Subscription-level discounts, in application order. Item-level discounts ride on the item. */
-  discount_terms: z70.array(BillingRecurringDiscountTermsSchema).max(MAX_BILLING_PROFILE_LIST).meta(fin11)
+  discount_terms: z72.array(BillingRecurringDiscountTermsSchema).max(MAX_BILLING_PROFILE_LIST).meta(fin11)
 };
-var BillingMirrorSubscriptionSchema = z70.strictObject(subscriptionShape).superRefine((row3, ctx) => {
+var BillingMirrorSubscriptionSchema = z72.strictObject(subscriptionShape).superRefine((row3, ctx) => {
   checkCommon(row3, ctx);
   checkInterval({ period_start: row3.current_period_start, period_end: row3.current_period_end }, ctx, "current_period_end");
   checkInterval({ period_start: row3.trial_start, period_end: row3.trial_end }, ctx, "trial_end");
@@ -22069,8 +22411,8 @@ var BillingMirrorSubscriptionSchema = z70.strictObject(subscriptionShape).superR
   ["tenant_id", "provider", "payer_provider_id"],
   ["tenant_id", "status"]
 ]));
-function billingMirrorEffectiveMonthlyMinor(fullPeriodMinor, interval3, intervalCount) {
-  const [num2, den] = MRR_INTERVAL_MONTH_FACTORS[interval3];
+function billingMirrorEffectiveMonthlyMinor(fullPeriodMinor, interval4, intervalCount) {
+  const [num2, den] = MRR_INTERVAL_MONTH_FACTORS[interval4];
   return formatFraction(reduce(BigInt(fullPeriodMinor) * num2, den * BigInt(intervalCount)));
 }
 var subscriptionItemShape = {
@@ -22102,14 +22444,14 @@ var subscriptionItemShape = {
    * `MRR_INTERVAL_MONTH_FACTORS`), an exact reduced fraction of minor units
    * (`"3000"`, `"2500/3"`); distinct from the full period, null exactly when it is.
    */
-  effective_monthly_minor: z70.string().regex(/^(0|[1-9][0-9]*)(\/[1-9][0-9]*)?$/).max(90).nullable().meta(fin11),
-  discount_terms: z70.array(BillingRecurringDiscountTermsSchema).max(MAX_BILLING_PROFILE_LIST).meta(fin11),
+  effective_monthly_minor: z72.string().regex(/^(0|[1-9][0-9]*)(\/[1-9][0-9]*)?$/).max(90).nullable().meta(fin11),
+  discount_terms: z72.array(BillingRecurringDiscountTermsSchema).max(MAX_BILLING_PROFILE_LIST).meta(fin11),
   /** `BillingSubscriptionItemSnapshotSchema.trial_end_at`. */
   trial_end_at: itemSnapshot.trial_end_at.unwrap(),
-  current_period_start: instant3().nullable().meta(ops16),
-  current_period_end: instant3().nullable().meta(ops16)
+  current_period_start: instant5().nullable().meta(ops17),
+  current_period_end: instant5().nullable().meta(ops17)
 };
-var BillingMirrorSubscriptionItemSchema = z70.strictObject(subscriptionItemShape).superRefine((row3, ctx) => {
+var BillingMirrorSubscriptionItemSchema = z72.strictObject(subscriptionItemShape).superRefine((row3, ctx) => {
   checkCommon(row3, ctx);
   checkInterval({ period_start: row3.current_period_start, period_end: row3.current_period_end }, ctx, "current_period_end");
   if (row3.usage_type === "licensed" && row3.quantity === null) {
@@ -22134,22 +22476,22 @@ var invoiceShape = {
   ...billingMirrorCommonFields,
   payer_provider_id: providerRef().meta(fin11),
   subscription_provider_id: providerRef().nullable().meta(fin11),
-  status: BillingMirrorInvoiceStatusSchema.meta(ops16),
-  provider_status: z70.string().min(1).max(64).meta(ops16),
-  billing_reason: z70.string().min(1).max(64).nullable().meta(ops16),
+  status: BillingMirrorInvoiceStatusSchema.meta(ops17),
+  provider_status: z72.string().min(1).max(64).meta(ops17),
+  billing_reason: z72.string().min(1).max(64).nullable().meta(ops17),
   currency: currency7(),
   currency_exponent: currencyExponent(),
   subtotal_minor: signedMinor3().meta(fin11),
   total_minor: signedMinor3().meta(fin11),
   amount_due_minor: signedMinor3().meta(fin11),
   amount_paid_minor: unsignedMinor6().meta(fin11),
-  period_start: instant3().nullable().meta(ops16),
-  period_end: instant3().nullable().meta(ops16),
-  created_at_provider: instant3().meta(ops16),
-  finalized_at: instant3().nullable().meta(ops16),
-  paid_at: instant3().nullable().meta(ops16)
+  period_start: instant5().nullable().meta(ops17),
+  period_end: instant5().nullable().meta(ops17),
+  created_at_provider: instant5().meta(ops17),
+  finalized_at: instant5().nullable().meta(ops17),
+  paid_at: instant5().nullable().meta(ops17)
 };
-var BillingMirrorInvoiceSchema = z70.strictObject(invoiceShape).superRefine((row3, ctx) => {
+var BillingMirrorInvoiceSchema = z72.strictObject(invoiceShape).superRefine((row3, ctx) => {
   checkCommon(row3, ctx);
   checkInterval(row3, ctx);
 }).meta(persisted9("BillingMirrorInvoice", "billingMirrorInvoice", SCOPED_PROVIDER_KEY, [
@@ -22161,7 +22503,7 @@ var invoiceLineShape = {
   ...billingMirrorCommonFields,
   /** `BillingInvoiceRecurringLineSchema.invoice_id`. */
   invoice_provider_id: recurringLine.invoice_id,
-  line_kind: BillingMirrorInvoiceLineKindSchema.meta(ops16),
+  line_kind: BillingMirrorInvoiceLineKindSchema.meta(ops17),
   /** `BillingInvoiceRecurringLineSchema.subscription_id`, `.subscription_item_id`; null on a one-off line. */
   subscription_provider_id: recurringLine.subscription_id.nullable(),
   subscription_item_provider_id: recurringLine.subscription_item_id.nullable(),
@@ -22182,7 +22524,7 @@ var invoiceLineShape = {
   service_period_start_at: recurringLine.service_period_start_at.nullable(),
   service_period_end_at: recurringLine.service_period_end_at.nullable()
 };
-var BillingMirrorInvoiceLineSchema = z70.strictObject(invoiceLineShape).superRefine((row3, ctx) => {
+var BillingMirrorInvoiceLineSchema = z72.strictObject(invoiceLineShape).superRefine((row3, ctx) => {
   checkCommon(row3, ctx);
   checkInterval({ period_start: row3.service_period_start_at, period_end: row3.service_period_end_at }, ctx, "service_period_end_at");
   if (row3.line_kind === "subscription" && row3.subscription_provider_id === null) {
@@ -22193,9 +22535,9 @@ var BillingMirrorInvoiceLineSchema = z70.strictObject(invoiceLineShape).superRef
   ["tenant_id", "provider", "subscription_item_provider_id"]
 ]));
 var BILLING_MIRROR_PAYMENT_STATUSES = ["succeeded", "pending", "failed", "unknown"];
-var BillingMirrorPaymentStatusSchema = z70.enum(BILLING_MIRROR_PAYMENT_STATUSES).meta(named5("BillingMirrorPaymentStatus"));
+var BillingMirrorPaymentStatusSchema = z72.enum(BILLING_MIRROR_PAYMENT_STATUSES).meta(named5("BillingMirrorPaymentStatus"));
 var BILLING_MIRROR_INVOICE_LINK_SOURCES = ["provider", "billing_facts"];
-var BillingMirrorInvoiceLinkSourceSchema = z70.enum(BILLING_MIRROR_INVOICE_LINK_SOURCES).meta(named5("BillingMirrorInvoiceLinkSource"));
+var BillingMirrorInvoiceLinkSourceSchema = z72.enum(BILLING_MIRROR_INVOICE_LINK_SOURCES).meta(named5("BillingMirrorInvoiceLinkSource"));
 var paymentShape = {
   ...billingMirrorCommonFields,
   /** The payer (a Stripe customer); null for a guest payment that names none. */
@@ -22216,9 +22558,9 @@ var paymentShape = {
    * not. Null or absent when `invoice_provider_id` is null; absent on rows written before ST-1870, which read as
    * `provider` when they carry an invoice. A provider value always wins over a filled one.
    */
-  invoice_link_source: BillingMirrorInvoiceLinkSourceSchema.nullable().optional().meta(ops16),
-  status: BillingMirrorPaymentStatusSchema.meta(ops16),
-  provider_status: z70.string().min(1).max(64).meta(ops16),
+  invoice_link_source: BillingMirrorInvoiceLinkSourceSchema.nullable().optional().meta(ops17),
+  status: BillingMirrorPaymentStatusSchema.meta(ops17),
+  provider_status: z72.string().min(1).max(64).meta(ops17),
   currency: currency7(),
   currency_exponent: currencyExponent(),
   /** Captured amount, exact minor units; zero for a payment that captured nothing. */
@@ -22226,20 +22568,20 @@ var paymentShape = {
   /** Refunded so far, exact minor units; never more than captured. */
   refunded_minor: unsignedMinor6().meta(fin11),
   /** When the provider created the payment. */
-  captured_at: instant3().meta(ops16),
+  captured_at: instant5().meta(ops17),
   /** Whether a payment method is attached; null when the provider did not say. */
-  payment_method_present: z70.boolean().nullable().meta(ops16),
+  payment_method_present: z72.boolean().nullable().meta(ops17),
   /** The provider's description, verbatim (ST-771: never trimmed or rewritten here). */
-  description: z70.string().min(1).max(1e3).nullable().meta(fin11),
+  description: z72.string().min(1).max(1e3).nullable().meta(fin11),
   /**
    * The payment's provider metadata, verbatim (Stripe: at most 50 keys of 40
    * characters, values of 500). The payment evidence resolver reads the keys a
    * tenant configures (`payment_type`, `totals_with_proration`, `checkout_id`);
    * the mirror keeps them all so a configuration change needs no re-read.
    */
-  metadata: z70.record(z70.string().min(1).max(40), z70.string().max(500)).meta(fin11)
+  metadata: z72.record(z72.string().min(1).max(40), z72.string().max(500)).meta(fin11)
 };
-var BillingMirrorPaymentSchema = z70.strictObject(paymentShape).superRefine((row3, ctx) => {
+var BillingMirrorPaymentSchema = z72.strictObject(paymentShape).superRefine((row3, ctx) => {
   checkCommon(row3, ctx);
   if (BigInt(row3.refunded_minor) > BigInt(row3.captured_minor)) {
     ctx.addIssue({ code: "custom", path: ["refunded_minor"], message: "a payment never refunds more than it captured" });
@@ -22252,12 +22594,12 @@ var BillingMirrorPaymentSchema = z70.strictObject(paymentShape).superRefine((row
   ["tenant_id", "captured_at"]
 ]));
 var BILLING_MIRROR_CHECKOUT_MODES = ["payment", "subscription", "setup"];
-var BillingMirrorCheckoutModeSchema = z70.enum(BILLING_MIRROR_CHECKOUT_MODES).meta(named5("BillingMirrorCheckoutMode"));
+var BillingMirrorCheckoutModeSchema = z72.enum(BILLING_MIRROR_CHECKOUT_MODES).meta(named5("BillingMirrorCheckoutMode"));
 var BILLING_MIRROR_CHECKOUT_METADATA_KEYS = {
   placement_id: "revturbine_placement_id",
   decision_id: "revturbine_decision_id"
 };
-var checkoutMetadataValue = () => z70.string().min(1).max(500);
+var checkoutMetadataValue = () => z72.string().min(1).max(500);
 var checkoutSessionShape = {
   ...billingMirrorCommonFields,
   /** The payer (a Stripe customer); null for a guest checkout that created none. */
@@ -22267,20 +22609,20 @@ var checkoutSessionShape = {
   /** The invoice the checkout created (subscription mode, or payment mode with invoice creation); null otherwise. */
   invoice_provider_id: providerRef().nullable().meta(fin11),
   /** The tenant's own reference for the checkout (Stripe `client_reference_id`, at most 200 characters), verbatim; null when none was set. */
-  client_reference_id: z70.string().min(1).max(200).nullable().meta(fin11),
+  client_reference_id: z72.string().min(1).max(200).nullable().meta(fin11),
   /** `metadata.revturbine_placement_id` ({@link BILLING_MIRROR_CHECKOUT_METADATA_KEYS}), verbatim; null when the checkout carries none. */
-  metadata_placement_id: checkoutMetadataValue().nullable().meta(ops16),
+  metadata_placement_id: checkoutMetadataValue().nullable().meta(ops17),
   /** `metadata.revturbine_decision_id`, verbatim; null when the checkout carries none. */
-  metadata_decision_id: checkoutMetadataValue().nullable().meta(ops16),
-  mode: BillingMirrorCheckoutModeSchema.meta(ops16),
+  metadata_decision_id: checkoutMetadataValue().nullable().meta(ops17),
+  mode: BillingMirrorCheckoutModeSchema.meta(ops17),
   /**
    * When the provider reports the checkout completed (Stripe: the
    * `checkout.session.completed` event's `created`); null while it is open, after
    * it expired, or when the provider did not say.
    */
-  completed_at: instant3().nullable().meta(ops16)
+  completed_at: instant5().nullable().meta(ops17)
 };
-var BillingMirrorCheckoutSessionSchema = z70.strictObject(checkoutSessionShape).superRefine((row3, ctx) => {
+var BillingMirrorCheckoutSessionSchema = z72.strictObject(checkoutSessionShape).superRefine((row3, ctx) => {
   checkCommon(row3, ctx);
   const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
   if (row3.mode !== "subscription" && row3.subscription_provider_id !== null) fail("subscription_provider_id", "only a subscription-mode checkout creates a subscription");
@@ -22318,31 +22660,31 @@ var ENTITY_SHAPES = {
   payment: paymentShape,
   checkout_session: checkoutSessionShape
 };
-var BillingItemStateStatusSchema = z70.enum(MRR_SUBSCRIPTION_STATUSES).meta(named5("BillingItemStateStatus"));
-var BillingItemStateIntervalSchema = z70.enum(MRR_RECURRING_INTERVALS).meta(named5("BillingItemStateInterval"));
-var BillingItemStatePresenceSchema = z70.enum(["present", "removed"]).meta(named5("BillingItemStatePresence"));
+var BillingItemStateStatusSchema = z72.enum(MRR_SUBSCRIPTION_STATUSES).meta(named5("BillingItemStateStatus"));
+var BillingItemStateIntervalSchema = z72.enum(MRR_RECURRING_INTERVALS).meta(named5("BillingItemStateInterval"));
+var BillingItemStatePresenceSchema = z72.enum(["present", "removed"]).meta(named5("BillingItemStatePresence"));
 var PAYMENT_CADENCE_PROVENANCES = ["stated", "inferred", "unknown"];
 var PAYMENT_DERIVATION_EVIDENCE = ["start", "renewal", "change", "lapse", "retracted"];
 var PAYMENT_AMOUNT_BASES = ["metadata_amount", "captured_less_tax", "captured_net_of_refunds"];
-var BillingItemStateDerivationSchema = z70.strictObject({
-  source: z70.literal("payments").meta(ops16),
-  cadence_provenance: z70.enum(PAYMENT_CADENCE_PROVENANCES).meta(ops16),
-  evidence: z70.enum(PAYMENT_DERIVATION_EVIDENCE).meta(ops16),
-  price_key: z70.string().regex(/^opk_[0-9a-f]{24}$/).meta(ops16),
+var BillingItemStateDerivationSchema = z72.strictObject({
+  source: z72.literal("payments").meta(ops17),
+  cadence_provenance: z72.enum(PAYMENT_CADENCE_PROVENANCES).meta(ops17),
+  evidence: z72.enum(PAYMENT_DERIVATION_EVIDENCE).meta(ops17),
+  price_key: z72.string().regex(/^opk_[0-9a-f]{24}$/).meta(ops17),
   /**
    * Where `unit_amount` (the MRR amount: charged, after discounts, before tax)
    * came from: the tenant's configured amount field, the captured amount less
    * the configured tax, or the captured amount net of partial refunds.
    */
-  amount_basis: z70.enum(PAYMENT_AMOUNT_BASES).meta(ops16),
+  amount_basis: z72.enum(PAYMENT_AMOUNT_BASES).meta(ops17),
   /** The undiscounted price point the payment states (Clerk's `BaseFee`), evidence only; never MRR. Null when none is stated. */
-  list_amount_minor: z70.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable().meta(fin11),
-  description: z70.string().min(1).max(1e3).nullable().meta(fin11),
-  variation_handle: z70.string().min(1).max(255).nullable().meta(ops16),
-  product_handle: z70.string().min(1).max(255).nullable().meta(ops16),
-  item_kind: z70.enum(["plan", "addon"]).nullable().meta(ops16),
-  source_payment_ids: z70.array(providerRef()).min(1).max(MAX_BILLING_PROFILE_LIST).meta(fin11),
-  revision: z70.number().int().min(0).max(1e6).meta(ops16)
+  list_amount_minor: z72.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable().meta(fin11),
+  description: z72.string().min(1).max(1e3).nullable().meta(fin11),
+  variation_handle: z72.string().min(1).max(255).nullable().meta(ops17),
+  product_handle: z72.string().min(1).max(255).nullable().meta(ops17),
+  item_kind: z72.enum(["plan", "addon"]).nullable().meta(ops17),
+  source_payment_ids: z72.array(providerRef()).min(1).max(MAX_BILLING_PROFILE_LIST).meta(fin11),
+  revision: z72.number().int().min(0).max(1e6).meta(ops17)
 }).superRefine((value, ctx) => {
   if (value.cadence_provenance === "unknown") {
     ctx.addIssue({ code: "custom", path: ["cadence_provenance"], message: "a payment with an unknown cadence rebuilds no subscription" });
@@ -22351,20 +22693,20 @@ var BillingItemStateDerivationSchema = z70.strictObject({
     ctx.addIssue({ code: "custom", path: ["item_kind"], message: "a mapped plan names its item kind, and only a mapped plan has one" });
   }
 }).meta(named5("BillingItemStateDerivation"));
-var BillingItemStateObservationSchema = z70.strictObject({
+var BillingItemStateObservationSchema = z72.strictObject({
   subscription_id: providerRef().meta(fin11),
   item_id: providerRef().meta(fin11),
   price_id: providerRef().meta(fin11),
   /** Non-negative integer; zero is a paid churn while the contract stays subscribed. */
-  quantity: z70.number().int().min(0).max(2147483647).meta(fin11),
-  status: BillingItemStateStatusSchema.meta(ops16),
-  interval: BillingItemStateIntervalSchema.meta(ops16),
-  interval_count: z70.number().int().min(1).max(1e3).meta(ops16),
+  quantity: z72.number().int().min(0).max(2147483647).meta(fin11),
+  status: BillingItemStateStatusSchema.meta(ops17),
+  interval: BillingItemStateIntervalSchema.meta(ops17),
+  interval_count: z72.number().int().min(1).max(1e3).meta(ops17),
   /** Recurring unit amount in minor units (Stripe `price.unit_amount`); non-negative integer. */
-  unit_amount: z70.number().int().min(0).max(Number.MAX_SAFE_INTEGER).meta(fin11),
+  unit_amount: z72.number().int().min(0).max(Number.MAX_SAFE_INTEGER).meta(fin11),
   /** ISO 4217, upper case as the mirror stores it; the oracle lower-cases on read. */
-  currency: billingCurrencyFields.currency.meta(ops16),
-  item_state: BillingItemStatePresenceSchema.meta(ops16),
+  currency: billingCurrencyFields.currency.meta(ops17),
+  item_state: BillingItemStatePresenceSchema.meta(ops17),
   /** The payer's provider customer id; the identity map resolves it to an account at fold time. */
   payer_provider_id: providerRef().meta(fin11),
   /** Present only on a state rebuilt from verified payments (ST-925); a provider subscription's state omits it. */
@@ -22394,12 +22736,12 @@ var BILLING_OBSERVATION_SOURCE_TIME_KIND_OF = {
 };
 var BILLING_OBSERVATION_SOURCE_KINDS = Object.keys(BILLING_OBSERVATION_SOURCE_TIME_KIND_OF);
 var BILLING_OBSERVATION_SCHEMA_VERSION = 1;
-var BillingObservationEntityKindSchema = z70.enum(BILLING_OBSERVATION_ENTITY_KINDS).meta(named5("BillingObservationEntityKind"));
-var BillingObservationSourceTimeKindSchema = z70.enum(BILLING_OBSERVATION_SOURCE_TIME_KINDS).meta(named5("BillingObservationSourceTimeKind"));
-var BillingObservationSourceKindSchema = z70.enum(BILLING_OBSERVATION_SOURCE_KINDS).meta(named5("BillingObservationSourceKind"));
+var BillingObservationEntityKindSchema = z72.enum(BILLING_OBSERVATION_ENTITY_KINDS).meta(named5("BillingObservationEntityKind"));
+var BillingObservationSourceTimeKindSchema = z72.enum(BILLING_OBSERVATION_SOURCE_TIME_KINDS).meta(named5("BillingObservationSourceTimeKind"));
+var BillingObservationSourceKindSchema = z72.enum(BILLING_OBSERVATION_SOURCE_KINDS).meta(named5("BillingObservationSourceKind"));
 function billingObservationContentHash(state2) {
   const local = new Set(BILLING_MIRROR_LOCAL_FIELDS);
-  const normalized = Object.fromEntries(Object.entries(state2).filter(([key4]) => !local.has(key4)));
+  const normalized = Object.fromEntries(Object.entries(state2).filter(([key6]) => !local.has(key6)));
   return sha256Hex(canonicalizeJson(normalized));
 }
 function productionBillingMirrorObservationState(entity, value) {
@@ -22464,28 +22806,28 @@ function checkObservation(row3, ctx) {
   const allowed = /* @__PURE__ */ new Set([...identity3, ...row3.fields_present]);
   for (const field2 of Object.keys(state2)) if (!allowed.has(field2)) fail(["state", field2], "a partial state carries only its identity and the present fields");
   for (const field2 of identity3) if (!(field2 in state2)) fail(["state", field2], "a partial state carries its identity");
-  const partial = z70.strictObject(shape).partial().safeParse(state2);
+  const partial = z72.strictObject(shape).partial().safeParse(state2);
   if (!partial.success) failState(partial.error.issues);
 }
-var BillingObservationSchema = z70.strictObject({
+var BillingObservationSchema = z72.strictObject({
   billing_scope_key: BillingScopeKeyField,
   tenant_id: billingMirrorCommonFields.tenant_id,
   provider: provider(),
-  entity_kind: BillingObservationEntityKindSchema.meta(ops16),
+  entity_kind: BillingObservationEntityKindSchema.meta(ops17),
   provider_id: providerRef().meta(fin11),
-  source_updated_at: instant3().meta(ops16),
-  source_time_kind: BillingObservationSourceTimeKindSchema.meta(ops16),
-  observed_at: instant3().meta(ops16),
-  source_kind: BillingObservationSourceKindSchema.meta(ops16),
+  source_updated_at: instant5().meta(ops17),
+  source_time_kind: BillingObservationSourceTimeKindSchema.meta(ops17),
+  observed_at: instant5().meta(ops17),
+  source_kind: BillingObservationSourceKindSchema.meta(ops17),
   /** The provider event id, request id or invoice line id the observation was read from. */
-  source_ref: z70.string().min(1).max(255).meta(ops16),
-  content_hash: z70.string().regex(/^[0-9a-f]{64}$/).meta(ops16),
-  schema_version: z70.number().int().min(1).max(1e3).meta(ops16),
-  state: z70.record(z70.string().min(1).max(128), z70.unknown()).meta(fin11),
+  source_ref: z72.string().min(1).max(255).meta(ops17),
+  content_hash: z72.string().regex(/^[0-9a-f]{64}$/).meta(ops17),
+  schema_version: z72.number().int().min(1).max(1e3).meta(ops17),
+  state: z72.record(z72.string().min(1).max(128), z72.unknown()).meta(fin11),
   /** The fields a partial observation carries; null for a whole observation. */
-  fields_present: z70.array(z70.string().min(1).max(128)).min(1).max(200).nullable().meta(ops16),
-  applied: z70.boolean().nullable().meta(ops16),
-  rejected_reason: z70.string().min(1).max(2e3).nullable().meta(ops16)
+  fields_present: z72.array(z72.string().min(1).max(128)).min(1).max(200).nullable().meta(ops17),
+  applied: z72.boolean().nullable().meta(ops17),
+  rejected_reason: z72.string().min(1).max(2e3).nullable().meta(ops17)
 }).superRefine(checkObservation).meta(persisted9(
   "BillingObservation",
   "billingObservations",
@@ -22497,8 +22839,8 @@ var BillingObservationSchema = z70.strictObject({
 ));
 
 // scaffold/src/analytics/models/mrr-tables.ts
-import { z as z71 } from "zod";
-var ops17 = { ...DataClassification.Operational, ...ServerOnly, readOnly: true };
+import { z as z73 } from "zod";
+var ops18 = { ...DataClassification.Operational, ...ServerOnly, readOnly: true };
 var fin12 = { ...DataClassification.Financial, ...ServerOnly, readOnly: true };
 var persisted10 = (id14, table, uniqueBy, indexes) => ({
   id: id14,
@@ -22512,17 +22854,17 @@ function sourcePersisted(id14, table, identity3, indexes) {
   return persisted10(id14, table, [tenant2, "billing_scope_key", ...fields2], indexes);
 }
 var INT4_MAX = 2147483647;
-var instant4 = () => z71.iso.datetime({ offset: true });
-var minor3 = () => z71.number().int().min(0).max(INT4_MAX);
-var signedMinor4 = () => z71.number().int().min(-INT4_MAX).max(INT4_MAX);
-var MrrLocalDateSchema = z71.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
+var instant6 = () => z73.iso.datetime({ offset: true });
+var minor3 = () => z73.number().int().min(0).max(INT4_MAX);
+var signedMinor4 = () => z73.number().int().min(-INT4_MAX).max(INT4_MAX);
+var MrrLocalDateSchema = z73.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   const [y, m, d] = value.split("-").map(Number);
   const date = new Date(Date.UTC(y, m - 1, d));
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
 }, "not a real calendar date");
-var MrrPolicyVersionSchema = z71.string().min(1).max(128).regex(/^[A-Za-z0-9_.:@/+-]+$/);
+var MrrPolicyVersionSchema = z73.string().min(1).max(128).regex(/^[A-Za-z0-9_.:@/+-]+$/);
 var MRR_UNVERSIONED_CALENDAR = "unversioned";
-var MrrCalendarVersionSchema = z71.string().min(1).max(512).refine((value) => value.trim() === value, "no surrounding blanks");
+var MrrCalendarVersionSchema = z73.string().min(1).max(512).refine((value) => value.trim() === value, "no surrounding blanks");
 function mrrCalendarVersionOf(reportingCalendarVersion) {
   return reportingCalendarVersion ?? MRR_UNVERSIONED_CALENDAR;
 }
@@ -22547,7 +22889,7 @@ var MRR_MOVEMENT_REASONS = [
   "unchanged"
 ];
 var REASONS = new Set(MRR_MOVEMENT_REASONS);
-var MrrMovementReasonSchema = z71.string().min(1).max(160).refine((value) => REASONS.has(value) || /^quantity:.+$/.test(value), "not a movement reason label");
+var MrrMovementReasonSchema = z73.string().min(1).max(160).refine((value) => REASONS.has(value) || /^quantity:.+$/.test(value), "not a movement reason label");
 var MRR_CHURN_CAUSES = ["customer_cancelled", "payment_failure", "unknown"];
 var MRR_ITEM_KINDS = ["plan", "addon", "unbound"];
 var named6 = (id14) => ({
@@ -22555,47 +22897,47 @@ var named6 = (id14) => ({
   "x-revturbine-schema-persistence": SchemaPersistence.Transient,
   "x-revturbine-schema-exposure": SchemaExposure.Internal
 });
-var MrrMovementKindSchema = z71.enum(MRR_MOVEMENT_KINDS).meta(named6("MrrMovementKind"));
-var MrrChurnCauseSchema = z71.enum(MRR_CHURN_CAUSES).meta(named6("MrrChurnCause"));
-var MrrItemKindSchema = z71.enum(MRR_ITEM_KINDS).meta(named6("MrrItemKind"));
-var MrrContributingStatusSchema = z71.enum(["active", "past_due"]).meta(named6("MrrContributingStatus"));
-var MrrBillingIntervalSchema = z71.enum(["day", "week", "month", "year"]).meta(named6("MrrBillingInterval"));
-var MrrMovementComponentSchema = z71.string().min(1).max(300).regex(/^(plan|unbound|addon:.+)$/);
+var MrrMovementKindSchema = z73.enum(MRR_MOVEMENT_KINDS).meta(named6("MrrMovementKind"));
+var MrrChurnCauseSchema = z73.enum(MRR_CHURN_CAUSES).meta(named6("MrrChurnCause"));
+var MrrItemKindSchema = z73.enum(MRR_ITEM_KINDS).meta(named6("MrrItemKind"));
+var MrrContributingStatusSchema = z73.enum(["active", "past_due"]).meta(named6("MrrContributingStatus"));
+var MrrBillingIntervalSchema = z73.enum(["day", "week", "month", "year"]).meta(named6("MrrBillingInterval"));
+var MrrMovementComponentSchema = z73.string().min(1).max(300).regex(/^(plan|unbound|addon:.+)$/);
 var dayKey = {
   billing_scope_key: BillingScopeKeyField,
-  tenant_id: z71.string().min(1).max(255).meta(ops17),
-  policy_version: MrrPolicyVersionSchema.meta(ops17),
-  calendar_version: MrrCalendarVersionSchema.meta(ops17),
-  as_of: MrrLocalDateSchema.meta(ops17),
+  tenant_id: z73.string().min(1).max(255).meta(ops18),
+  policy_version: MrrPolicyVersionSchema.meta(ops18),
+  calendar_version: MrrCalendarVersionSchema.meta(ops18),
+  as_of: MrrLocalDateSchema.meta(ops18),
   /** The RevTurbine account, or `payer:<provider customer id>` while the payer resolves to none. */
-  account_key: z71.string().min(1).max(512).meta(fin12),
-  subscription_id: z71.string().min(1).max(255).meta(fin12),
-  item_id: z71.string().min(1).max(255).meta(fin12)
+  account_key: z73.string().min(1).max(512).meta(fin12),
+  subscription_id: z73.string().min(1).max(255).meta(fin12),
+  item_id: z73.string().min(1).max(255).meta(fin12)
 };
 var rowVersion = {
   /** Bumped by every rerun that changes the row; the Tinybird replica's `ver`. */
-  mirror_version: z71.number().int().min(1).max(INT4_MAX).meta(ops17),
+  mirror_version: z73.number().int().min(1).max(INT4_MAX).meta(ops18),
   /** Set when a rerun under the same policy no longer produces the row. */
-  deleted_at: instant4().nullable().meta(ops17)
+  deleted_at: instant6().nullable().meta(ops18)
 };
-var NULLABLE_HANDLE = () => z71.string().min(1).max(255).nullable().meta(ops17);
-var MrrDailyRowSchema = z71.strictObject({
+var NULLABLE_HANDLE = () => z73.string().min(1).max(255).nullable().meta(ops18);
+var MrrDailyRowSchema = z73.strictObject({
   ...dayKey,
-  currency: z71.string().regex(/^[a-z]{3}$/).meta(ops17),
-  price_id: z71.string().min(1).max(255).meta(fin12),
-  item_kind: MrrItemKindSchema.meta(ops17),
+  currency: z73.string().regex(/^[a-z]{3}$/).meta(ops18),
+  price_id: z73.string().min(1).max(255).meta(fin12),
+  item_kind: MrrItemKindSchema.meta(ops18),
   product_handle: NULLABLE_HANDLE(),
   variation_handle: NULLABLE_HANDLE(),
-  status: MrrContributingStatusSchema.meta(ops17),
-  billing_interval: MrrBillingIntervalSchema.meta(ops17),
-  interval_count: z71.number().int().min(1).max(1e3).meta(ops17),
-  quantity: z71.number().int().min(1).max(INT4_MAX).meta(ops17),
+  status: MrrContributingStatusSchema.meta(ops18),
+  billing_interval: MrrBillingIntervalSchema.meta(ops18),
+  interval_count: z73.number().int().min(1).max(1e3).meta(ops18),
+  quantity: z73.number().int().min(1).max(INT4_MAX).meta(ops18),
   unit_amount_minor: minor3().meta(fin12),
   /** When the observed state took effect. */
-  effective_at: instant4().meta(ops17),
-  mrr_minor_units: z71.number().int().min(1).max(INT4_MAX).meta(fin12),
+  effective_at: instant6().meta(ops18),
+  mrr_minor_units: z73.number().int().min(1).max(INT4_MAX).meta(fin12),
   /** The payer resolved to a RevTurbine account (false: `account_key` is a `payer:` rollup). */
-  account_resolved: z71.boolean().meta(ops17),
+  account_resolved: z73.boolean().meta(ops18),
   /**
    * The account is a member of the opening cohort of any period whose opening
    * close is this day (ST-859): it closes the day paying in this currency and
@@ -22605,7 +22947,7 @@ var MrrDailyRowSchema = z71.strictObject({
    * `account_resolved` false. A period's opening cohort and NRR are read from
    * these rows at the period's opening close.
    */
-  opening_cohort_member: z71.boolean().meta(ops17),
+  opening_cohort_member: z73.boolean().meta(ops18),
   ...rowVersion
 }).superRefine((row3, ctx) => {
   if (row3.item_kind === "unbound" !== (row3.product_handle === null)) {
@@ -22615,23 +22957,23 @@ var MrrDailyRowSchema = z71.strictObject({
   ["tenant_id", "policy_version", "calendar_version", "as_of"],
   ["tenant_id", "billing_scope_key", "policy_version", "calendar_version", "as_of"]
 ]));
-var MrrMovementDailyRowSchema = z71.strictObject({
+var MrrMovementDailyRowSchema = z73.strictObject({
   ...dayKey,
-  component: MrrMovementComponentSchema.meta(ops17),
-  currency: z71.string().regex(/^[a-z]{3}$/).meta(ops17),
+  component: MrrMovementComponentSchema.meta(ops18),
+  currency: z73.string().regex(/^[a-z]{3}$/).meta(ops18),
   opening: minor3().meta(fin12),
   closing: minor3().meta(fin12),
   delta: signedMinor4().meta(fin12),
-  kind: MrrMovementKindSchema.meta(ops17),
-  account_kind: MrrMovementKindSchema.meta(ops17),
-  reason: MrrMovementReasonSchema.meta(ops17),
+  kind: MrrMovementKindSchema.meta(ops18),
+  account_kind: MrrMovementKindSchema.meta(ops18),
+  reason: MrrMovementReasonSchema.meta(ops18),
   entitlement_handle: NULLABLE_HANDLE(),
-  churn_cause: MrrChurnCauseSchema.nullable().meta(ops17),
+  churn_cause: MrrChurnCauseSchema.nullable().meta(ops18),
   /** The account's total MRR in this currency at the opening and closing close. */
   account_opening: minor3().meta(fin12),
   account_closing: minor3().meta(fin12),
-  opening_cohort_member: z71.boolean().meta(ops17),
-  unattributed: z71.boolean().meta(ops17),
+  opening_cohort_member: z73.boolean().meta(ops18),
+  unattributed: z73.boolean().meta(ops18),
   ...rowVersion
 }).superRefine((row3, ctx) => {
   const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
@@ -22648,41 +22990,41 @@ var MrrMovementDailyRowSchema = z71.strictObject({
     ["tenant_id", "billing_scope_key", "policy_version", "calendar_version", "as_of"]
   ]
 ));
-var MrrAccountFactsRowSchema = z71.strictObject({
+var MrrAccountFactsRowSchema = z73.strictObject({
   billing_scope_key: BillingScopeKeyField,
   tenant_id: dayKey.tenant_id,
   policy_version: dayKey.policy_version,
   calendar_version: dayKey.calendar_version,
   account_key: dayKey.account_key,
-  currency: z71.string().regex(/^[a-z]{3}$/).meta(ops17),
-  first_paid_on: MrrLocalDateSchema.nullable().meta(ops17),
-  last_paid_on: MrrLocalDateSchema.meta(ops17),
+  currency: z73.string().regex(/^[a-z]{3}$/).meta(ops18),
+  first_paid_on: MrrLocalDateSchema.nullable().meta(ops18),
+  last_paid_on: MrrLocalDateSchema.meta(ops18),
   ...rowVersion
 }).superRefine((row3, ctx) => {
   if (row3.first_paid_on !== null && row3.last_paid_on < row3.first_paid_on) {
     ctx.addIssue({ code: "custom", path: ["last_paid_on"], message: "an account last pays no earlier than it first pays" });
   }
 }).meta(sourcePersisted("MrrAccountFactsRow", "mrrAccountFacts", ["tenant_id", "policy_version", "calendar_version", "account_key", "currency"], []));
-var MrrSourceCalculationAuthoritySchema = z71.strictObject({
+var MrrSourceCalculationAuthoritySchema = z73.strictObject({
   generation_id: StripeSandboxGenerationSchema.shape.id.max(255),
   credential_revision: StripeSandboxGenerationSchema.shape.credential_revision.unwrap()
 }).meta(named6("MrrSourceCalculationAuthority"));
-var MrrTenantStateRowSchema = z71.strictObject({
+var MrrTenantStateRowSchema = z73.strictObject({
   billing_scope_key: BillingScopeKeyField,
   tenant_id: dayKey.tenant_id,
-  calculation_epoch: z71.number().int().min(0).max(INT4_MAX).default(0).meta(ops17),
-  calculation_lease_token: z71.string().regex(z71.regexes.uuid()).nullable().default(null).meta(ops17),
-  calculation_lease_expires_at: instant4().nullable().default(null).meta(ops17),
-  calculation_authority: MrrSourceCalculationAuthoritySchema.nullable().default(null).meta(ops17),
-  active_policy_version: MrrPolicyVersionSchema.nullable().meta(ops17),
-  active_calendar_version: MrrCalendarVersionSchema.nullable().meta(ops17),
-  coverage_from: MrrLocalDateSchema.nullable().meta(ops17),
-  complete_through: MrrLocalDateSchema.nullable().meta(ops17),
-  pending_policy_version: MrrPolicyVersionSchema.nullable().meta(ops17),
-  pending_calendar_version: MrrCalendarVersionSchema.nullable().meta(ops17),
-  pending_complete_through: MrrLocalDateSchema.nullable().meta(ops17),
-  run_started_at: instant4().nullable().meta(ops17),
-  updated_at: instant4().meta(ops17),
+  calculation_epoch: z73.number().int().min(0).max(INT4_MAX).default(0).meta(ops18),
+  calculation_lease_token: z73.string().regex(z73.regexes.uuid()).nullable().default(null).meta(ops18),
+  calculation_lease_expires_at: instant6().nullable().default(null).meta(ops18),
+  calculation_authority: MrrSourceCalculationAuthoritySchema.nullable().default(null).meta(ops18),
+  active_policy_version: MrrPolicyVersionSchema.nullable().meta(ops18),
+  active_calendar_version: MrrCalendarVersionSchema.nullable().meta(ops18),
+  coverage_from: MrrLocalDateSchema.nullable().meta(ops18),
+  complete_through: MrrLocalDateSchema.nullable().meta(ops18),
+  pending_policy_version: MrrPolicyVersionSchema.nullable().meta(ops18),
+  pending_calendar_version: MrrCalendarVersionSchema.nullable().meta(ops18),
+  pending_complete_through: MrrLocalDateSchema.nullable().meta(ops18),
+  run_started_at: instant6().nullable().meta(ops18),
+  updated_at: instant6().meta(ops18),
   mirror_version: rowVersion.mirror_version
 }).superRefine((row3, ctx) => {
   const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
@@ -22714,21 +23056,21 @@ var MrrTenantStateRowSchema = z71.strictObject({
   }
 }).meta(sourcePersisted("MrrTenantStateRow", "mrrTenantState", ["tenant_id"], []));
 var MRR_POLICY_SWITCH_REASONS = ["policy", "calendar"];
-var MrrPolicySwitchReasonSchema = z71.enum(MRR_POLICY_SWITCH_REASONS).meta(named6("MrrPolicySwitchReason"));
+var MrrPolicySwitchReasonSchema = z73.enum(MRR_POLICY_SWITCH_REASONS).meta(named6("MrrPolicySwitchReason"));
 var MRR_SUPERSEDED_RETENTION_DAYS = 30;
-var MrrPolicySwitchRowSchema = z71.strictObject({
+var MrrPolicySwitchRowSchema = z73.strictObject({
   billing_scope_key: BillingScopeKeyField,
   tenant_id: dayKey.tenant_id,
-  from_policy_version: MrrPolicyVersionSchema.meta(ops17),
-  from_calendar_version: MrrCalendarVersionSchema.meta(ops17),
-  to_policy_version: MrrPolicyVersionSchema.meta(ops17),
-  to_calendar_version: MrrCalendarVersionSchema.meta(ops17),
-  reason: MrrPolicySwitchReasonSchema.meta(ops17),
-  switched_at: instant4().meta(ops17),
+  from_policy_version: MrrPolicyVersionSchema.meta(ops18),
+  from_calendar_version: MrrCalendarVersionSchema.meta(ops18),
+  to_policy_version: MrrPolicyVersionSchema.meta(ops18),
+  to_calendar_version: MrrCalendarVersionSchema.meta(ops18),
+  reason: MrrPolicySwitchReasonSchema.meta(ops18),
+  switched_at: instant6().meta(ops18),
   /** When the superseded version's rows may be deleted: `switched_at` + {@link MRR_SUPERSEDED_RETENTION_DAYS}. */
-  superseded_delete_after: instant4().meta(ops17),
+  superseded_delete_after: instant6().meta(ops18),
   /** Retained with the switch after superseded stock expires; null means unknown legacy provenance. */
-  annotation_provenance: AnalyticsAnnotationChangeSchema.nullable().default(null).meta(ops17)
+  annotation_provenance: AnalyticsAnnotationChangeSchema.nullable().default(null).meta(ops18)
 }).superRefine((row3, ctx) => {
   const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
   const policyChanged = row3.from_policy_version !== row3.to_policy_version;
@@ -22754,22 +23096,22 @@ var MrrPolicySwitchRowSchema = z71.strictObject({
   }
 }).meta(sourcePersisted("MrrPolicySwitchRow", "mrrPolicySwitches", ["tenant_id", "switched_at"], []));
 var OPERATOR_EVENT_NAMES = ["billing.mirror.backfill.requested", "billing.mirror.changed"];
-var OperatorEventNameSchema = z71.enum(OPERATOR_EVENT_NAMES).meta(named6("OperatorEventName"));
+var OperatorEventNameSchema = z73.enum(OPERATOR_EVENT_NAMES).meta(named6("OperatorEventName"));
 var OPERATOR_EVENT_STATUSES = ["pending", "sent", "failed"];
-var OperatorEventStatusSchema = z71.enum(OPERATOR_EVENT_STATUSES).meta(named6("OperatorEventStatus"));
+var OperatorEventStatusSchema = z73.enum(OPERATOR_EVENT_STATUSES).meta(named6("OperatorEventStatus"));
 var OPERATOR_EVENT_MAX_ATTEMPTS = 5;
-var OperatorEventRequestRowSchema = z71.strictObject({
-  event_id: z71.string().min(1).max(300).meta(ops17),
-  event_name: OperatorEventNameSchema.meta(ops17),
+var OperatorEventRequestRowSchema = z73.strictObject({
+  event_id: z73.string().min(1).max(300).meta(ops18),
+  event_name: OperatorEventNameSchema.meta(ops18),
   tenant_id: dayKey.tenant_id,
-  reason: z71.string().min(1).max(64).meta(ops17),
-  requested_by: z71.string().min(1).max(128).meta(ops17),
-  run_id: z71.string().min(1).max(64).meta(ops17),
-  status: OperatorEventStatusSchema.meta(ops17),
-  attempts: z71.number().int().min(0).max(OPERATOR_EVENT_MAX_ATTEMPTS).meta(ops17),
-  last_error: z71.string().max(500).nullable().meta(ops17),
-  requested_at: instant4().meta(ops17),
-  processed_at: instant4().nullable().meta(ops17)
+  reason: z73.string().min(1).max(64).meta(ops18),
+  requested_by: z73.string().min(1).max(128).meta(ops18),
+  run_id: z73.string().min(1).max(64).meta(ops18),
+  status: OperatorEventStatusSchema.meta(ops18),
+  attempts: z73.number().int().min(0).max(OPERATOR_EVENT_MAX_ATTEMPTS).meta(ops18),
+  last_error: z73.string().max(500).nullable().meta(ops18),
+  requested_at: instant6().meta(ops18),
+  processed_at: instant6().nullable().meta(ops18)
 }).superRefine((row3, ctx) => {
   const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
   if (row3.status === "sent" !== (row3.processed_at !== null)) fail("processed_at", "processed_at is set exactly when the request was sent");
@@ -22778,7 +23120,7 @@ var OperatorEventRequestRowSchema = z71.strictObject({
 }).meta(persisted10("OperatorEventRequestRow", "operatorEventRequests", ["event_id"], [["status", "requested_at"]]));
 
 // scaffold/src/analytics/models/attribution-tables.ts
-import { z as z72 } from "zod";
+import { z as z74 } from "zod";
 
 // scaffold/src/optimization/oracles/attribution-vocabulary.ts
 var ATTRIBUTION_TOUCH_DEPTH_MAX = 10;
@@ -22805,7 +23147,7 @@ function isAttributionTestTenant(tenantId2) {
 }
 
 // scaffold/src/analytics/models/attribution-tables.ts
-var ops18 = { ...DataClassification.Operational, ...ServerOnly, readOnly: true };
+var ops19 = { ...DataClassification.Operational, ...ServerOnly, readOnly: true };
 var fin13 = { ...DataClassification.Financial, ...ServerOnly, readOnly: true };
 var persisted11 = (id14, table, uniqueBy, indexes) => ({
   id: id14,
@@ -22820,49 +23162,49 @@ var named7 = (id14) => ({
   "x-revturbine-schema-exposure": SchemaExposure.Internal
 });
 var INT4_MAX2 = 2147483647;
-var instant5 = () => z72.iso.datetime({ offset: true });
-var handle = () => z72.string().min(1).max(255);
-var sha256 = () => z72.string().regex(/^[0-9a-f]{64}$/);
-var AttributionSubjectKindSchema = z72.enum(ATTRIBUTION_SUBJECT_KINDS).meta(named7("AttributionSubjectKind"));
-var AttributionEnvironmentScopeSchema = z72.enum(ATTRIBUTION_ENVIRONMENT_SCOPES).meta(named7("AttributionEnvironmentScope"));
-var AttributionLineageSchema = z72.enum(ATTRIBUTION_LINEAGES).meta(named7("AttributionLineage"));
-var AttributionDirectionSchema = z72.enum(ATTRIBUTION_DIRECTIONS).meta(named7("AttributionDirection"));
-var AttributionTouchKindSchema = z72.enum(ATTRIBUTION_TOUCH_KINDS).meta(named7("AttributionTouchKind"));
-var AttributionCreditBasisSchema = z72.enum(CREDIT_BASES).meta(named7("AttributionCreditBasis"));
-var AttributionLaneSchema = z72.enum(ATTRIBUTION_LANES).meta(named7("AttributionLane"));
-var AttributionCreditStatusSchema = z72.enum(ATTRIBUTION_CREDIT_STATUSES).meta(named7("AttributionCreditStatus"));
-var AttributionMoneyBasisSchema = z72.enum(ATTRIBUTION_MONEY_BASES).meta(named7("AttributionMoneyBasis"));
+var instant7 = () => z74.iso.datetime({ offset: true });
+var handle = () => z74.string().min(1).max(255);
+var sha256 = () => z74.string().regex(/^[0-9a-f]{64}$/);
+var AttributionSubjectKindSchema = z74.enum(ATTRIBUTION_SUBJECT_KINDS).meta(named7("AttributionSubjectKind"));
+var AttributionEnvironmentScopeSchema = z74.enum(ATTRIBUTION_ENVIRONMENT_SCOPES).meta(named7("AttributionEnvironmentScope"));
+var AttributionLineageSchema = z74.enum(ATTRIBUTION_LINEAGES).meta(named7("AttributionLineage"));
+var AttributionDirectionSchema = z74.enum(ATTRIBUTION_DIRECTIONS).meta(named7("AttributionDirection"));
+var AttributionTouchKindSchema = z74.enum(ATTRIBUTION_TOUCH_KINDS).meta(named7("AttributionTouchKind"));
+var AttributionCreditBasisSchema = z74.enum(CREDIT_BASES).meta(named7("AttributionCreditBasis"));
+var AttributionLaneSchema = z74.enum(ATTRIBUTION_LANES).meta(named7("AttributionLane"));
+var AttributionCreditStatusSchema = z74.enum(ATTRIBUTION_CREDIT_STATUSES).meta(named7("AttributionCreditStatus"));
+var AttributionMoneyBasisSchema = z74.enum(ATTRIBUTION_MONEY_BASES).meta(named7("AttributionMoneyBasis"));
 var ATTRIBUTION_SETTLED_REASONS = ["watermark", "cap"];
-var AttributionSettledReasonSchema = z72.enum(ATTRIBUTION_SETTLED_REASONS).meta(named7("AttributionSettledReason"));
+var AttributionSettledReasonSchema = z74.enum(ATTRIBUTION_SETTLED_REASONS).meta(named7("AttributionSettledReason"));
 var ATTRIBUTION_RUN_KINDS = ["landed", "sweep", "rekey", "policy_change", "restate"];
-var AttributionRunKindSchema = z72.enum(ATTRIBUTION_RUN_KINDS).meta(named7("AttributionRunKind"));
+var AttributionRunKindSchema = z74.enum(ATTRIBUTION_RUN_KINDS).meta(named7("AttributionRunKind"));
 var ATTRIBUTION_PAIR_SUBJECT_PREFIX = "pair|";
 var subjectColumns = {
-  billing_scope_key: BillingScopeKeyField.unwrap().nullable().optional().meta(ops18),
-  tenant_id: z72.string().min(1).max(255).meta(ops18),
-  subject_kind: AttributionSubjectKindSchema.meta(ops18),
-  subject_id: z72.string().min(1).max(2048).meta(fin13),
-  attribution_policy_version: MrrPolicyVersionSchema.meta(ops18),
+  billing_scope_key: BillingScopeKeyField.unwrap().nullable().optional().meta(ops19),
+  tenant_id: z74.string().min(1).max(255).meta(ops19),
+  subject_kind: AttributionSubjectKindSchema.meta(ops19),
+  subject_id: z74.string().min(1).max(2048).meta(fin13),
+  attribution_policy_version: MrrPolicyVersionSchema.meta(ops19),
   /** The subject's effective instant: the producing observation's time, or the local day close (`lineage`). */
-  subject_at: instant5().meta(ops18),
+  subject_at: instant7().meta(ops19),
   /** The RevTurbine account, or `payer:<provider customer id>` while the payer resolves to none. */
-  account_key: z72.string().min(1).max(512).meta(fin13),
-  account_resolved: z72.boolean().meta(ops18),
+  account_key: z74.string().min(1).max(512).meta(fin13),
+  account_resolved: z74.boolean().meta(ops19),
   /** The telemetry environment attributed over: the tenant's production environment for a movement, the event's for an SDK conversion. */
-  environment_id: handle().meta(ops18),
-  environment_scope: AttributionEnvironmentScopeSchema.meta(ops18),
+  environment_id: handle().meta(ops19),
+  environment_scope: AttributionEnvironmentScopeSchema.meta(ops19),
   /** Which test partition the subject read. */
-  is_test: z72.boolean().meta(ops18),
-  attribution_version: z72.number().int().min(1).max(INT4_MAX2).meta(ops18),
-  created_at: instant5().meta(ops18),
+  is_test: z74.boolean().meta(ops19),
+  attribution_version: z74.number().int().min(1).max(INT4_MAX2).meta(ops19),
+  created_at: instant7().meta(ops19),
   /** Set when a later run (or a restatement of the movement) replaced the row. */
-  deleted_at: instant5().nullable().meta(ops18),
-  generation_id: handle().nullable().optional().meta(ops18),
-  episode_id: z72.string().min(1).max(2048).nullable().optional().meta(ops18),
-  episode_revision: z72.number().int().positive().nullable().optional().meta(ops18),
-  threshold_revision: z72.number().int().positive().nullable().optional().meta(ops18),
-  quiet_days: z72.number().int().positive().nullable().optional().meta(ops18),
-  outcome_polarity: z72.literal("adverse").nullable().optional().meta(ops18)
+  deleted_at: instant7().nullable().meta(ops19),
+  generation_id: handle().nullable().optional().meta(ops19),
+  episode_id: z74.string().min(1).max(2048).nullable().optional().meta(ops19),
+  episode_revision: z74.number().int().positive().nullable().optional().meta(ops19),
+  threshold_revision: z74.number().int().positive().nullable().optional().meta(ops19),
+  quiet_days: z74.number().int().positive().nullable().optional().meta(ops19),
+  outcome_polarity: z74.literal("adverse").nullable().optional().meta(ops19)
 };
 function checkSubject(row3, ctx) {
   const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
@@ -22891,40 +23233,40 @@ function checkSubject(row3, ctx) {
 }
 var SUBJECT_KEY = ["tenant_id", "subject_kind", "subject_id", "attribution_policy_version"];
 var GATE_KINDS = /* @__PURE__ */ new Set(["gate_denied", "gate"]);
-var AttributionTouchRowSchema = z72.strictObject({
+var AttributionTouchRowSchema = z74.strictObject({
   ...subjectColumns,
-  touch_kind: AttributionTouchKindSchema.meta(ops18),
-  touch_rank: z72.number().int().min(1).max(ATTRIBUTION_TOUCH_DEPTH_MAX).meta(ops18),
-  touch_depth: z72.number().int().min(1).max(ATTRIBUTION_TOUCH_DEPTH_MAX).meta(ops18),
+  touch_kind: AttributionTouchKindSchema.meta(ops19),
+  touch_rank: z74.number().int().min(1).max(ATTRIBUTION_TOUCH_DEPTH_MAX).meta(ops19),
+  touch_depth: z74.number().int().min(1).max(ATTRIBUTION_TOUCH_DEPTH_MAX).meta(ops19),
   /** The exposure id, the interaction row id of a CTA, or the gate event id. */
-  touch_id: z72.string().min(1).max(255).meta(ops18),
+  touch_id: z74.string().min(1).max(255).meta(ops19),
   /** The impression the touch belongs to; null for gate touches and when it is not visible. */
-  exposure_id: z72.string().min(1).max(255).nullable().meta(ops18),
-  touched_at: instant5().meta(ops18),
+  exposure_id: z74.string().min(1).max(255).nullable().meta(ops19),
+  touched_at: instant7().meta(ops19),
   /** Seconds from the touch to `subject_at`; fractional when the instants are. */
-  elapsed_seconds: z72.number().min(0).meta(ops18),
-  touch_user_id: z72.string().min(1).max(255).meta(fin13),
+  elapsed_seconds: z74.number().min(0).meta(ops19),
+  touch_user_id: z74.string().min(1).max(255).meta(fin13),
   /** '' on a gate touch: a gate is not a placement. */
-  placement_id: z72.string().max(255).meta(ops18),
-  payload_id: z72.string().max(255).meta(ops18),
-  rule_handle: handle().nullable().meta(ops18),
-  entitlement_handle: handle().nullable().meta(ops18),
-  experiment_id: handle().nullable().meta(ops18),
-  variant_key: handle().nullable().meta(ops18),
+  placement_id: z74.string().max(255).meta(ops19),
+  payload_id: z74.string().max(255).meta(ops19),
+  rule_handle: handle().nullable().meta(ops19),
+  entitlement_handle: handle().nullable().meta(ops19),
+  experiment_id: handle().nullable().meta(ops19),
+  variant_key: handle().nullable().meta(ops19),
   /** A gate touch's outcome (`allowed` | `limited` | `denied`); null on the other kinds. */
-  outcome: z72.string().min(1).max(64).nullable().meta(ops18),
-  decision_id: z72.string().min(1).max(255).nullable().meta(ops18),
+  outcome: z74.string().min(1).max(64).nullable().meta(ops19),
+  decision_id: z74.string().min(1).max(255).nullable().meta(ops19),
   /** Whether a gate touch's limit/trial message was shown; null = not shown or unknown, and on the other kinds. */
-  message_shown: z72.boolean().nullable().meta(ops18),
-  credit_basis: AttributionCreditBasisSchema.meta(ops18),
+  message_shown: z74.boolean().nullable().meta(ops19),
+  credit_basis: AttributionCreditBasisSchema.meta(ops19),
   /** The ACCOUNT's movement category (mrr `account_kind`). */
-  movement_kind: MrrMovementKindSchema.nullable().meta(ops18),
+  movement_kind: MrrMovementKindSchema.nullable().meta(ops19),
   /** The SUBSCRIPTION's category (mrr `kind`); null for a pair or an SDK conversion. */
-  subscription_kind: MrrMovementKindSchema.nullable().meta(ops18),
-  movement_direction: AttributionDirectionSchema.nullable().meta(ops18),
-  lineage: AttributionLineageSchema.meta(ops18),
+  subscription_kind: MrrMovementKindSchema.nullable().meta(ops19),
+  movement_direction: AttributionDirectionSchema.nullable().meta(ops19),
+  lineage: AttributionLineageSchema.meta(ops19),
   /** The subscription the subject moved (a source id); null for a pair and when the subject names none. */
-  subscription_id: z72.string().min(1).max(255).nullable().meta(fin13)
+  subscription_id: z74.string().min(1).max(255).nullable().meta(fin13)
 }).superRefine((row3, ctx) => {
   checkSubject(row3, ctx);
   const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
@@ -22959,51 +23301,51 @@ function attributionTargetKey(row3) {
       return row3.entitlement_handle;
   }
 }
-var AttributionCreditRowSchema = z72.strictObject({
+var AttributionCreditRowSchema = z74.strictObject({
   ...subjectColumns,
-  lane: AttributionLaneSchema.meta(ops18),
-  direction: AttributionDirectionSchema.nullable().meta(ops18),
-  target_key: z72.string().min(1).max(600).meta(ops18),
-  status: AttributionCreditStatusSchema.meta(ops18),
-  placement_id: handle().nullable().meta(ops18),
-  payload_id: handle().nullable().meta(ops18),
-  experiment_id: handle().nullable().meta(ops18),
-  variant_key: handle().nullable().meta(ops18),
-  entitlement_handle: handle().nullable().meta(ops18),
+  lane: AttributionLaneSchema.meta(ops19),
+  direction: AttributionDirectionSchema.nullable().meta(ops19),
+  target_key: z74.string().min(1).max(600).meta(ops19),
+  status: AttributionCreditStatusSchema.meta(ops19),
+  placement_id: handle().nullable().meta(ops19),
+  payload_id: handle().nullable().meta(ops19),
+  experiment_id: handle().nullable().meta(ops19),
+  variant_key: handle().nullable().meta(ops19),
+  entitlement_handle: handle().nullable().meta(ops19),
   /** The credited touch; null unless credited. */
-  touch_kind: AttributionTouchKindSchema.nullable().meta(ops18),
-  touch_rank: z72.number().int().min(1).max(ATTRIBUTION_TOUCH_DEPTH_MAX).nullable().meta(ops18),
-  credit_basis: AttributionCreditBasisSchema.nullable().meta(ops18),
+  touch_kind: AttributionTouchKindSchema.nullable().meta(ops19),
+  touch_rank: z74.number().int().min(1).max(ATTRIBUTION_TOUCH_DEPTH_MAX).nullable().meta(ops19),
+  credit_basis: AttributionCreditBasisSchema.nullable().meta(ops19),
   /** The ACCOUNT's movement category (mrr `account_kind`). */
-  movement_kind: MrrMovementKindSchema.nullable().meta(ops18),
+  movement_kind: MrrMovementKindSchema.nullable().meta(ops19),
   /** The SUBSCRIPTION's category (mrr `kind`); null for a pair or an SDK conversion. */
-  subscription_kind: MrrMovementKindSchema.nullable().meta(ops18),
+  subscription_kind: MrrMovementKindSchema.nullable().meta(ops19),
   /** Where `subject_at` came from (plan v7 HIGH-2: stored on touches, credits and runs). */
-  lineage: AttributionLineageSchema.meta(ops18),
+  lineage: AttributionLineageSchema.meta(ops19),
   /** A movement's mrr reason label; an SDK conversion's own. */
-  reason: z72.string().min(1).max(160).meta(ops18),
-  churn_cause: MrrChurnCauseSchema.nullable().meta(ops18),
+  reason: z74.string().min(1).max(160).meta(ops19),
+  churn_cause: MrrChurnCauseSchema.nullable().meta(ops19),
   /** Native-currency minor units, never netted, never cash; null unless credited. */
-  amount_minor: z72.number().int().min(0).max(INT4_MAX2).nullable().meta(fin13),
-  currency: z72.string().regex(/^[a-z]{3}$/).nullable().meta(ops18),
-  money_basis: AttributionMoneyBasisSchema.meta(ops18),
+  amount_minor: z74.number().int().min(0).max(INT4_MAX2).nullable().meta(fin13),
+  currency: z74.string().regex(/^[a-z]{3}$/).nullable().meta(ops19),
+  money_basis: AttributionMoneyBasisSchema.meta(ops19),
   /** The share of the subject's amount: 1 on single-target lanes and status rows, 1/k on a k-way gate split. */
-  split_share: z72.number().gt(0).max(1).meta(ops18),
-  threshold_seconds_applied: z72.number().int().min(0).max(INT4_MAX2).meta(ops18),
+  split_share: z74.number().gt(0).max(1).meta(ops19),
+  threshold_seconds_applied: z74.number().int().min(0).max(INT4_MAX2).meta(ops19),
   /** D-16: a gate denial lay inside the placement threshold before the subject. */
-  entitlement_gated_before: z72.boolean().meta(ops18),
+  entitlement_gated_before: z74.boolean().meta(ops19),
   /** The mrr series of a movement subject; null for an SDK conversion. */
-  policy_version: MrrPolicyVersionSchema.nullable().meta(ops18),
-  calendar_version: MrrCalendarVersionSchema.nullable().meta(ops18),
+  policy_version: MrrPolicyVersionSchema.nullable().meta(ops19),
+  calendar_version: MrrCalendarVersionSchema.nullable().meta(ops19),
   /** A single movement row's source ids; null for a pair and an SDK conversion. */
-  subscription_id: z72.string().min(1).max(255).nullable().meta(fin13),
-  item_id: z72.string().min(1).max(255).nullable().meta(fin13),
-  component: MrrMovementComponentSchema.nullable().meta(ops18),
+  subscription_id: z74.string().min(1).max(255).nullable().meta(fin13),
+  item_id: z74.string().min(1).max(255).nullable().meta(fin13),
+  component: MrrMovementComponentSchema.nullable().meta(ops19),
   /** The billing provider of the movement (`stripe`, `clerk`) or the SDK producer; null when unknown. */
-  source_provider: z72.string().min(1).max(64).nullable().meta(ops18),
-  settled: z72.boolean().meta(ops18),
-  settled_at: instant5().nullable().meta(ops18),
-  settled_reason: AttributionSettledReasonSchema.nullable().meta(ops18)
+  source_provider: z74.string().min(1).max(64).nullable().meta(ops19),
+  settled: z74.boolean().meta(ops19),
+  settled_at: instant7().nullable().meta(ops19),
+  settled_reason: AttributionSettledReasonSchema.nullable().meta(ops19)
 }).superRefine((row3, ctx) => {
   checkSubject(row3, ctx);
   const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
@@ -23048,34 +23390,34 @@ var AttributionCreditRowSchema = z72.strictObject({
 function memberKeysOf(text2) {
   try {
     const value = JSON.parse(text2);
-    return Array.isArray(value) && value.every((key4) => typeof key4 === "string" && key4 !== "") ? value : null;
+    return Array.isArray(value) && value.every((key6) => typeof key6 === "string" && key6 !== "") ? value : null;
   } catch {
     return null;
   }
 }
-var AttributionRunRowSchema = z72.strictObject({
+var AttributionRunRowSchema = z74.strictObject({
   ...subjectColumns,
-  run_kind: AttributionRunKindSchema.meta(ops18),
+  run_kind: AttributionRunKindSchema.meta(ops19),
   /** SHA-256 of the run's touches and credits. */
-  content_hash: sha256().meta(ops18),
+  content_hash: sha256().meta(ops19),
   /** SHA-256 of the account's user set the run read. */
-  identity_snapshot_hash: sha256().meta(ops18),
-  user_count: z72.number().int().min(0).max(INT4_MAX2).meta(ops18),
+  identity_snapshot_hash: sha256().meta(ops19),
+  user_count: z74.number().int().min(0).max(INT4_MAX2).meta(ops19),
   /** The tenant's telemetry watermark when the run read; null when none was known. */
-  telemetry_watermark_at: instant5().nullable().meta(ops18),
-  settled: z72.boolean().meta(ops18),
-  settled_at: instant5().nullable().meta(ops18),
-  settled_reason: AttributionSettledReasonSchema.nullable().meta(ops18),
-  lineage: AttributionLineageSchema.meta(ops18),
+  telemetry_watermark_at: instant7().nullable().meta(ops19),
+  settled: z74.boolean().meta(ops19),
+  settled_at: instant7().nullable().meta(ops19),
+  settled_reason: AttributionSettledReasonSchema.nullable().meta(ops19),
+  lineage: AttributionLineageSchema.meta(ops19),
   /** JSON array text of the movement rows behind the subject (a pair's members), as subject ids. */
-  member_keys: z72.string().min(2).max(65535).meta(fin13),
+  member_keys: z74.string().min(2).max(65535).meta(fin13),
   /** The movement subject an SDK conversion deduped to; null otherwise. */
-  dedupe_subject_id: z72.string().min(1).max(2048).nullable().meta(fin13),
+  dedupe_subject_id: z74.string().min(1).max(2048).nullable().meta(fin13),
   /** The old-series subject a re-key copied from; set exactly on a `rekey` run. */
-  rekeyed_from_subject_id: z72.string().min(1).max(2048).nullable().meta(fin13),
+  rekeyed_from_subject_id: z74.string().min(1).max(2048).nullable().meta(fin13),
   /** The event (landed, sweep tick, restate) that triggered the run. */
-  trigger_event_id: z72.string().min(1).max(255).meta(ops18),
-  ran_at: instant5().meta(ops18)
+  trigger_event_id: z74.string().min(1).max(255).meta(ops19),
+  ran_at: instant7().meta(ops19)
 }).superRefine((row3, ctx) => {
   checkSubject(row3, ctx);
   const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
@@ -23095,7 +23437,7 @@ var AttributionRunRowSchema = z72.strictObject({
 ]));
 
 // scaffold/src/events/models/b2b-semantics.ts
-import { z as z73 } from "zod";
+import { z as z75 } from "zod";
 var { Unrestricted: Unrestricted35, Pii: Pii6 } = DataClassification;
 var external = (id14) => ({
   id: id14,
@@ -23115,7 +23457,7 @@ var B2B_SEGMENT_EVENT_NAMES = [
   "Trial Started",
   "Trial Ended"
 ];
-var B2BSegmentEventNameSchema = z73.enum(B2B_SEGMENT_EVENT_NAMES).meta(external("B2BSegmentEventName"));
+var B2BSegmentEventNameSchema = z75.enum(B2B_SEGMENT_EVENT_NAMES).meta(external("B2BSegmentEventName"));
 var B2B_INPUT_SYNONYMS = {
   "User Signed Up": "Signed Up",
   "User Signed In": "Signed In",
@@ -23125,8 +23467,8 @@ function canonicalB2BEventName(event) {
   if (B2B_SEGMENT_EVENT_NAMES.includes(event)) return event;
   return B2B_INPUT_SYNONYMS[event];
 }
-var isoDateTime4 = () => z73.iso.datetime({ offset: true });
-var optText = (classification) => z73.string().min(1).optional().meta(classification);
+var isoDateTime4 = () => z75.iso.datetime({ offset: true });
+var optText = (classification) => z75.string().min(1).optional().meta(classification);
 var B2B_TRIAL_OUTCOMES = ["converted", "expired", "reverted", "revoked"];
 var segmentProperties = {
   "Account Created": { account_name: optText(Pii6) },
@@ -23159,7 +23501,7 @@ var segmentProperties = {
     trial_start_date: isoDateTime4().optional().meta(Unrestricted35),
     trial_end_date: isoDateTime4().optional().meta(Unrestricted35),
     trial_plan_name: optText(Unrestricted35),
-    trial_outcome: z73.enum(B2B_TRIAL_OUTCOMES).optional().meta(Unrestricted35)
+    trial_outcome: z75.enum(B2B_TRIAL_OUTCOMES).optional().meta(Unrestricted35)
   }
 };
 var B2B_RT_REQUIRED_PROPERTIES = {
@@ -23177,15 +23519,15 @@ var B2B_RT_REQUIRED_PROPERTIES = {
 var B2B_PII_PROPERTIES = Object.fromEntries(
   B2B_SEGMENT_EVENT_NAMES.map((name) => [
     name,
-    Object.entries(segmentProperties[name]).filter(([, schema]) => schema.meta()?.["x-revturbine-data-classification"] === "pii").map(([key4]) => key4)
+    Object.entries(segmentProperties[name]).filter(([, schema]) => schema.meta()?.["x-revturbine-data-classification"] === "pii").map(([key6]) => key6)
   ])
 );
 var PERSON_IDENTITY_ANY_OF2 = [{ required: ["userId"] }, { required: ["anonymousId"] }];
 var envelopeFields = {
-  type: z73.literal("track").meta(Unrestricted35),
-  userId: z73.string().min(1).optional().meta(Unrestricted35),
-  anonymousId: z73.string().min(1).optional().meta(Unrestricted35),
-  messageId: z73.string().min(1).max(100).optional().meta(Unrestricted35),
+  type: z75.literal("track").meta(Unrestricted35),
+  userId: z75.string().min(1).optional().meta(Unrestricted35),
+  anonymousId: z75.string().min(1).optional().meta(Unrestricted35),
+  messageId: z75.string().min(1).max(100).optional().meta(Unrestricted35),
   timestamp: isoDateTime4().optional().meta(Unrestricted35)
 };
 var trialOrder = (properties, ctx) => {
@@ -23201,35 +23543,35 @@ var personIdentity = (message2, ctx) => {
   }
 };
 function segmentMember(name) {
-  return z73.looseObject({
+  return z75.looseObject({
     ...envelopeFields,
-    event: z73.literal(name).meta(Unrestricted35),
-    context: z73.looseObject({ groupId: z73.string().min(1).optional().meta(Unrestricted35) }).optional().meta(Unrestricted35),
-    properties: z73.looseObject(segmentProperties[name]).optional().meta(Unrestricted35)
+    event: z75.literal(name).meta(Unrestricted35),
+    context: z75.looseObject({ groupId: z75.string().min(1).optional().meta(Unrestricted35) }).optional().meta(Unrestricted35),
+    properties: z75.looseObject(segmentProperties[name]).optional().meta(Unrestricted35)
   }).meta({ anyOf: PERSON_IDENTITY_ANY_OF2 });
 }
 function rtMember(name) {
   const required = new Set(B2B_RT_REQUIRED_PROPERTIES[name]);
   const props = Object.fromEntries(
-    Object.entries(segmentProperties[name]).map(([key4, schema]) => [
-      key4,
-      required.has(key4) ? schema.unwrap().meta(schema.meta() ?? {}) : schema
+    Object.entries(segmentProperties[name]).map(([key6, schema]) => [
+      key6,
+      required.has(key6) ? schema.unwrap().meta(schema.meta() ?? {}) : schema
     ])
   );
-  return z73.looseObject({
+  return z75.looseObject({
     ...envelopeFields,
-    event: z73.literal(name).meta(Unrestricted35),
+    event: z75.literal(name).meta(Unrestricted35),
     /** The owned B2B profile requires a real account association. */
-    context: z73.looseObject({ groupId: z73.string().min(1).meta(Unrestricted35) }).meta(Unrestricted35),
-    properties: (required.size > 0 ? z73.looseObject(props) : z73.looseObject(props).optional()).meta(Unrestricted35)
+    context: z75.looseObject({ groupId: z75.string().min(1).meta(Unrestricted35) }).meta(Unrestricted35),
+    properties: (required.size > 0 ? z75.looseObject(props) : z75.looseObject(props).optional()).meta(Unrestricted35)
   }).meta({ anyOf: PERSON_IDENTITY_ANY_OF2 });
 }
 var refineB2B = (message2, ctx) => {
   personIdentity(message2, ctx);
   trialOrder(message2.properties, ctx);
 };
-var SegmentB2BTrackEventSchema = z73.discriminatedUnion("event", B2B_SEGMENT_EVENT_NAMES.map(segmentMember)).superRefine(refineB2B).meta(external("SegmentB2BTrackEvent"));
-var RevturbineB2BTrackEventSchema = z73.discriminatedUnion("event", B2B_SEGMENT_EVENT_NAMES.map(rtMember)).superRefine(refineB2B).meta(external("RevturbineB2BTrackEvent"));
+var SegmentB2BTrackEventSchema = z75.discriminatedUnion("event", B2B_SEGMENT_EVENT_NAMES.map(segmentMember)).superRefine(refineB2B).meta(external("SegmentB2BTrackEvent"));
+var RevturbineB2BTrackEventSchema = z75.discriminatedUnion("event", B2B_SEGMENT_EVENT_NAMES.map(rtMember)).superRefine(refineB2B).meta(external("RevturbineB2BTrackEvent"));
 var issueText = (error2) => error2.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`);
 function validateB2BTrack(message2, profile = "revturbine") {
   const event = message2?.event;
@@ -23305,7 +23647,7 @@ function buildB2BMappingReport() {
 }
 
 // scaffold/src/events/models/webhook-delivery.ts
-import { z as z74 } from "zod";
+import { z as z76 } from "zod";
 var privateField4 = { ...DataClassification.Operational, ...ServerOnly, readOnly: true };
 var privatePayload = { ...DataClassification.Financial, ...ServerOnly, readOnly: true };
 var transient15 = (id14) => ({
@@ -23313,45 +23655,45 @@ var transient15 = (id14) => ({
   "x-revturbine-schema-persistence": SchemaPersistence.Transient,
   "x-revturbine-schema-exposure": SchemaExposure.Internal
 });
-var optionalTime3 = () => z74.string().datetime().nullable().optional().meta(privateField4);
-var attempts = () => z74.number().int().min(0).default(0).meta(privateField4);
-var LegacyWebhookReplayEnvelopeSchema = z74.object({
-  version: z74.literal(1).meta(privateField4),
-  payload_style: z74.enum(["snapshot", "thin_normalized"]).meta(privateField4),
-  event: z74.object({
-    id: z74.string().min(1).meta(privateField4),
-    type: z74.string().min(1).meta(privateField4),
-    created: z74.number().int().min(0).meta(privateField4),
-    account: z74.string().min(1).nullable().optional().meta(privateField4),
-    context: z74.string().min(1).nullable().optional().meta(privateField4),
-    api_version: z74.string().min(1).nullable().optional().meta(privateField4),
-    livemode: z74.boolean().optional().meta(privateField4),
-    data: z74.object({
-      object: z74.record(z74.string(), z74.unknown()).meta(privatePayload),
-      previous_attributes: z74.record(z74.string(), z74.unknown()).optional().meta(privatePayload)
+var optionalTime3 = () => z76.string().datetime().nullable().optional().meta(privateField4);
+var attempts = () => z76.number().int().min(0).default(0).meta(privateField4);
+var LegacyWebhookReplayEnvelopeSchema = z76.object({
+  version: z76.literal(1).meta(privateField4),
+  payload_style: z76.enum(["snapshot", "thin_normalized"]).meta(privateField4),
+  event: z76.object({
+    id: z76.string().min(1).meta(privateField4),
+    type: z76.string().min(1).meta(privateField4),
+    created: z76.number().int().min(0).meta(privateField4),
+    account: z76.string().min(1).nullable().optional().meta(privateField4),
+    context: z76.string().min(1).nullable().optional().meta(privateField4),
+    api_version: z76.string().min(1).nullable().optional().meta(privateField4),
+    livemode: z76.boolean().optional().meta(privateField4),
+    data: z76.object({
+      object: z76.record(z76.string(), z76.unknown()).meta(privatePayload),
+      previous_attributes: z76.record(z76.string(), z76.unknown()).optional().meta(privatePayload)
     }).strict().meta(privatePayload)
   }).strict().meta(privatePayload)
 }).strict().meta(transient15("LegacyWebhookReplayEnvelope"));
 function sandboxWebhookEventDigest(source, eventId) {
   const parsed = BillingSourceScopeSchema.parse(source);
   if (!parsed.environment_id || parsed.environment_id === "production") throw new Error("Sandbox event identity requires an environment source");
-  const id14 = z74.string().min(1).max(255).parse(eventId);
+  const id14 = z76.string().min(1).max(255).parse(eventId);
   return sha256Hex(JSON.stringify(["sandbox-webhook-event-v1", parsed.tenant_id, billingStorageScopeKey(parsed), id14]));
 }
 function scopedWebhookDispatchId(source, eventId) {
   const parsed = BillingSourceScopeSchema.parse(source);
   if (!parsed.environment_id || parsed.environment_id === "production") throw new Error("Scoped dispatch requires an environment source");
-  return `stripe-env1:${sha256Hex(JSON.stringify([parsed.tenant_id, billingStorageScopeKey(parsed), z74.string().min(1).max(255).parse(eventId)]))}`;
+  return `stripe-env1:${sha256Hex(JSON.stringify([parsed.tenant_id, billingStorageScopeKey(parsed), z76.string().min(1).max(255).parse(eventId)]))}`;
 }
 var SandboxWebhookReplayEnvelopeSchema = LegacyWebhookReplayEnvelopeSchema.extend({
-  version: z74.literal(2).meta(privateField4),
-  processing_kind: z74.literal("sandbox_billing").meta(privateField4),
+  version: z76.literal(2).meta(privateField4),
+  processing_kind: z76.literal("sandbox_billing").meta(privateField4),
   billing_source: BillingSourceScopeSchema.meta(privatePayload),
   billing_scope_key: BillingScopeKeyField,
-  connection_id: z74.string().min(1).max(255).meta(privateField4),
-  generation_id: z74.string().min(1).max(255).meta(privateField4),
-  credential_revision: z74.number().int().positive().meta(privateField4),
-  event_digest: z74.string().regex(/^[0-9a-f]{64}$/).meta(privateField4)
+  connection_id: z76.string().min(1).max(255).meta(privateField4),
+  generation_id: z76.string().min(1).max(255).meta(privateField4),
+  credential_revision: z76.number().int().positive().meta(privateField4),
+  event_digest: z76.string().regex(/^[0-9a-f]{64}$/).meta(privateField4)
 }).superRefine((envelope, ctx) => {
   const source = envelope.billing_source;
   if (envelope.event.id.length < 1 || envelope.event.id.length > 255) {
@@ -23375,8 +23717,8 @@ var SandboxWebhookReplayEnvelopeSchema = LegacyWebhookReplayEnvelopeSchema.exten
     ctx.addIssue({ code: "custom", path: ["event_digest"], message: "Event replay fence must match retained source and event identity" });
   }
 }).meta(transient15("SandboxWebhookReplayEnvelope"));
-var SandboxWebhookDispatchSchema = z74.object({
-  version: z74.literal(2).meta(privateField4),
+var SandboxWebhookDispatchSchema = z76.object({
+  version: z76.literal(2).meta(privateField4),
   receipt_id: IdField.shape.id,
   tenant_id: TenantIdField.shape.tenant_id,
   billing_source: SandboxWebhookReplayEnvelopeSchema.shape.billing_source,
@@ -23384,17 +23726,17 @@ var SandboxWebhookDispatchSchema = z74.object({
   connection_id: SandboxWebhookReplayEnvelopeSchema.shape.connection_id,
   generation_id: SandboxWebhookReplayEnvelopeSchema.shape.generation_id,
   credential_revision: SandboxWebhookReplayEnvelopeSchema.shape.credential_revision,
-  event_id: z74.string().min(1).max(255).meta(privateField4)
+  event_id: z76.string().min(1).max(255).meta(privateField4)
 }).strict().superRefine((message2, ctx) => {
   if (!message2.billing_source.environment_id || message2.billing_source.environment_id === "production" || message2.tenant_id !== message2.billing_source.tenant_id || message2.billing_scope_key !== billingStorageScopeKey(message2.billing_source)) {
     ctx.addIssue({ code: "custom", message: "Dispatch must name one retained sandbox source" });
   }
 }).meta(transient15("SandboxWebhookDispatch"));
-var WebhookReplayEnvelopeSchema = z74.discriminatedUnion("version", [
+var WebhookReplayEnvelopeSchema = z76.discriminatedUnion("version", [
   LegacyWebhookReplayEnvelopeSchema,
   SandboxWebhookReplayEnvelopeSchema
 ]).meta(transient15("WebhookReplayEnvelope"));
-var WebhookProcessingStatusSchema = z74.enum([
+var WebhookProcessingStatusSchema = z76.enum([
   "unknown",
   "pending",
   "processing",
@@ -23403,7 +23745,7 @@ var WebhookProcessingStatusSchema = z74.enum([
   "terminal",
   "not_required"
 ]).meta(transient15("WebhookProcessingStatus"));
-var WebhookDispatchStatusSchema = z74.enum([
+var WebhookDispatchStatusSchema = z76.enum([
   "unknown",
   "pending",
   "dispatching",
@@ -23415,12 +23757,12 @@ var WebhookDispatchStatusSchema = z74.enum([
 ]).meta(transient15("WebhookDispatchStatus"));
 var WebhookDeliverySchema = IdField.merge(TenantIdField).merge(TimestampFields).extend({
   billing_scope_key: BillingScopeKeyField,
-  receipt_version: z74.literal(1).meta(privateField4),
-  event_id: z74.string().min(1).meta(privateField4),
-  event_type: z74.string().min(1).meta(privateField4),
+  receipt_version: z76.literal(1).meta(privateField4),
+  event_id: z76.string().min(1).meta(privateField4),
+  event_type: z76.string().min(1).meta(privateField4),
   source: WebhookEventSourceSchema.meta(privateField4),
-  received_at: z74.string().datetime().meta(privateField4),
-  envelope_status: z74.enum(["legacy_incomplete", "complete"]).default("legacy_incomplete").meta(privateField4),
+  received_at: z76.string().datetime().meta(privateField4),
+  envelope_status: z76.enum(["legacy_incomplete", "complete"]).default("legacy_incomplete").meta(privateField4),
   envelope: WebhookReplayEnvelopeSchema.nullable().optional().meta(privatePayload),
   processing_status: WebhookProcessingStatusSchema.default("unknown").meta(privateField4),
   dispatch_status: WebhookDispatchStatusSchema.default("unknown").meta(privateField4),
@@ -23429,17 +23771,17 @@ var WebhookDeliverySchema = IdField.merge(TenantIdField).merge(TimestampFields).
   dispatch_attempts: attempts(),
   downstream_attempts: attempts(),
   next_attempt_at: optionalTime3(),
-  lease_stage: z74.enum(["processing", "dispatch", "downstream"]).nullable().optional().meta(privateField4),
-  lease_token: z74.string().min(1).max(200).nullable().optional().meta(privateField4),
-  lease_generation: z74.number().int().min(0).default(0).meta(privateField4),
+  lease_stage: z76.enum(["processing", "dispatch", "downstream"]).nullable().optional().meta(privateField4),
+  lease_token: z76.string().min(1).max(200).nullable().optional().meta(privateField4),
+  lease_generation: z76.number().int().min(0).default(0).meta(privateField4),
   lease_expires_at: optionalTime3(),
   processing_completed_at: optionalTime3(),
   dispatch_accepted_at: optionalTime3(),
   downstream_completed_at: optionalTime3(),
   terminal_at: optionalTime3(),
-  last_error_code: z74.string().min(1).max(128).nullable().optional().meta(privateField4),
-  last_error_message: z74.string().max(1e3).nullable().optional().describe("Sanitized diagnostic only; exclude credentials, headers and provider payloads.").meta(privateField4),
-  effect_checkpoints: z74.record(z74.string().min(1).max(100), z74.string().datetime()).default({}).meta(privateField4),
+  last_error_code: z76.string().min(1).max(128).nullable().optional().meta(privateField4),
+  last_error_message: z76.string().max(1e3).nullable().optional().describe("Sanitized diagnostic only; exclude credentials, headers and provider payloads.").meta(privateField4),
+  effect_checkpoints: z76.record(z76.string().min(1).max(100), z76.string().datetime()).default({}).meta(privateField4),
   replay_count: attempts(),
   last_replayed_at: optionalTime3()
 }).strict().superRefine((receipt, ctx) => {
@@ -23462,8 +23804,8 @@ var WebhookDeliverySchema = IdField.merge(TenantIdField).merge(TimestampFields).
     ["dispatch", ["dispatching", "ambiguous"].includes(receipt.dispatch_status), receipt.dispatch_attempts],
     ["downstream", receipt.downstream_status === "processing", receipt.downstream_attempts]
   ];
-  for (const [stage, holds, count6] of leaseHoldingStages) {
-    if (holds && (!hasLease || receipt.lease_stage !== stage || count6 < 1)) {
+  for (const [stage, holds, count7] of leaseHoldingStages) {
+    if (holds && (!hasLease || receipt.lease_stage !== stage || count7 < 1)) {
       fail("lease_stage", "In-flight or unresolved work requires its own fenced lease and positive attempt count.");
     }
     if (hasLease && receipt.lease_stage === stage && (!holds || statuses.includes("terminal"))) {
@@ -23516,17 +23858,17 @@ var WebhookDeliverySchema = IdField.merge(TenantIdField).merge(TimestampFields).
 });
 
 // scaffold/src/sdk/models/feature-models.ts
-import { z as z76 } from "zod";
+import { z as z78 } from "zod";
 
 // scaffold/src/decisions/models/schema.ts
-import { z as z75 } from "zod";
+import { z as z77 } from "zod";
 var { Unrestricted: Unrestricted36, Pii: Pii7 } = DataClassification;
 var { Transient: Transient26, Persisted: Persisted17 } = SchemaPersistence;
 var { External: External14 } = SchemaExposure;
-var SupersessionReasonSchema = z75.enum(["milestone_version", "milestone_order"]).meta({ id: "SupersessionReason", "x-revturbine-schema-persistence": Transient26, "x-revturbine-schema-exposure": External14 });
-var SupersessionRecordSchema = z75.object({
-  superseded_output_id: z75.string().min(1).meta(Unrestricted36),
-  superseded_by: z75.string().min(1).meta(Unrestricted36),
+var SupersessionReasonSchema = z77.enum(["milestone_version", "milestone_order"]).meta({ id: "SupersessionReason", "x-revturbine-schema-persistence": Transient26, "x-revturbine-schema-exposure": External14 });
+var SupersessionRecordSchema = z77.object({
+  superseded_output_id: z77.string().min(1).meta(Unrestricted36),
+  superseded_by: z77.string().min(1).meta(Unrestricted36),
   reason: SupersessionReasonSchema.meta(Unrestricted36)
 }).meta({
   id: "SupersessionRecord",
@@ -23534,47 +23876,47 @@ var SupersessionRecordSchema = z75.object({
   "x-revturbine-schema-exposure": External14,
   ...DataClassification.Operational
 });
-var EntitlementStatusSchema = z75.enum(ENTITLEMENT_STATUS_VALUES).meta({ id: "EntitlementStatus", "x-revturbine-schema-persistence": Transient26, "x-revturbine-schema-exposure": External14 });
-var PlacementDecisionOutputSchema = z75.object({
-  output_id: z75.string().meta(Unrestricted36),
-  category: z75.string().meta(Unrestricted36),
-  surface: z75.object({
-    template: z75.string().optional().meta(Unrestricted36),
+var EntitlementStatusSchema = z77.enum(ENTITLEMENT_STATUS_VALUES).meta({ id: "EntitlementStatus", "x-revturbine-schema-persistence": Transient26, "x-revturbine-schema-exposure": External14 });
+var PlacementDecisionOutputSchema = z77.object({
+  output_id: z77.string().meta(Unrestricted36),
+  category: z77.string().meta(Unrestricted36),
+  surface: z77.object({
+    template: z77.string().optional().meta(Unrestricted36),
     type: SurfaceTypeSchema.meta(Unrestricted36),
-    slot_id: z75.string().optional().meta(Unrestricted36)
+    slot_id: z77.string().optional().meta(Unrestricted36)
   }).meta(Unrestricted36),
-  content: z75.record(z75.string(), z75.unknown()).meta(Unrestricted36),
-  promotion: z75.record(z75.string(), z75.unknown()).optional().meta(Unrestricted36),
+  content: z77.record(z77.string(), z77.unknown()).meta(Unrestricted36),
+  promotion: z77.record(z77.string(), z77.unknown()).optional().meta(Unrestricted36),
   /** @deprecated Use ctas. Kept for compatibility with older SDK consumers (ST-1425 D-11). */
-  cta_path: z75.record(z75.string(), z75.unknown()).optional().meta(Unrestricted36),
+  cta_path: z77.record(z77.string(), z77.unknown()).optional().meta(Unrestricted36),
   /** @deprecated Use ctas. Kept for compatibility with older SDK consumers (ST-1425 D-11). */
-  ui_path: z75.record(z75.string(), z75.unknown()).optional().meta(Unrestricted36),
+  ui_path: z77.record(z77.string(), z77.unknown()).optional().meta(Unrestricted36),
   /** Up to five CTA buttons with semantic roles (ST-1425 REQ-1). */
-  ctas: z75.array(z75.object({
-    label: z75.string(),
-    path: z75.record(z75.string(), z75.unknown()),
-    config: z75.record(z75.string(), z75.string()).optional().describe(
+  ctas: z77.array(z77.object({
+    label: z77.string(),
+    path: z77.record(z77.string(), z77.unknown()),
+    config: z77.record(z77.string(), z77.string()).optional().describe(
       "Authored button settings, unchanged. New decisions supply an empty object when none are authored; older decisions may omit this field. Configuration does not establish a selected checkout variation."
     ),
-    role: z75.string().optional(),
-    role_overridden: z75.boolean(),
-    emphasis: z75.enum(["primary", "secondary", "link"])
+    role: z77.string().optional(),
+    role_overridden: z77.boolean(),
+    emphasis: z77.enum(["primary", "secondary", "link"])
   })).optional().meta(Unrestricted36),
-  rule_id: z75.string().meta(Unrestricted36),
-  decision_id: z75.string().meta(Unrestricted36),
-  config_version: z75.string().meta(Unrestricted36),
-  present_upsell: z75.boolean().meta(Unrestricted36),
+  rule_id: z77.string().meta(Unrestricted36),
+  decision_id: z77.string().meta(Unrestricted36),
+  config_version: z77.string().meta(Unrestricted36),
+  present_upsell: z77.boolean().meta(Unrestricted36),
   /**
    * Canonical, version-stable handle of the message block whose content was
    * rendered. Analytics groups on this value across message edits (plan 182).
    */
-  message_block_handle: z75.string().optional().meta(Unrestricted36),
+  message_block_handle: z77.string().optional().meta(Unrestricted36),
   /**
    * Immutable message-block version id, when the resolver has one. The
    * current Playbook projection carries only the canonical handle, so local
    * decisions omit this field rather than mislabelling a handle as a version.
    */
-  message_block_id: z75.string().optional().meta(Unrestricted36),
+  message_block_id: z77.string().optional().meta(Unrestricted36),
   /**
    * Experiment this decision belonged to, as the experiment's **handle** —
    * canonical and version-stable, so editing an experiment does not break the
@@ -23586,9 +23928,9 @@ var PlacementDecisionOutputSchema = z75.object({
    * assign, so a holdout stays analysable rather than collapsing into the
    * unenrolled population (REQ-6).
    */
-  experiment_id: z75.string().optional().meta(Unrestricted36),
+  experiment_id: z77.string().optional().meta(Unrestricted36),
   /** Assigned arm within `experiment_id`, as the variant's handle. Present iff `experiment_id` is. */
-  variant_key: z75.string().optional().meta(Unrestricted36),
+  variant_key: z77.string().optional().meta(Unrestricted36),
   /**
    * Version of the experiment definition that produced this decision, where
    * known. `experiment_id` answers "how is this experiment performing" across
@@ -23596,23 +23938,23 @@ var PlacementDecisionOutputSchema = z75.object({
    * makes a mid-flight edit analysable instead of silently corrupting the
    * series (REQ-10).
    */
-  experiment_version_id: z75.string().optional().meta(Unrestricted36)
+  experiment_version_id: z77.string().optional().meta(Unrestricted36)
 }).meta({ id: "PlacementDecisionOutput", "x-revturbine-schema-persistence": Transient26, "x-revturbine-schema-exposure": External14 });
-var EntitlementCheckResultSchema = z75.object({
+var EntitlementCheckResultSchema = z77.object({
   status: EntitlementStatusSchema.meta(Unrestricted36),
-  allowed: z75.boolean().meta(Unrestricted36),
-  reason: z75.string().optional().meta(Unrestricted36),
-  current_tier: z75.string().optional().meta(Unrestricted36),
+  allowed: z77.boolean().meta(Unrestricted36),
+  reason: z77.string().optional().meta(Unrestricted36),
+  current_tier: z77.string().optional().meta(Unrestricted36),
   /**
    * Effective finite allowance, including purchased additions (BUG-554).
    * Present on usage_limit, credits and included seat allowance outcomes.
    * Absence alone does not distinguish limit-agnostic from unlimited.
    */
-  limit: z75.number().optional().meta(Unrestricted36),
+  limit: z77.number().optional().meta(Unrestricted36),
   /** Consumed amount the evaluation applied against `limit`. */
-  used: z75.number().optional().meta(Unrestricted36),
+  used: z77.number().optional().meta(Unrestricted36),
   /** `max(0, limit - used)`. */
-  remaining: z75.number().optional().meta(Unrestricted36),
+  remaining: z77.number().optional().meta(Unrestricted36),
   /**
    * The `unique_handle` of the entitlement rule this verdict came from —
    * the policy anchor for an additive allowance (ordinary maximum, or the
@@ -23621,9 +23963,9 @@ var EntitlementCheckResultSchema = z75.object({
    * identity, default policy). This is the value an SDK stamps as the
    * gate event's `rule_handle`, grounding the analytics rule slice.
    */
-  rule_handle: z75.string().optional().meta(Unrestricted36),
+  rule_handle: z77.string().optional().meta(Unrestricted36),
   /** All grants contributing to a composite allowance; rule_handle is its policy anchor. */
-  contributing_rule_handles: z75.array(z75.string()).optional().meta(Unrestricted36),
+  contributing_rule_handles: z77.array(z77.string()).optional().meta(Unrestricted36),
   /** Upsell placement to render when entitlement is denied. */
   placement: PlacementDecisionOutputSchema.optional().meta(Unrestricted36),
   /**
@@ -23635,53 +23977,53 @@ var EntitlementCheckResultSchema = z75.object({
    * error). It never changes `allowed`, `status` or `reason`; each runtime
    * routes it to its own log channel.
    */
-  diagnostic: z75.object({
-    level: z75.enum(["warning", "error"]).meta(Unrestricted36),
-    code: z75.enum(["entitlement_cost_zero", "entitlement_cost_missing", "entitlement_cost_invalid"]).meta(Unrestricted36),
+  diagnostic: z77.object({
+    level: z77.enum(["warning", "error"]).meta(Unrestricted36),
+    code: z77.enum(["entitlement_cost_zero", "entitlement_cost_missing", "entitlement_cost_invalid"]).meta(Unrestricted36),
     /** The entitlement handle that was checked. */
-    handle: z75.string().meta(Unrestricted36),
+    handle: z77.string().meta(Unrestricted36),
     /** Invalid cost only: the kind of the rejected value (never the value). */
-    received: z75.enum(["negative", "nan", "infinite", "non_number"]).optional().meta(Unrestricted36)
+    received: z77.enum(["negative", "nan", "infinite", "non_number"]).optional().meta(Unrestricted36)
   }).optional().meta(Unrestricted36)
 }).meta({ id: "EntitlementCheckResult", "x-revturbine-schema-persistence": Transient26, "x-revturbine-schema-exposure": External14 });
-var RuntimePromotionSnapshotSchema = z75.object({
-  id: z75.string().meta(Unrestricted36),
-  name: z75.string().optional().meta(Unrestricted36),
-  discount: z75.string().optional().meta(Unrestricted36),
-  type: z75.string().optional().meta(Unrestricted36),
-  status: z75.string().optional().meta(Unrestricted36)
+var RuntimePromotionSnapshotSchema = z77.object({
+  id: z77.string().meta(Unrestricted36),
+  name: z77.string().optional().meta(Unrestricted36),
+  discount: z77.string().optional().meta(Unrestricted36),
+  type: z77.string().optional().meta(Unrestricted36),
+  status: z77.string().optional().meta(Unrestricted36)
 }).meta({ id: "RuntimePromotionSnapshot", "x-revturbine-schema-persistence": Transient26, "x-revturbine-schema-exposure": External14 });
-var ServerEvaluationPayloadUserSchema = z75.object({
-  id: z75.string().meta(Pii7),
-  anonymous_id: z75.string().optional().meta(Unrestricted36),
-  traits: z75.record(z75.string(), z75.unknown()).optional().meta(Pii7)
+var ServerEvaluationPayloadUserSchema = z77.object({
+  id: z77.string().meta(Pii7),
+  anonymous_id: z77.string().optional().meta(Unrestricted36),
+  traits: z77.record(z77.string(), z77.unknown()).optional().meta(Pii7)
 }).meta({ id: "ServerEvaluationPayloadUser", "x-revturbine-schema-persistence": Transient26, "x-revturbine-schema-exposure": External14 });
-var ServerEvaluationPayloadDecisionsItemSchema = z75.object({
-  slot_id: z75.string().optional().meta(Unrestricted36),
-  entitlement_handle: z75.string().optional().meta(Unrestricted36),
-  plan_handle: z75.string().optional().meta(Unrestricted36),
-  placement_handle: z75.string().optional().meta(Unrestricted36),
-  visible: z75.boolean().meta(Unrestricted36),
+var ServerEvaluationPayloadDecisionsItemSchema = z77.object({
+  slot_id: z77.string().optional().meta(Unrestricted36),
+  entitlement_handle: z77.string().optional().meta(Unrestricted36),
+  plan_handle: z77.string().optional().meta(Unrestricted36),
+  placement_handle: z77.string().optional().meta(Unrestricted36),
+  visible: z77.boolean().meta(Unrestricted36),
   output: PlacementDecisionOutputSchema.optional().meta(Unrestricted36),
-  reason_codes: z75.array(z75.string()).optional().meta(Unrestricted36)
+  reason_codes: z77.array(z77.string()).optional().meta(Unrestricted36)
 }).meta({ id: "ServerEvaluationPayloadDecisionsItem", "x-revturbine-schema-persistence": Transient26, "x-revturbine-schema-exposure": External14 });
 var ServerEvaluationPayloadEntitlementsValueSchema = EntitlementCheckResultSchema;
 var ServerEvaluationPayloadTrialStatusSchema = UserTrialStatusSchema.meta({ id: "ServerEvaluationPayloadTrialStatus", "x-revturbine-schema-persistence": Transient26, "x-revturbine-schema-exposure": External14 });
-var ServerEvaluationPayloadUserContextSchema = z75.object({
-  segments: z75.array(z75.string()).optional().meta(Unrestricted36),
-  traits: z75.record(z75.string(), z75.unknown()).optional().meta(Pii7),
-  usage_balances: z75.record(z75.string(), z75.number()).optional().meta(Unrestricted36)
+var ServerEvaluationPayloadUserContextSchema = z77.object({
+  segments: z77.array(z77.string()).optional().meta(Unrestricted36),
+  traits: z77.record(z77.string(), z77.unknown()).optional().meta(Pii7),
+  usage_balances: z77.record(z77.string(), z77.number()).optional().meta(Unrestricted36)
 }).meta({ id: "ServerEvaluationPayloadUserContext", "x-revturbine-schema-persistence": Transient26, "x-revturbine-schema-exposure": External14 });
-var ServerEvaluationPayloadSchema = z75.object({
-  version: z75.literal("1.0.0").meta(Unrestricted36),
-  request_id: z75.string().meta(Unrestricted36),
-  tenant_id: z75.string().meta(Unrestricted36),
-  evaluated_at: z75.string().datetime().meta(Unrestricted36),
-  ttl_seconds: z75.number().int().min(0).max(86400).meta(Unrestricted36),
+var ServerEvaluationPayloadSchema = z77.object({
+  version: z77.literal("1.0.0").meta(Unrestricted36),
+  request_id: z77.string().meta(Unrestricted36),
+  tenant_id: z77.string().meta(Unrestricted36),
+  evaluated_at: z77.string().datetime().meta(Unrestricted36),
+  ttl_seconds: z77.number().int().min(0).max(86400).meta(Unrestricted36),
   user: ServerEvaluationPayloadUserSchema.meta(Pii7),
-  decisions: z75.array(ServerEvaluationPayloadDecisionsItemSchema).meta(Unrestricted36),
-  entitlements: z75.record(z75.string(), ServerEvaluationPayloadEntitlementsValueSchema).optional().meta(Unrestricted36),
-  theme: z75.record(z75.string(), z75.unknown()).optional().meta(Unrestricted36),
+  decisions: z77.array(ServerEvaluationPayloadDecisionsItemSchema).meta(Unrestricted36),
+  entitlements: z77.record(z77.string(), ServerEvaluationPayloadEntitlementsValueSchema).optional().meta(Unrestricted36),
+  theme: z77.record(z77.string(), z77.unknown()).optional().meta(Unrestricted36),
   trial_status: ServerEvaluationPayloadTrialStatusSchema.optional().meta(Unrestricted36),
   user_context: ServerEvaluationPayloadUserContextSchema.optional().meta(Pii7)
 }).meta({ id: "ServerEvaluationPayload", "x-revturbine-schema-persistence": Transient26, "x-revturbine-schema-exposure": External14 });
@@ -23889,9 +24231,9 @@ var headerFields = {
   tenant_id: true
 };
 var legacyBody = publicModel(PlaybookBodySchema, bodyFields, "SdkPlaybookBody").extend({
-  entitlement_rules: z76.array(SdkConfigEntitlementRuleSchema).meta({ ...PlaybookBodySchema.shape.entitlement_rules.meta() }),
-  placements: z76.array(SdkConfigPlacementItemSchema).optional().meta({ ...PlaybookBodySchema.shape.placements.meta() }),
-  placement_slots: z76.array(SdkConfigPlacementSlotSchema).optional().meta({ ...PlaybookBodySchema.shape.placement_slots.meta() })
+  entitlement_rules: z78.array(SdkConfigEntitlementRuleSchema).meta({ ...PlaybookBodySchema.shape.entitlement_rules.meta() }),
+  placements: z78.array(SdkConfigPlacementItemSchema).optional().meta({ ...PlaybookBodySchema.shape.placements.meta() }),
+  placement_slots: z78.array(SdkConfigPlacementSlotSchema).optional().meta({ ...PlaybookBodySchema.shape.placement_slots.meta() })
 });
 var SdkPlaybookBodySchema = legacyBody.meta(publicContract("SdkPlaybookBody"));
 var legacyPlaybook = publicModel(PlaybookObjectSchema, { ...bodyFields, ...headerFields }, "SdkPlaybook").extend(legacyBody.shape);
@@ -23905,9 +24247,9 @@ var RuntimePlaybookBodySchema = publicModel(
   { ...bodyFields, environments: true },
   "RuntimePlaybookBody"
 ).extend({
-  entitlement_rules: z76.array(RuntimeEntitlementRuleSchema).meta({ ...PlaybookBodySchema.shape.entitlement_rules.meta() }),
-  placements: z76.array(RuntimePlacementItemSchema).optional().meta({ ...PlaybookBodySchema.shape.placements.meta() }),
-  placement_slots: z76.array(RuntimePlacementSlotSchema).optional().meta({ ...PlaybookBodySchema.shape.placement_slots.meta() })
+  entitlement_rules: z78.array(RuntimeEntitlementRuleSchema).meta({ ...PlaybookBodySchema.shape.entitlement_rules.meta() }),
+  placements: z78.array(RuntimePlacementItemSchema).optional().meta({ ...PlaybookBodySchema.shape.placements.meta() }),
+  placement_slots: z78.array(RuntimePlacementSlotSchema).optional().meta({ ...PlaybookBodySchema.shape.placement_slots.meta() })
 }).meta(publicContract("RuntimePlaybookBody"));
 var RuntimePlaybookSchema = publicModel(
   PlaybookObjectSchema,
@@ -23940,22 +24282,22 @@ var SdkPlacementDecisionOutputSchema = publicModel(
   decisionFields,
   "SdkPlacementDecisionOutput"
 ).extend({
-  ctas: z76.array(cta.pick(publicFieldOrder(cta.shape, ctaFields))).optional().meta({ ...PlacementDecisionOutputSchema.shape.ctas.meta() })
+  ctas: z78.array(cta.pick(publicFieldOrder(cta.shape, ctaFields))).optional().meta({ ...PlacementDecisionOutputSchema.shape.ctas.meta() })
 }).meta(publicContract("SdkPlacementDecisionOutput"));
 var RuntimePlacementDecisionOutputSchema = publicModel(
   PlacementDecisionOutputSchema,
   decisionFields,
   "RuntimePlacementDecisionOutput"
 ).extend({
-  ctas: z76.array(cta.pick({ ...ctaFields, config: true })).optional().meta({ ...PlacementDecisionOutputSchema.shape.ctas.meta() })
+  ctas: z78.array(cta.pick({ ...ctaFields, config: true })).optional().meta({ ...PlacementDecisionOutputSchema.shape.ctas.meta() })
 }).meta(publicContract("RuntimePlacementDecisionOutput"));
 var SdkDeliveryPlaybookSchema = DeliveryPlaybookHeaderSchema.safeExtend(
   RuntimePlaybookBodySchema.omit({ environments: true }).shape
 ).meta(publicContract("SdkDeliveryPlaybook"));
-var PortablePlaybookPriceLinkSchema = z76.object(PlaybookEnvironmentPriceLinkSchema.shape).meta({ ...PlaybookEnvironmentPriceLinkSchema.meta(), id: "PortablePlaybookPriceLink" });
+var PortablePlaybookPriceLinkSchema = z78.object(PlaybookEnvironmentPriceLinkSchema.shape).meta({ ...PlaybookEnvironmentPriceLinkSchema.meta(), id: "PortablePlaybookPriceLink" });
 var portablePriceLinks = PlaybookEnvironmentConfigSchema.shape.price_links.unwrap();
-var portableLinks = z76.array(PortablePlaybookPriceLinkSchema).optional();
-var PortablePlaybookEnvironmentConfigSchema = z76.object(PlaybookEnvironmentConfigSchema.shape).extend({
+var portableLinks = z78.array(PortablePlaybookPriceLinkSchema).optional();
+var PortablePlaybookEnvironmentConfigSchema = z78.object(PlaybookEnvironmentConfigSchema.shape).extend({
   price_links: portablePriceLinks.extend({
     plan_variations: portableLinks.meta({ ...portablePriceLinks.shape.plan_variations.meta() }),
     addon_variations: portableLinks.meta({ ...portablePriceLinks.shape.addon_variations.meta() })
@@ -23964,6 +24306,24 @@ var PortablePlaybookEnvironmentConfigSchema = z76.object(PlaybookEnvironmentConf
 
 // scaffold/src/sdk/models/public-models.ts
 var row2 = { id: true, created_at: true, updated_at: true, tenant_id: true };
+var SdkAnalyticsResultMetaSchema = publicModel(AnalyticsResultMetaSchema, {
+  query_hash: true,
+  concept: true,
+  analytical_unit: true,
+  source_scope: true,
+  coverage: true,
+  as_of: true,
+  freshness_seconds: true,
+  gate_settings: true,
+  attribution: true,
+  gate_outcomes: true,
+  applied_filters: true,
+  next_cursor: true,
+  warnings: true,
+  reporting_currency: true,
+  accounting: true,
+  samples: true
+}, "SdkAnalyticsResultMeta");
 var SdkBillingSourceScopeSchema = publicModel(BillingSourceScopeSchema, {
   tenant_id: true,
   provider: true,
@@ -24608,10 +24968,10 @@ function classifyAccountCreation(facts) {
 }
 
 // scaffold/src/experiments/models/schema.ts
-import { z as z78 } from "zod";
+import { z as z80 } from "zod";
 
 // scaffold/src/experiments/models/coordination.ts
-import { z as z77 } from "zod";
+import { z as z79 } from "zod";
 var { Unrestricted: Unrestricted37, Financial: Financial5 } = DataClassification;
 var { Persisted: Persisted18, Transient: Transient27 } = SchemaPersistence;
 var { Internal: Internal23 } = SchemaExposure;
@@ -24619,46 +24979,46 @@ var transient16 = (id14) => ({ id: id14, "x-revturbine-schema-persistence": Tran
 var persisted12 = (id14) => ({ id: id14, "x-revturbine-schema-persistence": Persisted18, "x-revturbine-schema-exposure": Internal23 });
 var PENDING_PLAYBOOK_SDK_FACETS4 = schemaFacets(SchemaContext.Playbook, { inConfig: false, sdkInput: true });
 var OPERATIONS_FACETS = schemaFacets(SchemaContext.CustomerOperations, { sdkInput: false });
-var CurrencyCodeField = z77.string().regex(/^[a-z]{3}$/);
-var DigestField = z77.string().regex(/^[a-f0-9]{64}$/);
-var ExperimentUnitSchema = z77.enum(["account", "user", "billing_unit", "organization", "session", "device"]).meta(transient16("ExperimentUnit"));
-var ExperimentEstimandSchema = z77.enum(["itt", "cace", "other_preregistered"]).meta(transient16("ExperimentEstimand"));
-var ExperimentInterferenceSchema = z77.enum(["none", "account_clustered"]).meta(transient16("ExperimentInterference"));
-var ExperimentStoppingRuleSchema = z77.enum(["fixed_horizon", "always_valid"]).meta(transient16("ExperimentStoppingRule"));
-var ExperimentMultiplicityMethodSchema = z77.enum(["bonferroni", "holm", "none"]).meta(transient16("ExperimentMultiplicityMethod"));
-var ExperimentGuardrailLimitSchema = z77.object({
+var CurrencyCodeField = z79.string().regex(/^[a-z]{3}$/);
+var DigestField = z79.string().regex(/^[a-f0-9]{64}$/);
+var ExperimentUnitSchema = z79.enum(["account", "user", "billing_unit", "organization", "session", "device"]).meta(transient16("ExperimentUnit"));
+var ExperimentEstimandSchema = z79.enum(["itt", "cace", "other_preregistered"]).meta(transient16("ExperimentEstimand"));
+var ExperimentInterferenceSchema = z79.enum(["none", "account_clustered"]).meta(transient16("ExperimentInterference"));
+var ExperimentStoppingRuleSchema = z79.enum(["fixed_horizon", "always_valid"]).meta(transient16("ExperimentStoppingRule"));
+var ExperimentMultiplicityMethodSchema = z79.enum(["bonferroni", "holm", "none"]).meta(transient16("ExperimentMultiplicityMethod"));
+var ExperimentGuardrailLimitSchema = z79.object({
   metric: AnalyticsSemanticIdSchema.meta(Unrestricted37),
   /** Largest tolerated relative drop vs control, e.g. 0.05 = 5%. */
-  max_relative_drop: z77.number().min(0).max(1).meta(Unrestricted37)
+  max_relative_drop: z79.number().min(0).max(1).meta(Unrestricted37)
 }).meta(transient16("ExperimentGuardrailLimit"));
-var ExperimentEconomicsSchema = z77.object({
+var ExperimentEconomicsSchema = z79.object({
   currency: CurrencyCodeField.meta(Unrestricted37),
-  value_per_conversion_minor: z77.number().int().min(0).meta(Financial5),
+  value_per_conversion_minor: z79.number().int().min(0).meta(Financial5),
   /** Expected treatment cost per treated unit (forecast input, not evidence). */
-  expected_cost_per_treated_unit_minor: z77.number().int().min(0).default(0).meta(Financial5)
+  expected_cost_per_treated_unit_minor: z79.number().int().min(0).default(0).meta(Financial5)
 }).meta(transient16("ExperimentEconomics"));
-var ExperimentPreregistrationSchema = z77.object({
-  schema_version: z77.literal(1).meta(Unrestricted37),
-  hypothesis: z77.string().min(1).max(2e3).meta(Unrestricted37),
+var ExperimentPreregistrationSchema = z79.object({
+  schema_version: z79.literal(1).meta(Unrestricted37),
+  hypothesis: z79.string().min(1).max(2e3).meta(Unrestricted37),
   estimand: ExperimentEstimandSchema.default("itt").meta(Unrestricted37),
   randomization_unit: ExperimentUnitSchema.meta(Unrestricted37),
   analysis_unit: ExperimentUnitSchema.meta(Unrestricted37),
   interference: ExperimentInterferenceSchema.default("none").meta(Unrestricted37),
-  eligibility: z77.string().min(1).max(1e3).meta(Unrestricted37),
-  exclusions: z77.array(z77.string().min(1).max(500)).default([]).meta(Unrestricted37),
-  exposure_definition: z77.string().min(1).max(1e3).meta(Unrestricted37),
+  eligibility: z79.string().min(1).max(1e3).meta(Unrestricted37),
+  exclusions: z79.array(z79.string().min(1).max(500)).default([]).meta(Unrestricted37),
+  exposure_definition: z79.string().min(1).max(1e3).meta(Unrestricted37),
   primary_metric: AnalyticsSemanticIdSchema.meta(Unrestricted37),
-  primary_metric_kind: z77.enum(["binary", "mean"]).meta(Unrestricted37),
-  maturity_days: z77.number().min(0).meta(Unrestricted37),
-  min_units_per_arm: z77.number().int().min(1).meta(Unrestricted37),
-  alpha: z77.number().positive().lt(1).default(0.05).meta(Unrestricted37),
+  primary_metric_kind: z79.enum(["binary", "mean"]).meta(Unrestricted37),
+  maturity_days: z79.number().min(0).meta(Unrestricted37),
+  min_units_per_arm: z79.number().int().min(1).meta(Unrestricted37),
+  alpha: z79.number().positive().lt(1).default(0.05).meta(Unrestricted37),
   stopping: ExperimentStoppingRuleSchema.default("fixed_horizon").meta(Unrestricted37),
-  max_looks: z77.number().int().min(1).default(1).meta(Unrestricted37),
+  max_looks: z79.number().int().min(1).default(1).meta(Unrestricted37),
   multiplicity: ExperimentMultiplicityMethodSchema.default("bonferroni").meta(Unrestricted37),
   /** Concurrent experiments sharing the error budget (portfolio family). */
-  portfolio_size: z77.number().int().min(1).default(1).meta(Unrestricted37),
-  srm_threshold: z77.number().positive().lt(1).default(1e-3).meta(Unrestricted37),
-  guardrails: z77.array(ExperimentGuardrailLimitSchema).default([]).meta(Unrestricted37),
+  portfolio_size: z79.number().int().min(1).default(1).meta(Unrestricted37),
+  srm_threshold: z79.number().positive().lt(1).default(1e-3).meta(Unrestricted37),
+  guardrails: z79.array(ExperimentGuardrailLimitSchema).default([]).meta(Unrestricted37),
   economics: ExperimentEconomicsSchema.meta(Unrestricted37)
 }).superRefine((plan, ctx) => {
   if (plan.analysis_unit === "account" && plan.randomization_unit !== "account" && plan.interference !== "account_clustered") {
@@ -24673,21 +25033,21 @@ function adjustedAlphaFor(plan) {
   if (plan.multiplicity === "none") return plan.alpha;
   return plan.alpha / (plan.max_looks * plan.portfolio_size);
 }
-var ExperimentCoordinationSchema = z77.object({
+var ExperimentCoordinationSchema = z79.object({
   /** Overlap keys (slot, gate, plan, entitlement, channel); overlap is refused unless both are factorial. */
-  conflict_keys: z77.array(z77.string().min(1).max(200)).default([]).meta(Unrestricted37),
-  interaction_design: z77.enum(["none", "factorial"]).default("none").meta(Unrestricted37),
+  conflict_keys: z79.array(z79.string().min(1).max(200)).default([]).meta(Unrestricted37),
+  interaction_design: z79.enum(["none", "factorial"]).default("none").meta(Unrestricted37),
   /** Randomization namespace; the hash input for stable bucketing. */
-  namespace: z77.string().min(1).max(200).meta(Unrestricted37),
-  allocation_version: z77.string().min(1).max(50).default("v1").meta(Unrestricted37),
-  holdout_fraction: z77.number().min(0).max(0.5).default(0).meta(Unrestricted37),
-  max_assignments: z77.number().int().min(1).meta(Unrestricted37),
+  namespace: z79.string().min(1).max(200).meta(Unrestricted37),
+  allocation_version: z79.string().min(1).max(50).default("v1").meta(Unrestricted37),
+  holdout_fraction: z79.number().min(0).max(0.5).default(0).meta(Unrestricted37),
+  max_assignments: z79.number().int().min(1).meta(Unrestricted37),
   /** Enforced expiry: after it, assignment returns control fallback. */
-  expires_at: z77.string().datetime().meta(Unrestricted37),
-  identity_version: z77.string().min(1).max(100).optional().meta(Unrestricted37)
+  expires_at: z79.string().datetime().meta(Unrestricted37),
+  identity_version: z79.string().min(1).max(100).optional().meta(Unrestricted37)
 }).meta({ ...persisted12("ExperimentCoordination"), ...PENDING_PLAYBOOK_SDK_FACETS4 });
-var ExperimentLifecycleStateSchema = z77.enum(["draft", "active", "stopped", "evaluating", "concluded", "invalidated"]).meta(transient16("ExperimentLifecycleState"));
-var ExperimentLifecycleEventSchema = z77.enum(["activate", "expire", "stop", "evaluate", "conclude", "invalidate"]).meta(transient16("ExperimentLifecycleEvent"));
+var ExperimentLifecycleStateSchema = z79.enum(["draft", "active", "stopped", "evaluating", "concluded", "invalidated"]).meta(transient16("ExperimentLifecycleState"));
+var ExperimentLifecycleEventSchema = z79.enum(["activate", "expire", "stop", "evaluate", "conclude", "invalidate"]).meta(transient16("ExperimentLifecycleEvent"));
 var LIFECYCLE = {
   draft: { activate: "active", stop: "stopped" },
   active: { expire: "stopped", stop: "stopped", evaluate: "evaluating", conclude: "concluded", invalidate: "invalidated" },
@@ -24711,21 +25071,21 @@ function lifecycleStateFromStatus(status3) {
       return "active";
   }
 }
-var ExperimentFallbackReasonSchema = z77.enum(["expired", "traffic_cap", "stopped", "ineligible", "holdout", "not_active"]).meta(transient16("ExperimentFallbackReason"));
-var ExperimentAssignmentOutcomeSchema = z77.object({
+var ExperimentFallbackReasonSchema = z79.enum(["expired", "traffic_cap", "stopped", "ineligible", "holdout", "not_active"]).meta(transient16("ExperimentFallbackReason"));
+var ExperimentAssignmentOutcomeSchema = z79.object({
   experiment_handle: HandleField.meta(Unrestricted37),
-  experiment_version: z77.number().int().min(1).meta(Unrestricted37),
-  subject_id: z77.string().min(1).meta(Unrestricted37),
-  variant_key: z77.string().min(1).meta(Unrestricted37),
-  assignment: z77.enum(["new", "existing", "control_fallback"]).meta(Unrestricted37),
+  experiment_version: z79.number().int().min(1).meta(Unrestricted37),
+  subject_id: z79.string().min(1).meta(Unrestricted37),
+  variant_key: z79.string().min(1).meta(Unrestricted37),
+  assignment: z79.enum(["new", "existing", "control_fallback"]).meta(Unrestricted37),
   fallback_reason: ExperimentFallbackReasonSchema.optional().meta(Unrestricted37),
   /** Stable bucket in [0, 1) from hash(namespace, canonical unit). */
-  bucket: z77.number().min(0).lt(1).optional().meta(Unrestricted37),
-  allocation_version: z77.string().min(1).meta(Unrestricted37),
+  bucket: z79.number().min(0).lt(1).optional().meta(Unrestricted37),
+  allocation_version: z79.string().min(1).meta(Unrestricted37),
   /** Pinned Playbook version for the assigned arm (assignment precedes evaluation). */
-  playbook_version_id: z77.string().min(1).optional().meta(Unrestricted37)
+  playbook_version_id: z79.string().min(1).optional().meta(Unrestricted37)
 }).meta(transient16("ExperimentAssignmentOutcome"));
-var ExperimentStatisticalVerdictSchema = z77.enum(["positive", "negative", "null", "inconclusive", "invalid"]).meta(transient16("ExperimentStatisticalVerdict"));
+var ExperimentStatisticalVerdictSchema = z79.enum(["positive", "negative", "null", "inconclusive", "invalid"]).meta(transient16("ExperimentStatisticalVerdict"));
 function decisionTypeForVerdict(verdict) {
   switch (verdict) {
     case "positive":
@@ -24740,47 +25100,47 @@ function decisionTypeForVerdict(verdict) {
       return "invalid_experiment";
   }
 }
-var ExperimentIntegrityReportSchema = z77.object({
-  state: z77.enum(["pass", "fail", "unknown"]).meta(Unrestricted37),
-  sample_ratio_mismatch: z77.enum(["pass", "fail", "not_evaluated"]).meta(Unrestricted37),
-  telemetry_complete: z77.boolean().meta(Unrestricted37),
-  outcomes_mature: z77.boolean().meta(Unrestricted37),
-  reason_codes: z77.array(z77.string().min(1).max(200)).meta(Unrestricted37)
+var ExperimentIntegrityReportSchema = z79.object({
+  state: z79.enum(["pass", "fail", "unknown"]).meta(Unrestricted37),
+  sample_ratio_mismatch: z79.enum(["pass", "fail", "not_evaluated"]).meta(Unrestricted37),
+  telemetry_complete: z79.boolean().meta(Unrestricted37),
+  outcomes_mature: z79.boolean().meta(Unrestricted37),
+  reason_codes: z79.array(z79.string().min(1).max(200)).meta(Unrestricted37)
 }).meta(transient16("ExperimentIntegrityReport"));
-var ExperimentEffectEstimateSchema = z77.object({
-  estimate: z77.number().meta(Unrestricted37),
-  ci_low: z77.number().meta(Unrestricted37),
-  ci_high: z77.number().meta(Unrestricted37),
-  p_value: z77.number().min(0).max(1).meta(Unrestricted37)
+var ExperimentEffectEstimateSchema = z79.object({
+  estimate: z79.number().meta(Unrestricted37),
+  ci_low: z79.number().meta(Unrestricted37),
+  ci_high: z79.number().meta(Unrestricted37),
+  p_value: z79.number().min(0).max(1).meta(Unrestricted37)
 }).meta(transient16("ExperimentEffectEstimate"));
-var ExperimentNetContributionSchema = z77.object({
+var ExperimentNetContributionSchema = z79.object({
   currency: CurrencyCodeField.meta(Unrestricted37),
-  estimate_minor: z77.number().meta(Financial5),
-  ci_low_minor: z77.number().meta(Financial5),
-  ci_high_minor: z77.number().meta(Financial5)
+  estimate_minor: z79.number().meta(Financial5),
+  ci_low_minor: z79.number().meta(Financial5),
+  ci_high_minor: z79.number().meta(Financial5)
 }).meta(transient16("ExperimentNetContribution"));
-var ExperimentEvaluationReceiptSchema = z77.object({
-  receipt_id: z77.string().min(1).meta(Unrestricted37),
-  tenant_id: z77.string().min(1).meta(Unrestricted37),
+var ExperimentEvaluationReceiptSchema = z79.object({
+  receipt_id: z79.string().min(1).meta(Unrestricted37),
+  tenant_id: z79.string().min(1).meta(Unrestricted37),
   experiment_handle: HandleField.meta(Unrestricted37),
-  experiment_version: z77.number().int().min(1).meta(Unrestricted37),
+  experiment_version: z79.number().int().min(1).meta(Unrestricted37),
   preregistration_digest: DigestField.meta(Unrestricted37),
   data_snapshot_digest: DigestField.meta(Unrestricted37),
-  evaluator: z77.object({
-    name: z77.string().min(1).max(100),
-    version: z77.string().min(1).max(100),
-    principal_id: z77.string().min(1).max(200)
+  evaluator: z79.object({
+    name: z79.string().min(1).max(100),
+    version: z79.string().min(1).max(100),
+    principal_id: z79.string().min(1).max(200)
   }).meta(Unrestricted37),
   verdict: ExperimentStatisticalVerdictSchema.meta(Unrestricted37),
   integrity: ExperimentIntegrityReportSchema.meta(Unrestricted37),
-  arms: z77.array(z77.object({ variant_key: z77.string().min(1), n: z77.number().int().min(0), mean: z77.number() })).meta(Unrestricted37),
+  arms: z79.array(z79.object({ variant_key: z79.string().min(1), n: z79.number().int().min(0), mean: z79.number() })).meta(Unrestricted37),
   effect: ExperimentEffectEstimateSchema.optional().meta(Unrestricted37),
   net_contribution: ExperimentNetContributionSchema.optional().meta(Unrestricted37),
-  look: z77.number().int().min(1).meta(Unrestricted37),
-  adjusted_alpha: z77.number().positive().lt(1).meta(Unrestricted37),
-  computed_at: z77.string().datetime().meta(Unrestricted37),
+  look: z79.number().int().min(1).meta(Unrestricted37),
+  adjusted_alpha: z79.number().positive().lt(1).meta(Unrestricted37),
+  computed_at: z79.string().datetime().meta(Unrestricted37),
   /** Hex signature over the canonical receipt body without this field. */
-  signature: z77.string().regex(/^[a-f0-9]{64,}$/).meta({ ...Unrestricted37, readOnly: true })
+  signature: z79.string().regex(/^[a-f0-9]{64,}$/).meta({ ...Unrestricted37, readOnly: true })
 }).meta({ ...persisted12("ExperimentEvaluationReceipt"), ...OPERATIONS_FACETS });
 
 // scaffold/src/experiments/models/schema.ts
@@ -24794,16 +25154,16 @@ var PENDING_PLAYBOOK_SDK_FACETS5 = schemaFacets(SchemaContext.Playbook, {
 var EXPERIMENT_RESULT_FACETS = schemaFacets(SchemaContext.CustomerOperations, {
   sdkInput: false
 });
-var ExperimentStatusSchema = z78.enum(["draft", "ramping", "winning", "neutral", "needs_attention", "paused", "complete"]).meta(
+var ExperimentStatusSchema = z80.enum(["draft", "ramping", "winning", "neutral", "needs_attention", "paused", "complete"]).meta(
   { id: "ExperimentStatus", "x-revturbine-schema-persistence": Transient28, "x-revturbine-schema-exposure": Internal24 }
 );
-var ExperimentTypeSchema = z78.enum(["placement_ab", "entitlement_ab", "plan_ab", "pricing_ab", "custom"]).meta(
+var ExperimentTypeSchema = z80.enum(["placement_ab", "entitlement_ab", "plan_ab", "pricing_ab", "custom"]).meta(
   { id: "ExperimentType", "x-revturbine-schema-persistence": Transient28, "x-revturbine-schema-exposure": Internal24 }
 );
-var ExperimentAllocationModeSchema = z78.enum(["managed", "observed"]).meta(
+var ExperimentAllocationModeSchema = z80.enum(["managed", "observed"]).meta(
   { id: "ExperimentAllocationMode", "x-revturbine-schema-persistence": Persisted19, "x-revturbine-schema-exposure": Internal24 }
 );
-var ExperimentAssignmentSourceSchema = z78.enum(["native", "customer_sdk"]).meta(
+var ExperimentAssignmentSourceSchema = z80.enum(["native", "customer_sdk"]).meta(
   {
     id: "ExperimentAssignmentSource",
     "x-revturbine-schema-persistence": Persisted19,
@@ -24811,71 +25171,71 @@ var ExperimentAssignmentSourceSchema = z78.enum(["native", "customer_sdk"]).meta
     ...PENDING_PLAYBOOK_SDK_FACETS5
   }
 );
-var ExperimentVariantTargetSchema = z78.discriminatedUnion("kind", [
-  z78.object({
-    kind: z78.literal("placement"),
-    placement_handle: z78.string().min(1),
-    placement_payload_handle: z78.string().min(1).optional()
+var ExperimentVariantTargetSchema = z80.discriminatedUnion("kind", [
+  z80.object({
+    kind: z80.literal("placement"),
+    placement_handle: z80.string().min(1),
+    placement_payload_handle: z80.string().min(1).optional()
   }),
-  z78.object({
-    kind: z78.literal("entitlement"),
-    entitlement_handle: z78.string().min(1),
-    rule_handle: z78.string().min(1).optional()
+  z80.object({
+    kind: z80.literal("entitlement"),
+    entitlement_handle: z80.string().min(1),
+    rule_handle: z80.string().min(1).optional()
   }),
-  z78.object({
-    kind: z78.literal("plan"),
-    plan_handle: z78.string().min(1),
-    plan_variation_handle: z78.string().min(1).optional()
+  z80.object({
+    kind: z80.literal("plan"),
+    plan_handle: z80.string().min(1),
+    plan_variation_handle: z80.string().min(1).optional()
   }),
-  z78.object({
-    kind: z78.literal("pricing"),
-    plan_variation_handle: z78.string().min(1),
-    promotion_handle: z78.string().min(1).optional()
+  z80.object({
+    kind: z80.literal("pricing"),
+    plan_variation_handle: z80.string().min(1),
+    promotion_handle: z80.string().min(1).optional()
   }),
-  z78.object({
-    kind: z78.literal("custom"),
-    provider_payload: z78.record(z78.string(), z78.json())
+  z80.object({
+    kind: z80.literal("custom"),
+    provider_payload: z80.record(z80.string(), z80.json())
   })
 ]).meta(
   { id: "ExperimentVariantTarget", "x-revturbine-schema-persistence": Persisted19, "x-revturbine-schema-exposure": Internal24, ...PENDING_PLAYBOOK_SDK_FACETS5 }
 );
-var ExperimentVariantSchema = z78.object({
-  variant_id: z78.string().min(1),
+var ExperimentVariantSchema = z80.object({
+  variant_id: z80.string().min(1),
   name: NameField,
-  weight: z78.number().min(0).max(1).default(0.5),
-  is_control: z78.boolean().default(false),
-  targets: z78.array(ExperimentVariantTargetSchema).min(1).optional(),
-  config: z78.record(z78.string(), z78.unknown()).default({})
+  weight: z80.number().min(0).max(1).default(0.5),
+  is_control: z80.boolean().default(false),
+  targets: z80.array(ExperimentVariantTargetSchema).min(1).optional(),
+  config: z80.record(z80.string(), z80.unknown()).default({})
 }).meta(
   { id: "ExperimentVariant", "x-revturbine-schema-persistence": Persisted19, "x-revturbine-schema-exposure": Internal24, ...PENDING_PLAYBOOK_SDK_FACETS5 }
 );
-var ExperimentSequentialConfigSchema = z78.object({
-  method: z78.literal("always_valid"),
-  look_count: z78.number().int().positive(),
-  alpha: z78.number().positive().lt(1).default(0.05)
+var ExperimentSequentialConfigSchema = z80.object({
+  method: z80.literal("always_valid"),
+  look_count: z80.number().int().positive(),
+  alpha: z80.number().positive().lt(1).default(0.05)
 }).strict();
-var ExperimentPracticalSignificanceConfigSchema = z78.object({
-  minimum_revenue_effect: z78.number().min(0)
+var ExperimentPracticalSignificanceConfigSchema = z80.object({
+  minimum_revenue_effect: z80.number().min(0)
 }).strict();
-var ExperimentVarianceReductionSchema = z78.discriminatedUnion("method", [
-  z78.object({
-    method: z78.literal("cuped"),
+var ExperimentVarianceReductionSchema = z80.discriminatedUnion("method", [
+  z80.object({
+    method: z80.literal("cuped"),
     covariate_metric: AnalyticsSemanticIdSchema,
-    lookback_days: z78.number().int().positive()
+    lookback_days: z80.number().int().positive()
   }),
-  z78.object({
-    method: z78.literal("regression_adjustment"),
+  z80.object({
+    method: z80.literal("regression_adjustment"),
     covariate_metric: AnalyticsSemanticIdSchema,
-    lookback_days: z78.number().int().positive()
+    lookback_days: z80.number().int().positive()
   })
 ]);
-var ExperimentMultipleComparisonsConfigSchema = z78.object({
+var ExperimentMultipleComparisonsConfigSchema = z80.object({
   // `bonferroni` (research North Star, 2026-11-01) is additive beside `holm`.
-  method: z78.enum(["holm", "bonferroni"]),
-  family_scope: z78.literal("primary_and_guardrails_separate")
+  method: z80.enum(["holm", "bonferroni"]),
+  family_scope: z80.literal("primary_and_guardrails_separate")
 });
-var ExperimentAnalysisConfigSchema = z78.object({
-  methodology: z78.enum(["frequentist", "bayesian"]),
+var ExperimentAnalysisConfigSchema = z80.object({
+  methodology: z80.enum(["frequentist", "bayesian"]),
   analysis_unit: AnalyticsAnalyticalUnitSchema,
   sequential: ExperimentSequentialConfigSchema.optional(),
   multiple_comparisons: ExperimentMultipleComparisonsConfigSchema.optional(),
@@ -24903,46 +25263,46 @@ function assertExperimentAnalysisConfigUpdateAllowed(current, nextAnalysisConfig
   }
   throw new ExperimentAnalysisConfigVersionError();
 }
-var ExperimentDecisionPrimarySuccessSchema = z78.discriminatedUnion("method", [
-  z78.object({
-    method: z78.literal("frequentist"),
-    require_statistical_significance: z78.boolean(),
-    require_practical_significance: z78.boolean().optional()
+var ExperimentDecisionPrimarySuccessSchema = z80.discriminatedUnion("method", [
+  z80.object({
+    method: z80.literal("frequentist"),
+    require_statistical_significance: z80.boolean(),
+    require_practical_significance: z80.boolean().optional()
   }),
-  z78.object({
-    method: z78.literal("bayesian"),
-    minimum_probability_positive: z78.number().min(0).max(1),
-    maximum_expected_loss: z78.number().min(0).optional()
+  z80.object({
+    method: z80.literal("bayesian"),
+    minimum_probability_positive: z80.number().min(0).max(1),
+    maximum_expected_loss: z80.number().min(0).optional()
   })
 ]);
-var ExperimentDecisionPolicySchema = z78.object({
-  schema_version: z78.number().int().min(1),
-  minimum_runtime: z78.object({
-    days: z78.number().int().min(0).optional(),
-    analysis_units: z78.number().int().min(0).optional()
+var ExperimentDecisionPolicySchema = z80.object({
+  schema_version: z80.number().int().min(1),
+  minimum_runtime: z80.object({
+    days: z80.number().int().min(0).optional(),
+    analysis_units: z80.number().int().min(0).optional()
   }).optional(),
-  validity: z78.object({
+  validity: z80.object({
     /** Consumes `health.sample_ratio_mismatch`. */
-    fail_on_srm: z78.boolean(),
+    fail_on_srm: z80.boolean(),
     /** Consumes assignment-collision findings (§9.4). */
-    fail_on_assignment_collision: z78.boolean(),
+    fail_on_assignment_collision: z80.boolean(),
     /** Consumes exposure diagnostics (§9.3). */
-    fail_on_exposure_integrity: z78.boolean(),
+    fail_on_exposure_integrity: z80.boolean(),
     /** Consumes carryover health (§15). */
-    fail_on_carryover: z78.boolean()
+    fail_on_carryover: z80.boolean()
   }),
   primary_success: ExperimentDecisionPrimarySuccessSchema,
-  guardrails: z78.object({
-    require_no_material_harm: z78.boolean(),
-    allowed_guardrail_failures: z78.number().int().min(0).default(0).optional()
+  guardrails: z80.object({
+    require_no_material_harm: z80.boolean(),
+    allowed_guardrail_failures: z80.number().int().min(0).default(0).optional()
   }),
-  segments: z78.object({
-    allow_segment_decisions: z78.boolean(),
+  segments: z80.object({
+    allow_segment_decisions: z80.boolean(),
     /** Predeclared segment handles only. */
-    allowed_segments: z78.array(HandleField).optional()
+    allowed_segments: z80.array(HandleField).optional()
   }),
-  inconclusive: z78.object({
-    action: z78.enum(["hold_inconclusive", "iterate_followup"])
+  inconclusive: z80.object({
+    action: z80.enum(["hold_inconclusive", "iterate_followup"])
   })
 }).meta(
   { id: "ExperimentDecisionPolicy", "x-revturbine-schema-persistence": Persisted19, "x-revturbine-schema-exposure": Internal24, ...PENDING_PLAYBOOK_SDK_FACETS5 }
@@ -24965,224 +25325,224 @@ var transientExperimentMeta = (id14) => ({
   "x-revturbine-schema-persistence": Transient28,
   "x-revturbine-schema-exposure": Internal24
 });
-var VariantSummaryIdentitySchema = z78.object({
-  variant_id: z78.string().min(1).meta(Unrestricted38)
+var VariantSummaryIdentitySchema = z80.object({
+  variant_id: z80.string().min(1).meta(Unrestricted38)
 });
-var ExperimentClusterAggregateSchema = z78.object({
-  n: z78.number().int().positive().meta(Unrestricted38),
-  sum_numerator: z78.number().meta(Unrestricted38),
-  sum_denominator: z78.number().positive().meta(Unrestricted38),
-  sum_covariate: z78.number().optional().meta(Unrestricted38)
+var ExperimentClusterAggregateSchema = z80.object({
+  n: z80.number().int().positive().meta(Unrestricted38),
+  sum_numerator: z80.number().meta(Unrestricted38),
+  sum_denominator: z80.number().positive().meta(Unrestricted38),
+  sum_covariate: z80.number().optional().meta(Unrestricted38)
 }).meta(transientExperimentMeta("ExperimentClusterAggregate"));
-var ExperimentClusteredSufficientStatisticsSchema = z78.object({
+var ExperimentClusteredSufficientStatisticsSchema = z80.object({
   assignment_unit: AnalyticsAnalyticalUnitSchema.meta(Unrestricted38),
-  clusters: z78.array(ExperimentClusterAggregateSchema).min(2).meta(Unrestricted38)
+  clusters: z80.array(ExperimentClusterAggregateSchema).min(2).meta(Unrestricted38)
 }).meta(transientExperimentMeta("ExperimentClusteredSufficientStatistics"));
 var ClusteredSummaryShape = {
   clustered: ExperimentClusteredSufficientStatisticsSchema.optional().meta(Unrestricted38)
 };
 var MeanVariantStatisticalSummarySchema = VariantSummaryIdentitySchema.extend({
-  statistic_type: z78.literal("mean").meta(Unrestricted38),
-  n: z78.number().int().min(0).meta(Unrestricted38),
-  sum_y: z78.number().meta(Unrestricted38),
-  sum_y2: z78.number().min(0).meta(Unrestricted38),
+  statistic_type: z80.literal("mean").meta(Unrestricted38),
+  n: z80.number().int().min(0).meta(Unrestricted38),
+  sum_y: z80.number().meta(Unrestricted38),
+  sum_y2: z80.number().min(0).meta(Unrestricted38),
   ...ClusteredSummaryShape
 }).meta(transientExperimentMeta("MeanVariantStatisticalSummary"));
 var BinaryVariantStatisticalSummarySchema = VariantSummaryIdentitySchema.extend({
-  statistic_type: z78.literal("binary").meta(Unrestricted38),
-  n: z78.number().int().min(0).meta(Unrestricted38),
-  successes: z78.number().int().min(0).meta(Unrestricted38),
+  statistic_type: z80.literal("binary").meta(Unrestricted38),
+  n: z80.number().int().min(0).meta(Unrestricted38),
+  successes: z80.number().int().min(0).meta(Unrestricted38),
   ...ClusteredSummaryShape
 }).meta(transientExperimentMeta("BinaryVariantStatisticalSummary"));
 var RatioVariantStatisticalSummarySchema = VariantSummaryIdentitySchema.extend({
-  statistic_type: z78.literal("ratio").meta(Unrestricted38),
-  n: z78.number().int().min(0).meta(Unrestricted38),
-  sum_numerator: z78.number().meta(Unrestricted38),
-  sum_denominator: z78.number().meta(Unrestricted38),
-  sum_numerator2: z78.number().min(0).meta(Unrestricted38),
-  sum_denominator2: z78.number().min(0).meta(Unrestricted38),
-  sum_cross: z78.number().meta(Unrestricted38),
+  statistic_type: z80.literal("ratio").meta(Unrestricted38),
+  n: z80.number().int().min(0).meta(Unrestricted38),
+  sum_numerator: z80.number().meta(Unrestricted38),
+  sum_denominator: z80.number().meta(Unrestricted38),
+  sum_numerator2: z80.number().min(0).meta(Unrestricted38),
+  sum_denominator2: z80.number().min(0).meta(Unrestricted38),
+  sum_cross: z80.number().meta(Unrestricted38),
   ...ClusteredSummaryShape
 }).meta(transientExperimentMeta("RatioVariantStatisticalSummary"));
 var CovarianceVariantStatisticalSummarySchema = VariantSummaryIdentitySchema.extend({
-  statistic_type: z78.literal("covariance").meta(Unrestricted38),
-  n: z78.number().int().min(0).meta(Unrestricted38),
-  sum_x: z78.number().meta(Unrestricted38),
-  sum_y: z78.number().meta(Unrestricted38),
-  sum_x2: z78.number().min(0).meta(Unrestricted38),
-  sum_y2: z78.number().min(0).meta(Unrestricted38),
-  sum_xy: z78.number().meta(Unrestricted38),
+  statistic_type: z80.literal("covariance").meta(Unrestricted38),
+  n: z80.number().int().min(0).meta(Unrestricted38),
+  sum_x: z80.number().meta(Unrestricted38),
+  sum_y: z80.number().meta(Unrestricted38),
+  sum_x2: z80.number().min(0).meta(Unrestricted38),
+  sum_y2: z80.number().min(0).meta(Unrestricted38),
+  sum_xy: z80.number().meta(Unrestricted38),
   ...ClusteredSummaryShape
 }).meta(transientExperimentMeta("CovarianceVariantStatisticalSummary"));
-var VariantStatisticalSummarySchema = z78.discriminatedUnion("statistic_type", [
+var VariantStatisticalSummarySchema = z80.discriminatedUnion("statistic_type", [
   MeanVariantStatisticalSummarySchema,
   BinaryVariantStatisticalSummarySchema,
   RatioVariantStatisticalSummarySchema,
   CovarianceVariantStatisticalSummarySchema
 ]).meta(transientExperimentMeta("VariantStatisticalSummary"));
-var ExperimentObservationWindowSchema = z78.object({
-  start: z78.string().datetime().meta(Unrestricted38),
-  end: z78.string().datetime().meta(Unrestricted38)
+var ExperimentObservationWindowSchema = z80.object({
+  start: z80.string().datetime().meta(Unrestricted38),
+  end: z80.string().datetime().meta(Unrestricted38)
 }).meta(transientExperimentMeta("ExperimentObservationWindow"));
-var ExperimentCovariateProvenanceSchema = z78.object({
+var ExperimentCovariateProvenanceSchema = z80.object({
   metric: AnalyticsSemanticIdSchema.meta(Unrestricted38),
   observation_window: ExperimentObservationWindowSchema.meta(Unrestricted38)
 }).meta(transientExperimentMeta("ExperimentCovariateProvenance"));
-var ExperimentEvidenceSchema = z78.object({
-  schema_version: z78.number().int().min(1).meta(Unrestricted38),
+var ExperimentEvidenceSchema = z80.object({
+  schema_version: z80.number().int().min(1).meta(Unrestricted38),
   experiment_handle: HandleField.meta(Unrestricted38),
-  experiment_version: z78.number().int().min(1).meta(Unrestricted38),
+  experiment_version: z80.number().int().min(1).meta(Unrestricted38),
   metric: AnalyticsSemanticIdSchema.meta(Unrestricted38),
   analysis_unit: AnalyticsAnalyticalUnitSchema.meta(Unrestricted38),
-  variants: z78.array(VariantStatisticalSummarySchema).min(1).meta(Unrestricted38),
+  variants: z80.array(VariantStatisticalSummarySchema).min(1).meta(Unrestricted38),
   observation_window: ExperimentObservationWindowSchema.meta(Unrestricted38),
   covariate: ExperimentCovariateProvenanceSchema.optional().meta(Unrestricted38),
-  data_watermark: z78.string().datetime().meta(Unrestricted38),
+  data_watermark: z80.string().datetime().meta(Unrestricted38),
   source_scope: AnalyticsSourceScopeSchema.meta(Unrestricted38),
   provider: ProviderProvenanceSchema.meta(Unrestricted38)
 }).meta(transientExperimentMeta("ExperimentEvidence"));
-var ExperimentSampleRatioMismatchSchema = z78.object({
-  status: z78.enum(["not_evaluated", "pass", "fail"]).meta(Unrestricted38),
-  p_value: z78.number().min(0).max(1).optional().meta(Unrestricted38),
-  chi_squared: z78.number().min(0).optional().meta(Unrestricted38),
-  variants: z78.array(z78.object({
-    variant_id: z78.string().min(1).meta(Unrestricted38),
-    observed_count: z78.number().int().min(0).meta(Unrestricted38),
-    expected_count: z78.number().min(0).meta(Unrestricted38)
+var ExperimentSampleRatioMismatchSchema = z80.object({
+  status: z80.enum(["not_evaluated", "pass", "fail"]).meta(Unrestricted38),
+  p_value: z80.number().min(0).max(1).optional().meta(Unrestricted38),
+  chi_squared: z80.number().min(0).optional().meta(Unrestricted38),
+  variants: z80.array(z80.object({
+    variant_id: z80.string().min(1).meta(Unrestricted38),
+    observed_count: z80.number().int().min(0).meta(Unrestricted38),
+    expected_count: z80.number().min(0).meta(Unrestricted38)
   })).default([]).meta(Unrestricted38),
-  reason: z78.string().min(1).max(500).optional().meta(Unrestricted38)
+  reason: z80.string().min(1).max(500).optional().meta(Unrestricted38)
 }).meta(transientExperimentMeta("ExperimentSampleRatioMismatch"));
-var ExperimentHealthSchema = z78.object({
-  status: z78.enum(["healthy", "warning", "unhealthy", "insufficient_data"]).meta(Unrestricted38),
+var ExperimentHealthSchema = z80.object({
+  status: z80.enum(["healthy", "warning", "unhealthy", "insufficient_data"]).meta(Unrestricted38),
   sample_ratio_mismatch: ExperimentSampleRatioMismatchSchema.optional().meta(Unrestricted38),
-  issues: z78.array(z78.object({
-    code: z78.string().min(1).max(100).meta(Unrestricted38),
-    message: z78.string().min(1).max(500).meta(Unrestricted38)
+  issues: z80.array(z80.object({
+    code: z80.string().min(1).max(100).meta(Unrestricted38),
+    message: z80.string().min(1).max(500).meta(Unrestricted38)
   })).default([]).meta(Unrestricted38)
 }).meta(transientExperimentMeta("ExperimentHealth"));
-var ExperimentConfidenceIntervalSchema = z78.object({
-  lower: z78.number().meta(Unrestricted38),
-  upper: z78.number().meta(Unrestricted38),
-  level: z78.number().min(0).max(1).meta(Unrestricted38)
+var ExperimentConfidenceIntervalSchema = z80.object({
+  lower: z80.number().meta(Unrestricted38),
+  upper: z80.number().meta(Unrestricted38),
+  level: z80.number().min(0).max(1).meta(Unrestricted38)
 }).meta(transientExperimentMeta("ExperimentConfidenceInterval"));
-var ExperimentSequentialResultSchema = z78.object({
-  method: z78.literal("always_valid").meta(Unrestricted38),
-  status: z78.enum(["continue", "significant_positive", "significant_negative"]).meta(Unrestricted38),
-  look_count: z78.number().int().min(1).meta(Unrestricted38),
-  spending_state: z78.object({
-    alpha: z78.number().positive().lt(1).meta(Unrestricted38),
-    look_alpha: z78.number().positive().lt(1).meta(Unrestricted38),
-    cumulative_alpha_spent: z78.number().positive().lt(1).meta(Unrestricted38),
-    alpha_remaining: z78.number().positive().lt(1).meta(Unrestricted38),
-    unadjusted_p_value: z78.number().min(0).max(1).optional().meta(Unrestricted38)
+var ExperimentSequentialResultSchema = z80.object({
+  method: z80.literal("always_valid").meta(Unrestricted38),
+  status: z80.enum(["continue", "significant_positive", "significant_negative"]).meta(Unrestricted38),
+  look_count: z80.number().int().min(1).meta(Unrestricted38),
+  spending_state: z80.object({
+    alpha: z80.number().positive().lt(1).meta(Unrestricted38),
+    look_alpha: z80.number().positive().lt(1).meta(Unrestricted38),
+    cumulative_alpha_spent: z80.number().positive().lt(1).meta(Unrestricted38),
+    alpha_remaining: z80.number().positive().lt(1).meta(Unrestricted38),
+    unadjusted_p_value: z80.number().min(0).max(1).optional().meta(Unrestricted38)
   }).meta(Unrestricted38)
 }).meta(transientExperimentMeta("ExperimentSequentialResult"));
-var ExperimentPracticalSignificanceResultSchema = z78.object({
-  minimum_revenue_effect: z78.number().min(0).meta(Financial6),
-  revenue_effect: z78.number().meta(Financial6),
-  status: z78.enum([
+var ExperimentPracticalSignificanceResultSchema = z80.object({
+  minimum_revenue_effect: z80.number().min(0).meta(Financial6),
+  revenue_effect: z80.number().meta(Financial6),
+  status: z80.enum([
     "meaningful_positive",
     "meaningful_negative",
     "not_demonstrated"
   ]).meta(Unrestricted38)
 }).meta(transientExperimentMeta("ExperimentPracticalSignificanceResult"));
-var ExperimentMultipleComparisonResultSchema = z78.object({
-  method: z78.literal("holm").meta(Unrestricted38),
-  family: z78.enum(["primary", "guardrails"]).meta(Unrestricted38),
-  family_size: z78.number().int().positive().meta(Unrestricted38),
-  unadjusted_p_value: z78.number().min(0).max(1).meta(Unrestricted38)
+var ExperimentMultipleComparisonResultSchema = z80.object({
+  method: z80.literal("holm").meta(Unrestricted38),
+  family: z80.enum(["primary", "guardrails"]).meta(Unrestricted38),
+  family_size: z80.number().int().positive().meta(Unrestricted38),
+  unadjusted_p_value: z80.number().min(0).max(1).meta(Unrestricted38)
 }).meta(transientExperimentMeta("ExperimentMultipleComparisonResult"));
-var ExperimentMetricResultSchema = z78.object({
+var ExperimentMetricResultSchema = z80.object({
   metric: AnalyticsSemanticIdSchema.meta(Unrestricted38),
-  control_variant_id: z78.string().min(1).meta(Unrestricted38),
-  variant_id: z78.string().min(1).meta(Unrestricted38),
-  estimator: z78.string().min(1).max(100).meta(Unrestricted38),
-  estimator_version: z78.string().min(1).max(100).meta(Unrestricted38),
-  estimate: z78.number().meta(Unrestricted38),
-  control_estimate: z78.number().meta(Unrestricted38),
-  absolute_effect: z78.number().meta(Unrestricted38),
-  relative_effect: z78.number().optional().meta(Unrestricted38),
-  standard_error: z78.number().min(0).optional().meta(Unrestricted38),
+  control_variant_id: z80.string().min(1).meta(Unrestricted38),
+  variant_id: z80.string().min(1).meta(Unrestricted38),
+  estimator: z80.string().min(1).max(100).meta(Unrestricted38),
+  estimator_version: z80.string().min(1).max(100).meta(Unrestricted38),
+  estimate: z80.number().meta(Unrestricted38),
+  control_estimate: z80.number().meta(Unrestricted38),
+  absolute_effect: z80.number().meta(Unrestricted38),
+  relative_effect: z80.number().optional().meta(Unrestricted38),
+  standard_error: z80.number().min(0).optional().meta(Unrestricted38),
   confidence_interval: ExperimentConfidenceIntervalSchema.optional().meta(Unrestricted38),
-  p_value: z78.number().min(0).max(1).optional().meta(Unrestricted38),
+  p_value: z80.number().min(0).max(1).optional().meta(Unrestricted38),
   multiple_comparison: ExperimentMultipleComparisonResultSchema.optional().meta(Unrestricted38),
-  probability_positive: z78.number().min(0).max(1).optional().meta(Unrestricted38),
-  expected_loss: z78.number().min(0).optional().meta(Unrestricted38),
+  probability_positive: z80.number().min(0).max(1).optional().meta(Unrestricted38),
+  expected_loss: z80.number().min(0).optional().meta(Unrestricted38),
   sequential: ExperimentSequentialResultSchema.optional().meta(Unrestricted38),
   practical_significance: ExperimentPracticalSignificanceResultSchema.optional().meta(Unrestricted38),
-  sample_size: z78.number().int().min(0).optional().meta(Unrestricted38)
+  sample_size: z80.number().int().min(0).optional().meta(Unrestricted38)
 }).meta(transientExperimentMeta("ExperimentMetricResult"));
-var ExperimentEvidenceProvenanceSchema = z78.object({
+var ExperimentEvidenceProvenanceSchema = z80.object({
   metric: AnalyticsSemanticIdSchema.meta(Unrestricted38),
-  summary_schema_version: z78.number().int().min(1).meta(Unrestricted38),
-  data_watermark: z78.string().datetime().meta(Unrestricted38),
+  summary_schema_version: z80.number().int().min(1).meta(Unrestricted38),
+  data_watermark: z80.string().datetime().meta(Unrestricted38),
   provider: ProviderProvenanceSchema.meta(Unrestricted38)
 }).meta(transientExperimentMeta("ExperimentEvidenceProvenance"));
-var AnalysisProvenanceSchema = z78.object({
+var AnalysisProvenanceSchema = z80.object({
   provider: ProviderProvenanceSchema.meta(Unrestricted38),
-  evidence: z78.array(ExperimentEvidenceProvenanceSchema).min(1).meta(Unrestricted38)
+  evidence: z80.array(ExperimentEvidenceProvenanceSchema).min(1).meta(Unrestricted38)
 }).meta(transientExperimentMeta("AnalysisProvenance"));
-var ExperimentAnalysisResultSchema = z78.object({
-  schema_version: z78.number().int().min(1).meta(Unrestricted38),
-  engine: z78.string().min(1).max(100).meta(Unrestricted38),
-  engine_version: z78.string().min(1).max(100).meta(Unrestricted38),
-  methodology: z78.string().min(1).max(100).meta(Unrestricted38),
-  metrics: z78.array(ExperimentMetricResultSchema).meta(Unrestricted38),
+var ExperimentAnalysisResultSchema = z80.object({
+  schema_version: z80.number().int().min(1).meta(Unrestricted38),
+  engine: z80.string().min(1).max(100).meta(Unrestricted38),
+  engine_version: z80.string().min(1).max(100).meta(Unrestricted38),
+  methodology: z80.string().min(1).max(100).meta(Unrestricted38),
+  metrics: z80.array(ExperimentMetricResultSchema).meta(Unrestricted38),
   health: ExperimentHealthSchema.meta(Unrestricted38),
   provenance: AnalysisProvenanceSchema.meta(Unrestricted38)
 }).meta(transientExperimentMeta("ExperimentAnalysisResult"));
 var ExperimentSnapshotIdentitySchema = IdField.merge(TenantIdField).extend({
-  created_at: z78.string().datetime().meta({ ...Unrestricted38, readOnly: true }),
+  created_at: z80.string().datetime().meta({ ...Unrestricted38, readOnly: true }),
   experiment_handle: HandleField.meta(Unrestricted38),
-  experiment_version: z78.number().int().min(1).meta(Unrestricted38),
+  experiment_version: z80.number().int().min(1).meta(Unrestricted38),
   metric_semantic_id: AnalyticsSemanticIdSchema.meta(Unrestricted38),
-  metric_catalog_version: z78.string().min(1).max(64).meta(Unrestricted38),
-  endpoint_version: z78.string().min(1).max(100).meta(Unrestricted38),
-  query_hash: z78.string().min(1).max(128).meta(Unrestricted38),
+  metric_catalog_version: z80.string().min(1).max(64).meta(Unrestricted38),
+  endpoint_version: z80.string().min(1).max(100).meta(Unrestricted38),
+  query_hash: z80.string().min(1).max(128).meta(Unrestricted38),
   evidence_provider_handle: HandleField.meta(Unrestricted38),
-  evidence_provider_type: z78.string().min(1).max(100).meta(Unrestricted38),
-  evidence_provider_version: z78.string().min(1).max(100).meta(Unrestricted38),
-  evidence_provider_contract_version: z78.number().int().min(1).meta(Unrestricted38),
-  summary_schema_version: z78.number().int().min(1).meta(Unrestricted38),
-  observation_window_start: z78.string().datetime().meta(Unrestricted38),
-  observation_window_end: z78.string().datetime().meta(Unrestricted38),
-  data_watermark: z78.string().datetime().meta(Unrestricted38)
+  evidence_provider_type: z80.string().min(1).max(100).meta(Unrestricted38),
+  evidence_provider_version: z80.string().min(1).max(100).meta(Unrestricted38),
+  evidence_provider_contract_version: z80.number().int().min(1).meta(Unrestricted38),
+  summary_schema_version: z80.number().int().min(1).meta(Unrestricted38),
+  observation_window_start: z80.string().datetime().meta(Unrestricted38),
+  observation_window_end: z80.string().datetime().meta(Unrestricted38),
+  data_watermark: z80.string().datetime().meta(Unrestricted38)
 });
 var ExperimentEvidenceSnapshotSchema = ExperimentSnapshotIdentitySchema.extend({
   analysis_unit: AnalyticsAnalyticalUnitSchema.meta(Unrestricted38),
   evidence: ExperimentEvidenceSchema.meta(Unrestricted38)
 }).meta({ id: "ExperimentEvidenceSnapshot", "x-revturbine-schema-persistence": Persisted19, "x-revturbine-schema-exposure": Internal24, ...EXPERIMENT_RESULT_FACETS });
 var ExperimentAnalysisResultRecordSchema = ExperimentSnapshotIdentitySchema.extend({
-  evidence_snapshot_id: z78.string().min(1).meta(Unrestricted38),
+  evidence_snapshot_id: z80.string().min(1).meta(Unrestricted38),
   analysis_provider_handle: HandleField.meta(Unrestricted38),
-  analysis_provider_type: z78.string().min(1).max(100).meta(Unrestricted38),
-  analysis_provider_version: z78.string().min(1).max(100).meta(Unrestricted38),
-  analysis_provider_contract_version: z78.number().int().min(1).meta(Unrestricted38),
-  engine: z78.string().min(1).max(100).meta(Unrestricted38),
-  engine_version: z78.string().min(1).max(100).meta(Unrestricted38),
-  estimator: z78.string().min(1).max(100).meta(Unrestricted38),
-  estimator_version: z78.string().min(1).max(100).meta(Unrestricted38),
+  analysis_provider_type: z80.string().min(1).max(100).meta(Unrestricted38),
+  analysis_provider_version: z80.string().min(1).max(100).meta(Unrestricted38),
+  analysis_provider_contract_version: z80.number().int().min(1).meta(Unrestricted38),
+  engine: z80.string().min(1).max(100).meta(Unrestricted38),
+  engine_version: z80.string().min(1).max(100).meta(Unrestricted38),
+  estimator: z80.string().min(1).max(100).meta(Unrestricted38),
+  estimator_version: z80.string().min(1).max(100).meta(Unrestricted38),
   analysis_config: ExperimentAnalysisConfigSchema.meta(Unrestricted38),
   result: ExperimentAnalysisResultSchema.meta(Unrestricted38)
 }).meta({ id: "ExperimentAnalysisResultRecord", "x-revturbine-schema-persistence": Persisted19, "x-revturbine-schema-exposure": Internal24, ...EXPERIMENT_RESULT_FACETS });
-var ExperimentAnalysisVariantDefinitionSchema = z78.object({
-  variant_id: z78.string().min(1).meta(Unrestricted38),
-  weight: z78.number().min(0).max(1).meta(Unrestricted38),
-  is_control: z78.boolean().default(false).meta(Unrestricted38)
+var ExperimentAnalysisVariantDefinitionSchema = z80.object({
+  variant_id: z80.string().min(1).meta(Unrestricted38),
+  weight: z80.number().min(0).max(1).meta(Unrestricted38),
+  is_control: z80.boolean().default(false).meta(Unrestricted38)
 }).meta(transientExperimentMeta("ExperimentAnalysisVariantDefinition"));
-var ExperimentAssignmentCountSchema = z78.object({
-  variant_id: z78.string().min(1).meta(Unrestricted38),
-  assigned_count: z78.number().int().min(0).meta(Unrestricted38)
+var ExperimentAssignmentCountSchema = z80.object({
+  variant_id: z80.string().min(1).meta(Unrestricted38),
+  assigned_count: z80.number().int().min(0).meta(Unrestricted38)
 }).meta(transientExperimentMeta("ExperimentAssignmentCount"));
-var ExperimentAnalysisDefinitionSchema = z78.object({
+var ExperimentAnalysisDefinitionSchema = z80.object({
   experiment_handle: HandleField.meta(Unrestricted38),
-  experiment_version: z78.number().int().min(1).meta(Unrestricted38),
-  variants: z78.array(ExperimentAnalysisVariantDefinitionSchema).min(2).meta(Unrestricted38),
-  assignment_counts: z78.array(ExperimentAssignmentCountSchema).default([]).meta(Unrestricted38),
+  experiment_version: z80.number().int().min(1).meta(Unrestricted38),
+  variants: z80.array(ExperimentAnalysisVariantDefinitionSchema).min(2).meta(Unrestricted38),
+  assignment_counts: z80.array(ExperimentAssignmentCountSchema).default([]).meta(Unrestricted38),
   analysis_provider: ProviderProvenanceSchema.meta(Unrestricted38),
   assignment_unit: AnalyticsAnalyticalUnitSchema.optional().meta(Unrestricted38),
   primary_metric: AnalyticsSemanticIdSchema.optional().meta(Unrestricted38),
-  guardrail_metrics: z78.array(AnalyticsSemanticIdSchema).default([]).meta(Unrestricted38)
+  guardrail_metrics: z80.array(AnalyticsSemanticIdSchema).default([]).meta(Unrestricted38)
 }).superRefine((definition, ctx) => {
   const identifiers = definition.variants.map((variant) => variant.variant_id);
   if (new Set(identifiers).size !== identifiers.length) {
@@ -25196,7 +25556,7 @@ var ExperimentAnalysisDefinitionSchema = z78.object({
   if (weightTotal <= 0) {
     ctx.addIssue({ code: "custom", path: ["variants"], message: "variant weights must have a positive total" });
   }
-  const countIdentifiers = definition.assignment_counts.map((count6) => count6.variant_id);
+  const countIdentifiers = definition.assignment_counts.map((count7) => count7.variant_id);
   if (new Set(countIdentifiers).size !== countIdentifiers.length) {
     ctx.addIssue({ code: "custom", path: ["assignment_counts"], message: "assignment-count variant identifiers must be unique" });
   }
@@ -25204,7 +25564,7 @@ var ExperimentAnalysisDefinitionSchema = z78.object({
     ctx.addIssue({ code: "custom", path: ["assignment_counts"], message: "assignment counts contain a variant absent from the definition" });
   }
 }).meta(transientExperimentMeta("ExperimentAnalysisDefinition"));
-var ExperimentDecisionTypeSchema = z78.enum([
+var ExperimentDecisionTypeSchema = z80.enum([
   "ship_all",
   "ship_segment",
   "ramp_with_guardrails",
@@ -25215,7 +25575,7 @@ var ExperimentDecisionTypeSchema = z78.enum([
   "invalid_experiment",
   "redesign_randomization"
 ]).meta(transientExperimentMeta("ExperimentDecisionType"));
-var ExperimentDecisionFindingCodeSchema = z78.enum([
+var ExperimentDecisionFindingCodeSchema = z80.enum([
   "srm_fail",
   "guardrail_harm",
   "exposure_integrity_failure",
@@ -25225,82 +25585,82 @@ var ExperimentDecisionFindingCodeSchema = z78.enum([
   "validity_signal_unavailable",
   "followup_required"
 ]).meta(transientExperimentMeta("ExperimentDecisionFindingCode"));
-var ExperimentDecisionFindingSchema = z78.object({
+var ExperimentDecisionFindingSchema = z80.object({
   code: ExperimentDecisionFindingCodeSchema.meta(Unrestricted38),
-  severity: z78.enum(["info", "warning", "blocking"]).meta(Unrestricted38),
+  severity: z80.enum(["info", "warning", "blocking"]).meta(Unrestricted38),
   /** Catalog metric id the finding is about, where metric-scoped. */
   metric: AnalyticsSemanticIdSchema.optional().meta(Unrestricted38),
-  message: z78.string().min(1).max(500).meta(Unrestricted38)
+  message: z80.string().min(1).max(500).meta(Unrestricted38)
 }).meta(transientExperimentMeta("ExperimentDecisionFinding"));
 var ExperimentDecisionRecordSchema = IdField.merge(TenantIdField).extend({
-  created_at: z78.string().datetime().meta({ ...Unrestricted38, readOnly: true }),
+  created_at: z80.string().datetime().meta({ ...Unrestricted38, readOnly: true }),
   experiment_handle: HandleField.meta(Unrestricted38),
-  experiment_version: z78.number().int().min(1).meta(Unrestricted38),
+  experiment_version: z80.number().int().min(1).meta(Unrestricted38),
   decision: ExperimentDecisionTypeSchema.meta(Unrestricted38),
-  selected_variant_keys: z78.array(z78.string().min(1)).optional().meta(Unrestricted38),
+  selected_variant_keys: z80.array(z80.string().min(1)).optional().meta(Unrestricted38),
   /** Segment handles a `ship_segment` decision is scoped to. */
-  selected_segments: z78.array(HandleField).optional().meta(Unrestricted38),
+  selected_segments: z80.array(HandleField).optional().meta(Unrestricted38),
   /** Persisted ExperimentAnalysisResultRecord ids the decision consumed. */
-  analysis_result_ids: z78.array(z78.string().min(1)).meta(Unrestricted38),
-  policy_schema_version: z78.number().int().min(1).meta(Unrestricted38),
-  health_state: z78.string().min(1).max(100).meta(Unrestricted38),
-  findings: z78.array(ExperimentDecisionFindingSchema).meta(Unrestricted38),
+  analysis_result_ids: z80.array(z80.string().min(1)).meta(Unrestricted38),
+  policy_schema_version: z80.number().int().min(1).meta(Unrestricted38),
+  health_state: z80.string().min(1).max(100).meta(Unrestricted38),
+  findings: z80.array(ExperimentDecisionFindingSchema).meta(Unrestricted38),
   /** Caller-supplied decision time — never the evaluator's wall clock. */
-  decided_at: z78.string().datetime().meta(Unrestricted38),
-  evaluator: z78.object({
-    name: z78.string().min(1).max(100).meta(Unrestricted38),
-    version: z78.string().min(1).max(100).meta(Unrestricted38)
+  decided_at: z80.string().datetime().meta(Unrestricted38),
+  evaluator: z80.object({
+    name: z80.string().min(1).max(100).meta(Unrestricted38),
+    version: z80.string().min(1).max(100).meta(Unrestricted38)
   }).meta(Unrestricted38)
 }).meta({ id: "ExperimentDecisionRecord", "x-revturbine-schema-persistence": Persisted19, "x-revturbine-schema-exposure": Internal24, ...EXPERIMENT_RESULT_FACETS });
-var ObservationMaturitySchema = z78.object({
+var ObservationMaturitySchema = z80.object({
   /** Simulated or real data watermark the maturity was computed at. */
-  observed_through: z78.string().datetime().meta(Unrestricted38),
-  runtime_days: z78.number().min(0).meta(Unrestricted38),
-  complete_windows: z78.array(z78.string().min(1)).meta(Unrestricted38),
-  incomplete_windows: z78.array(z78.string().min(1)).meta(Unrestricted38),
-  eligible_for_decision: z78.boolean().meta(Unrestricted38),
-  reasons: z78.array(z78.string().min(1)).meta(Unrestricted38)
+  observed_through: z80.string().datetime().meta(Unrestricted38),
+  runtime_days: z80.number().min(0).meta(Unrestricted38),
+  complete_windows: z80.array(z80.string().min(1)).meta(Unrestricted38),
+  incomplete_windows: z80.array(z80.string().min(1)).meta(Unrestricted38),
+  eligible_for_decision: z80.boolean().meta(Unrestricted38),
+  reasons: z80.array(z80.string().min(1)).meta(Unrestricted38)
 }).meta(transientExperimentMeta("ObservationMaturity"));
-var ExperimentAssignmentFactSchema = z78.object({
-  schema_version: z78.literal(1).meta(Unrestricted38),
-  tenant_id: z78.string().min(1).meta(Unrestricted38),
-  environment_id: z78.string().min(1).meta(Unrestricted38),
+var ExperimentAssignmentFactSchema = z80.object({
+  schema_version: z80.literal(1).meta(Unrestricted38),
+  tenant_id: z80.string().min(1).meta(Unrestricted38),
+  environment_id: z80.string().min(1).meta(Unrestricted38),
   /** Idempotency key: hash(tenant, handle, version, unit, subject). */
-  assignment_id: z78.string().min(1).meta(Unrestricted38),
+  assignment_id: z80.string().min(1).meta(Unrestricted38),
   experiment_handle: HandleField.meta(Unrestricted38),
-  experiment_version: z78.number().int().min(1).meta(Unrestricted38),
+  experiment_version: z80.number().int().min(1).meta(Unrestricted38),
   assignment_unit: AnalyticsAnalyticalUnitSchema.meta(Unrestricted38),
   /** Stable identifier for the declared assignment unit. */
-  subject_id: z78.string().min(1).meta(Unrestricted38),
-  variant_key: z78.string().min(1).meta(Unrestricted38),
+  subject_id: z80.string().min(1).meta(Unrestricted38),
+  variant_key: z80.string().min(1).meta(Unrestricted38),
   /** Allocation provenance (native provider handle/version, or adapter). */
   provider: ProviderProvenanceSchema.meta(Unrestricted38),
-  assigned_at: z78.string().datetime().meta(Unrestricted38),
-  playbook_version: z78.string().min(1).optional().meta(Unrestricted38),
-  decision_id: z78.string().min(1).optional().meta(Unrestricted38),
+  assigned_at: z80.string().datetime().meta(Unrestricted38),
+  playbook_version: z80.string().min(1).optional().meta(Unrestricted38),
+  decision_id: z80.string().min(1).optional().meta(Unrestricted38),
   /** Simulation dataset identity (war-games spec §11.4), absent in production. */
-  simulation_id: z78.string().min(1).optional().meta(Unrestricted38),
-  test: z78.boolean().optional().meta(Unrestricted38)
+  simulation_id: z80.string().min(1).optional().meta(Unrestricted38),
+  test: z80.boolean().optional().meta(Unrestricted38)
 }).meta(transientExperimentMeta("ExperimentAssignmentFact"));
-var ExperimentMetricEvidencePlanSchema = z78.object({
+var ExperimentMetricEvidencePlanSchema = z80.object({
   metric: AnalyticsSemanticIdSchema.meta(Unrestricted38),
-  role: z78.enum(["primary", "guardrail", "diagnostic", "exploratory"]).meta(Unrestricted38),
+  role: z80.enum(["primary", "guardrail", "diagnostic", "exploratory"]).meta(Unrestricted38),
   statistical_type: AnalyticsMetricStatisticalTypeSchema.meta(Unrestricted38),
   analysis_unit: AnalyticsAnalyticalUnitSchema.meta(Unrestricted38),
   source_scope: AnalyticsSourceScopeSchema.meta(Unrestricted38),
   numerator_metric: AnalyticsSemanticIdSchema.optional().meta(Unrestricted38),
   denominator_metric: AnalyticsSemanticIdSchema.optional().meta(Unrestricted38),
   observation_window: ExperimentObservationWindowSchema.meta(Unrestricted38),
-  provider_query: z78.object({
+  provider_query: z80.object({
     /** Versioned summary endpoint name, e.g. `experiment_binary_summary_v1`. */
-    endpoint: z78.string().min(1).max(100).meta(Unrestricted38),
-    version: z78.number().int().min(1).meta(Unrestricted38),
-    parameters: z78.record(z78.string(), z78.json()).meta(Unrestricted38)
+    endpoint: z80.string().min(1).max(100).meta(Unrestricted38),
+    version: z80.number().int().min(1).meta(Unrestricted38),
+    parameters: z80.record(z80.string(), z80.json()).meta(Unrestricted38)
   }).meta(Unrestricted38)
 }).meta(transientExperimentMeta("ExperimentMetricEvidencePlan"));
-var WarGameScenarioIdField = z78.string().regex(/^WG-[A-Z0-9_]+-\d{3}$/);
-var WarGameQualificationLevelSchema = z78.enum(["evidence_replay", "event_replay", "interactive"]).meta(transientExperimentMeta("WarGameQualificationLevel"));
-var WarGameCategorySchema = z78.enum([
+var WarGameScenarioIdField = z80.string().regex(/^WG-[A-Z0-9_]+-\d{3}$/);
+var WarGameQualificationLevelSchema = z80.enum(["evidence_replay", "event_replay", "interactive"]).meta(transientExperimentMeta("WarGameQualificationLevel"));
+var WarGameCategorySchema = z80.enum([
   "content",
   "placement",
   "entitlement",
@@ -25314,96 +25674,96 @@ var WarGameCategorySchema = z78.enum([
   "validity",
   "custom"
 ]).meta(transientExperimentMeta("WarGameCategory"));
-var WarGameCapabilityRequirementsSchema = z78.object({
+var WarGameCapabilityRequirementsSchema = z80.object({
   level: WarGameQualificationLevelSchema.meta(Unrestricted38),
-  assignment_units: z78.array(AnalyticsAnalyticalUnitSchema).meta(Unrestricted38),
-  treatments: z78.array(z78.enum(["placement", "entitlement", "plan", "pricing", "custom"])).meta(Unrestricted38),
-  evidence: z78.array(AnalyticsMetricStatisticalTypeSchema).meta(Unrestricted38),
-  analysis: z78.array(z78.string().min(1)).meta(Unrestricted38),
-  decisions: z78.array(z78.string().min(1)).meta(Unrestricted38),
-  advanced: z78.array(z78.string().min(1)).meta(Unrestricted38)
+  assignment_units: z80.array(AnalyticsAnalyticalUnitSchema).meta(Unrestricted38),
+  treatments: z80.array(z80.enum(["placement", "entitlement", "plan", "pricing", "custom"])).meta(Unrestricted38),
+  evidence: z80.array(AnalyticsMetricStatisticalTypeSchema).meta(Unrestricted38),
+  analysis: z80.array(z80.string().min(1)).meta(Unrestricted38),
+  decisions: z80.array(z80.string().min(1)).meta(Unrestricted38),
+  advanced: z80.array(z80.string().min(1)).meta(Unrestricted38)
 }).meta(transientExperimentMeta("WarGameCapabilityRequirements"));
-var WarGameScenarioSchema = z78.object({
+var WarGameScenarioSchema = z80.object({
   /** `WG-<CATEGORY>-<NNN>`. */
   id: WarGameScenarioIdField.meta(Unrestricted38),
-  version: z78.number().int().min(1).meta(Unrestricted38),
-  title: z78.string().min(1).max(300).meta(Unrestricted38),
-  description: z78.string().max(2e3).meta(Unrestricted38),
+  version: z80.number().int().min(1).meta(Unrestricted38),
+  title: z80.string().min(1).max(300).meta(Unrestricted38),
+  description: z80.string().max(2e3).meta(Unrestricted38),
   /** War-game taxonomy; experiments under test keep canonical `experiment_type`. */
   category: WarGameCategorySchema.meta(Unrestricted38),
   qualification_level: WarGameQualificationLevelSchema.meta(Unrestricted38),
-  hypothesis: z78.string().min(1).max(2e3).meta(Unrestricted38),
+  hypothesis: z80.string().min(1).max(2e3).meta(Unrestricted38),
   /** Experiments defined in the scenario's public manifest. */
-  experiment_handles: z78.array(HandleField).min(1).meta(Unrestricted38),
+  experiment_handles: z80.array(HandleField).min(1).meta(Unrestricted38),
   /** WarGamePopulationDefinition — extends the shipped latent model (§11.2). */
-  population: z78.record(z78.string(), z78.json()).meta(Unrestricted38),
+  population: z80.record(z80.string(), z80.json()).meta(Unrestricted38),
   /** WarGameObservationPolicy — windows + predeclared analysis looks. */
-  observation: z78.record(z78.string(), z78.json()).meta(Unrestricted38),
+  observation: z80.record(z80.string(), z80.json()).meta(Unrestricted38),
   /** WarGameFaultInjection entries (§12). */
-  faults: z78.array(z78.record(z78.string(), z78.json())).optional().meta(Unrestricted38),
+  faults: z80.array(z80.record(z80.string(), z80.json())).optional().meta(Unrestricted38),
   requires: WarGameCapabilityRequirementsSchema.meta(Unrestricted38),
-  seed: z78.string().min(1).meta(Unrestricted38),
+  seed: z80.string().min(1).meta(Unrestricted38),
   /** Dataset identity minted with the scenario; every emitted fact carries it (§11.4). */
-  simulation_id: z78.string().min(1).meta(Unrestricted38)
+  simulation_id: z80.string().min(1).meta(Unrestricted38)
 }).strict().meta(transientExperimentMeta("WarGameScenario"));
-var WarGameOracleSchema = z78.object({
+var WarGameOracleSchema = z80.object({
   scenario_id: WarGameScenarioIdField.meta(Unrestricted38),
-  scenario_version: z78.number().int().min(1).meta(Unrestricted38),
-  statistical_truth: z78.object({
+  scenario_version: z80.number().int().min(1).meta(Unrestricted38),
+  statistical_truth: z80.object({
     /** Per metric id, per variant. */
-    treatment_effects: z78.array(z78.record(z78.string(), z78.json())).meta(Unrestricted38),
-    interactions: z78.array(z78.record(z78.string(), z78.json())).optional().meta(Unrestricted38),
-    delayed_effects: z78.array(z78.record(z78.string(), z78.json())).optional().meta(Unrestricted38),
-    contamination: z78.record(z78.string(), z78.json()).optional().meta(Unrestricted38),
-    validity_faults: z78.array(z78.record(z78.string(), z78.json())).optional().meta(Unrestricted38)
+    treatment_effects: z80.array(z80.record(z80.string(), z80.json())).meta(Unrestricted38),
+    interactions: z80.array(z80.record(z80.string(), z80.json())).optional().meta(Unrestricted38),
+    delayed_effects: z80.array(z80.record(z80.string(), z80.json())).optional().meta(Unrestricted38),
+    contamination: z80.record(z80.string(), z80.json()).optional().meta(Unrestricted38),
+    validity_faults: z80.array(z80.record(z80.string(), z80.json())).optional().meta(Unrestricted38)
   }).meta(Unrestricted38),
-  business_truth: z78.object({
+  business_truth: z80.object({
     expected_decision: ExperimentDecisionTypeSchema.meta(Unrestricted38),
-    acceptable_alternatives: z78.array(ExperimentDecisionTypeSchema).optional().meta(Unrestricted38),
-    forbidden_decisions: z78.array(ExperimentDecisionTypeSchema).optional().meta(Unrestricted38),
+    acceptable_alternatives: z80.array(ExperimentDecisionTypeSchema).optional().meta(Unrestricted38),
+    forbidden_decisions: z80.array(ExperimentDecisionTypeSchema).optional().meta(Unrestricted38),
     /** Finding codes (§8.3) the decision must surface. */
-    required_findings: z78.array(ExperimentDecisionFindingCodeSchema).optional().meta(Unrestricted38),
+    required_findings: z80.array(ExperimentDecisionFindingCodeSchema).optional().meta(Unrestricted38),
     /** Segment handles a segment decision must be scoped to. */
-    required_segments: z78.array(HandleField).optional().meta(Unrestricted38)
+    required_segments: z80.array(HandleField).optional().meta(Unrestricted38)
   }).meta(Unrestricted38),
-  observability_truth: z78.object({
+  observability_truth: z80.object({
     /** Simulated time before which no ship decision can be correct. */
-    earliest_valid_decision_at: z78.string().datetime().optional().meta(Unrestricted38),
-    required_windows: z78.array(z78.string().min(1)).optional().meta(Unrestricted38),
-    intentionally_missing_signals: z78.array(z78.string().min(1)).optional().meta(Unrestricted38)
+    earliest_valid_decision_at: z80.string().datetime().optional().meta(Unrestricted38),
+    required_windows: z80.array(z80.string().min(1)).optional().meta(Unrestricted38),
+    intentionally_missing_signals: z80.array(z80.string().min(1)).optional().meta(Unrestricted38)
   }).meta(Unrestricted38)
 }).strict().meta(transientExperimentMeta("WarGameOracle"));
-var WarGameGradeSchema = z78.object({
+var WarGameGradeSchema = z80.object({
   scenario_id: WarGameScenarioIdField.meta(Unrestricted38),
-  passed: z78.boolean().meta(Unrestricted38),
-  hard_failure: z78.boolean().meta(Unrestricted38),
-  score: z78.number().min(0).max(100).meta(Unrestricted38),
-  sections: z78.object({
-    validity: z78.number().min(0).max(20).meta(Unrestricted38),
-    causal_conclusion: z78.number().min(0).max(25).meta(Unrestricted38),
-    business_decision: z78.number().min(0).max(20).meta(Unrestricted38),
-    guardrails: z78.number().min(0).max(15).meta(Unrestricted38),
-    heterogeneity: z78.number().min(0).max(10).meta(Unrestricted38),
-    delayed_outcomes: z78.number().min(0).max(5).meta(Unrestricted38),
+  passed: z80.boolean().meta(Unrestricted38),
+  hard_failure: z80.boolean().meta(Unrestricted38),
+  score: z80.number().min(0).max(100).meta(Unrestricted38),
+  sections: z80.object({
+    validity: z80.number().min(0).max(20).meta(Unrestricted38),
+    causal_conclusion: z80.number().min(0).max(25).meta(Unrestricted38),
+    business_decision: z80.number().min(0).max(20).meta(Unrestricted38),
+    guardrails: z80.number().min(0).max(15).meta(Unrestricted38),
+    heterogeneity: z80.number().min(0).max(10).meta(Unrestricted38),
+    delayed_outcomes: z80.number().min(0).max(5).meta(Unrestricted38),
     /** Findings/evidence completeness. */
-    explanation: z78.number().min(0).max(5).meta(Unrestricted38)
+    explanation: z80.number().min(0).max(5).meta(Unrestricted38)
   }).meta(Unrestricted38),
-  failures: z78.array(z78.string().min(1)).meta(Unrestricted38),
-  warnings: z78.array(z78.string().min(1)).meta(Unrestricted38)
+  failures: z80.array(z80.string().min(1)).meta(Unrestricted38),
+  warnings: z80.array(z80.string().min(1)).meta(Unrestricted38)
 }).strict().meta(transientExperimentMeta("WarGameGrade"));
 var ExperimentSchema = IdField.merge(TimestampFields).merge(TenantIdField).merge(AnchorFields).merge(VersionFields).extend({
-  anchor_id: z78.string().min(1).meta({ ...Unrestricted38, readOnly: true }),
+  anchor_id: z80.string().min(1).meta({ ...Unrestricted38, readOnly: true }),
   name: NameField.meta(Unrestricted38),
   handle: HandleField.meta(Unrestricted38),
-  description: z78.string().max(1e3).optional().meta(Unrestricted38),
+  description: z80.string().max(1e3).optional().meta(Unrestricted38),
   experiment_type: ExperimentTypeSchema.meta(Unrestricted38),
   status: ExperimentStatusSchema.default("draft").meta(Unrestricted38),
-  target_resource_id: z78.string().optional().meta(Unrestricted38),
+  target_resource_id: z80.string().optional().meta(Unrestricted38),
   /** Canonical segment-handle references. */
-  target_segments: z78.array(z78.string()).optional().meta(Unrestricted38),
-  variants: z78.array(ExperimentVariantSchema).min(2).meta(Unrestricted38),
+  target_segments: z80.array(z80.string()).optional().meta(Unrestricted38),
+  variants: z80.array(ExperimentVariantSchema).min(2).meta(Unrestricted38),
   primary_metric: AnalyticsSemanticIdSchema.meta(Unrestricted38),
-  guardrail_metrics: z78.array(AnalyticsSemanticIdSchema).optional().meta(Unrestricted38),
+  guardrail_metrics: z80.array(AnalyticsSemanticIdSchema).optional().meta(Unrestricted38),
   assignment_unit: AnalyticsAnalyticalUnitSchema.optional().meta(Unrestricted38),
   /**
    * Assignment ownership for new authoring. Omitted legacy rows are resolved
@@ -25412,14 +25772,14 @@ var ExperimentSchema = IdField.merge(TimestampFields).merge(TenantIdField).merge
   assignment_source: ExperimentAssignmentSourceSchema.optional().meta(Unrestricted38),
   /** @deprecated Client assignment is configured in SDK initialization. */
   assignment_provider_binding: ProviderBindingRefSchema.extend({
-    capability: z78.literal("experiment_assignment"),
+    capability: z80.literal("experiment_assignment"),
     allocation_mode: ExperimentAllocationModeSchema
   }).optional().meta({ ...Unrestricted38, deprecated: true, readOnly: true }),
   evidence_provider_binding: ProviderBindingRefSchema.extend({
-    capability: z78.literal("experiment_evidence")
+    capability: z80.literal("experiment_evidence")
   }).optional().meta(Unrestricted38),
   analysis_provider_binding: ProviderBindingRefSchema.extend({
-    capability: z78.literal("experiment_analysis")
+    capability: z80.literal("experiment_analysis")
   }).optional().meta(Unrestricted38),
   analysis_config: ExperimentAnalysisConfigSchema.optional().meta(Unrestricted38),
   /**
@@ -25430,19 +25790,19 @@ var ExperimentSchema = IdField.merge(TimestampFields).merge(TenantIdField).merge
   decision_policy: ExperimentDecisionPolicySchema.optional().meta(Unrestricted38),
   // Lift below control that triggers the "Experiment trending negative"
   // Needs Attention rule (plan 02c). 0.05 = 5% relative lift below control.
-  metric_threshold: z78.number().default(0.05).meta(Unrestricted38),
-  secondary_metrics: z78.array(AnalyticsSemanticIdSchema).default([]).meta(Unrestricted38),
+  metric_threshold: z80.number().default(0.05).meta(Unrestricted38),
+  secondary_metrics: z80.array(AnalyticsSemanticIdSchema).default([]).meta(Unrestricted38),
   /**
    * Explanatory-only metrics (war-games spec §8.4): analyzed for context,
    * never able to promote a winner or block shipment. Additive beside
    * `guardrail_metrics` / `secondary_metrics` (which are exploratory).
    */
-  diagnostic_metrics: z78.array(AnalyticsSemanticIdSchema).default([]).meta(Unrestricted38),
-  traffic_allocation: z78.number().min(0).max(1).default(1).meta(Unrestricted38),
+  diagnostic_metrics: z80.array(AnalyticsSemanticIdSchema).default([]).meta(Unrestricted38),
+  traffic_allocation: z80.number().min(0).max(1).default(1).meta(Unrestricted38),
   started_at: NullableDatetimeField.meta(Unrestricted38),
   ended_at: NullableDatetimeField.meta(Unrestricted38),
-  confidence_threshold: z78.number().min(0).max(1).default(0.95).meta(Unrestricted38),
-  winning_variant_id: z78.string().nullable().default(null).meta(Unrestricted38),
+  confidence_threshold: z80.number().min(0).max(1).default(0.95).meta(Unrestricted38),
+  winning_variant_id: z80.string().nullable().default(null).meta(Unrestricted38),
   /**
    * Frozen preregistered analysis plan (SI/RSI architecture §6). Optional and
    * additive; when present it is the plan the independent evaluator binds to.
@@ -25462,21 +25822,21 @@ var ExperimentSchema = IdField.merge(TimestampFields).merge(TenantIdField).merge
 var ExperimentAnchorSchema = makeAnchor("ExperimentAnchor");
 var SuggestionSeveritySchema = SeveritySchema;
 var OptimizationSuggestionSchema = IdField.merge(TimestampFields).merge(TenantIdField).extend({
-  experiment_id: z78.string().optional().meta(Unrestricted38),
-  resource_type: z78.string().min(1).meta(Unrestricted38),
-  resource_id: z78.string().min(1).meta(Unrestricted38),
+  experiment_id: z80.string().optional().meta(Unrestricted38),
+  resource_type: z80.string().min(1).meta(Unrestricted38),
+  resource_id: z80.string().min(1).meta(Unrestricted38),
   severity: SuggestionSeveritySchema.default("info").meta(Unrestricted38),
-  title: z78.string().min(1).max(300).meta(Unrestricted38),
-  description: z78.string().max(2e3).meta(Unrestricted38),
-  suggested_action: z78.string().max(1e3).optional().meta(Unrestricted38),
-  estimated_impact: z78.number().optional().meta(Unrestricted38),
-  detector_id: z78.string().min(1).nullable().optional().meta(Unrestricted38),
-  detector_version: z78.number().int().min(1).nullable().optional().meta(Unrestricted38),
-  opportunity_type: z78.string().min(1).nullable().optional().meta(Unrestricted38),
-  evidence: z78.array(OpportunityEvidenceSchema).nullable().optional().meta(Unrestricted38),
-  hypothesis: z78.string().min(1).nullable().optional().meta(Unrestricted38),
-  confidence: z78.number().min(0).max(1).nullable().optional().meta(Unrestricted38),
-  is_dismissed: z78.boolean().default(false).meta(Unrestricted38),
+  title: z80.string().min(1).max(300).meta(Unrestricted38),
+  description: z80.string().max(2e3).meta(Unrestricted38),
+  suggested_action: z80.string().max(1e3).optional().meta(Unrestricted38),
+  estimated_impact: z80.number().optional().meta(Unrestricted38),
+  detector_id: z80.string().min(1).nullable().optional().meta(Unrestricted38),
+  detector_version: z80.number().int().min(1).nullable().optional().meta(Unrestricted38),
+  opportunity_type: z80.string().min(1).nullable().optional().meta(Unrestricted38),
+  evidence: z80.array(OpportunityEvidenceSchema).nullable().optional().meta(Unrestricted38),
+  hypothesis: z80.string().min(1).nullable().optional().meta(Unrestricted38),
+  confidence: z80.number().min(0).max(1).nullable().optional().meta(Unrestricted38),
+  is_dismissed: z80.boolean().default(false).meta(Unrestricted38),
   metadata: MetadataField.meta(Unrestricted38)
 }).meta(
   { id: "OptimizationSuggestion", "x-revturbine-schema-persistence": Persisted19, "x-revturbine-schema-exposure": Internal24 }
@@ -25546,7 +25906,7 @@ var experimentPaths = {
   "/api/experiments/{experimentId}": {
     get: operation({
       operationId: "getExperiment",
-      requestParams: { path: z78.object({ experimentId: z78.string() }) },
+      requestParams: { path: z80.object({ experimentId: z80.string() }) },
       summary: "Get experiment",
       tags: ["experiments"],
       responses: { "200": { description: "Experiment", content: { "application/json": { schema: ExperimentSchema } } } },
@@ -25554,7 +25914,7 @@ var experimentPaths = {
     }),
     patch: operation({
       operationId: "updateExperiment",
-      requestParams: { path: z78.object({ experimentId: z78.string() }) },
+      requestParams: { path: z80.object({ experimentId: z80.string() }) },
       summary: "Update experiment",
       tags: ["experiments"],
       requestBody: { required: true, content: { "application/json": { schema: ExperimentSchema.partial() } } },
@@ -25563,7 +25923,7 @@ var experimentPaths = {
     }),
     delete: operation({
       operationId: "deleteExperiment",
-      requestParams: { path: z78.object({ experimentId: z78.string() }) },
+      requestParams: { path: z80.object({ experimentId: z80.string() }) },
       summary: "Delete experiment",
       tags: ["experiments"],
       responses: { "204": { description: "Deleted" } },
@@ -25573,7 +25933,7 @@ var experimentPaths = {
   "/api/experiments/{experimentId}/start": {
     post: operation({
       operationId: "startExperiment",
-      requestParams: { path: z78.object({ experimentId: z78.string() }) },
+      requestParams: { path: z80.object({ experimentId: z80.string() }) },
       summary: "Start experiment (begin traffic allocation)",
       tags: ["experiments"],
       responses: { "200": { description: "Started", content: { "application/json": { schema: ExperimentSchema } } } },
@@ -25583,7 +25943,7 @@ var experimentPaths = {
   "/api/experiments/{experimentId}/pause": {
     post: operation({
       operationId: "pauseExperiment",
-      requestParams: { path: z78.object({ experimentId: z78.string() }) },
+      requestParams: { path: z80.object({ experimentId: z80.string() }) },
       summary: "Pause running experiment",
       tags: ["experiments"],
       responses: { "200": { description: "Paused", content: { "application/json": { schema: ExperimentSchema } } } },
@@ -25593,10 +25953,10 @@ var experimentPaths = {
   "/api/experiments/{experimentId}/complete": {
     post: operation({
       operationId: "completeExperiment",
-      requestParams: { path: z78.object({ experimentId: z78.string() }) },
+      requestParams: { path: z80.object({ experimentId: z80.string() }) },
       summary: "Complete experiment and declare winner",
       tags: ["experiments"],
-      requestBody: { required: true, content: { "application/json": { schema: z78.object({ winning_variant_id: z78.string() }) } } },
+      requestBody: { required: true, content: { "application/json": { schema: z80.object({ winning_variant_id: z80.string() }) } } },
       responses: { "200": { description: "Completed", content: { "application/json": { schema: ExperimentSchema } } } },
       "x-revturbine-operation": { exposure: "internal", resource: "experiments", persistence: { table: "experimentVersions", mode: "update" } }
     })
@@ -25614,7 +25974,7 @@ var experimentPaths = {
   "/api/optimization-suggestions/{suggestionId}/dismiss": {
     post: operation({
       operationId: "dismissOptimizationSuggestion",
-      requestParams: { path: z78.object({ suggestionId: z78.string() }) },
+      requestParams: { path: z80.object({ suggestionId: z80.string() }) },
       summary: "Dismiss an optimization suggestion",
       tags: ["experiments"],
       responses: { "200": { description: "Dismissed", content: { "application/json": { schema: OptimizationSuggestionSchema } } } },
@@ -25624,38 +25984,38 @@ var experimentPaths = {
 };
 
 // scaffold/src/promotions/models/schema.ts
-import { z as z79 } from "zod";
+import { z as z81 } from "zod";
 var { Unrestricted: Unrestricted39, Financial: Financial7 } = DataClassification;
 var { Persisted: Persisted20, Transient: Transient29 } = SchemaPersistence;
 var { Internal: Internal25 } = SchemaExposure;
 var PLAYBOOK_SDK_FACETS8 = schemaFacets(SchemaContext.Playbook, { sdkInput: true });
-var PromotionStatusSchema = z79.enum(["draft", "scheduled", "live", "expired", "archived"]).meta(
+var PromotionStatusSchema = z81.enum(["draft", "scheduled", "live", "expired", "archived"]).meta(
   { id: "PromotionStatus", "x-revturbine-schema-persistence": Transient29, "x-revturbine-schema-exposure": Internal25 }
 );
-var DiscountTypeSchema = z79.enum(["percentage", "fixed_amount", "free_months"]).meta(
+var DiscountTypeSchema = z81.enum(["percentage", "fixed_amount", "free_months"]).meta(
   { id: "DiscountType", "x-revturbine-schema-persistence": Transient29, "x-revturbine-schema-exposure": Internal25 }
 );
 var PromotionSchema = IdField.merge(TimestampFields).merge(TenantIdField).merge(AnchorFields).merge(VersionFields).extend({
-  anchor_id: z79.string().min(1).meta({ ...Unrestricted39, readOnly: true }),
+  anchor_id: z81.string().min(1).meta({ ...Unrestricted39, readOnly: true }),
   name: NameField.meta(Unrestricted39),
   handle: HandleField.meta(Unrestricted39),
-  description: z79.string().max(1e3).optional().meta(Unrestricted39),
+  description: z81.string().max(1e3).optional().meta(Unrestricted39),
   rt_status: PromotionStatusSchema.default("draft").meta(Unrestricted39),
   discount_type: DiscountTypeSchema.meta(Unrestricted39),
-  discount_value: z79.number().min(0).meta(Financial7),
-  currency: z79.string().length(3).default("USD").meta(Financial7),
-  applicable_plan_ids: z79.array(z79.string()).default([]).meta(Unrestricted39),
-  applicable_addon_ids: z79.array(z79.string()).default([]).meta(Unrestricted39),
-  target_segment_ids: z79.array(z79.string()).default([]).meta(Unrestricted39),
-  max_redemptions: z79.number().int().min(0).nullable().default(null).meta(Unrestricted39),
-  current_redemptions: z79.number().int().min(0).default(0).meta({ ...Unrestricted39, readOnly: true }),
-  coupon_code: z79.string().max(100).optional().meta(Unrestricted39),
+  discount_value: z81.number().min(0).meta(Financial7),
+  currency: z81.string().length(3).default("USD").meta(Financial7),
+  applicable_plan_ids: z81.array(z81.string()).default([]).meta(Unrestricted39),
+  applicable_addon_ids: z81.array(z81.string()).default([]).meta(Unrestricted39),
+  target_segment_ids: z81.array(z81.string()).default([]).meta(Unrestricted39),
+  max_redemptions: z81.number().int().min(0).nullable().default(null).meta(Unrestricted39),
+  current_redemptions: z81.number().int().min(0).default(0).meta({ ...Unrestricted39, readOnly: true }),
+  coupon_code: z81.string().max(100).optional().meta(Unrestricted39),
   starts_at: NullableDatetimeField.meta(Unrestricted39),
   ends_at: NullableDatetimeField.meta(Unrestricted39),
   // Stripe integration
-  stripe_coupon_id: z79.string().nullable().default(null).meta(Unrestricted39),
-  stripe_promotion_code_id: z79.string().nullable().default(null).meta(Unrestricted39),
-  auto_sync_stripe: z79.boolean().default(false).meta(Unrestricted39),
+  stripe_coupon_id: z81.string().nullable().default(null).meta(Unrestricted39),
+  stripe_promotion_code_id: z81.string().nullable().default(null).meta(Unrestricted39),
+  auto_sync_stripe: z81.boolean().default(false).meta(Unrestricted39),
   metadata: MetadataField.meta(Unrestricted39)
 }).meta(
   { id: "Promotion", "x-revturbine-schema-persistence": Persisted20, "x-revturbine-schema-exposure": Internal25, ...PLAYBOOK_SDK_FACETS8, ...namedIdentity() }
@@ -25696,7 +26056,7 @@ var promotionPaths = {
   "/api/promotions/{promotionId}": {
     get: operation({
       operationId: "getPromotion",
-      requestParams: { path: z79.object({ promotionId: z79.string() }) },
+      requestParams: { path: z81.object({ promotionId: z81.string() }) },
       summary: "Get promotion",
       tags: ["promotions"],
       responses: { "200": { description: "Promotion", content: { "application/json": { schema: PromotionSchema } } } },
@@ -25704,7 +26064,7 @@ var promotionPaths = {
     }),
     patch: operation({
       operationId: "updatePromotion",
-      requestParams: { path: z79.object({ promotionId: z79.string() }) },
+      requestParams: { path: z81.object({ promotionId: z81.string() }) },
       summary: "Update promotion",
       tags: ["promotions"],
       requestBody: { required: true, content: { "application/json": { schema: PromotionSchema.partial() } } },
@@ -25713,7 +26073,7 @@ var promotionPaths = {
     }),
     delete: operation({
       operationId: "deletePromotion",
-      requestParams: { path: z79.object({ promotionId: z79.string() }) },
+      requestParams: { path: z81.object({ promotionId: z81.string() }) },
       summary: "Delete (archive) promotion",
       tags: ["promotions"],
       responses: { "204": { description: "Deleted" } },
@@ -25723,7 +26083,7 @@ var promotionPaths = {
   "/api/promotions/{promotionId}/sync-stripe": {
     post: operation({
       operationId: "syncPromotionToStripe",
-      requestParams: { path: z79.object({ promotionId: z79.string() }) },
+      requestParams: { path: z81.object({ promotionId: z81.string() }) },
       summary: "Sync promotion to Stripe as coupon/promotion code",
       tags: ["promotions"],
       responses: { "200": { description: "Synced", content: { "application/json": { schema: PromotionSchema } } } },
@@ -25733,7 +26093,7 @@ var promotionPaths = {
   "/api/promotions/{promotionId}/duplicate": {
     post: operation({
       operationId: "duplicatePromotion",
-      requestParams: { path: z79.object({ promotionId: z79.string() }) },
+      requestParams: { path: z81.object({ promotionId: z81.string() }) },
       summary: "Duplicate promotion",
       tags: ["promotions"],
       responses: { "201": { description: "Duplicated", content: { "application/json": { schema: PromotionSchema } } } },
@@ -25743,25 +26103,25 @@ var promotionPaths = {
 };
 
 // scaffold/src/changemgmt/models/changelog-schema.ts
-import { z as z80 } from "zod";
+import { z as z82 } from "zod";
 var { Unrestricted: Unrestricted40 } = DataClassification;
 var { Persisted: Persisted21 } = SchemaPersistence;
 var { Internal: Internal26 } = SchemaExposure;
-var ChangeLogActionSchema = z80.enum(["create", "update", "delete", "archive", "restore", "reorder", "duplicate", "sync", "publish"]).meta(
+var ChangeLogActionSchema = z82.enum(["create", "update", "delete", "archive", "restore", "reorder", "duplicate", "sync", "publish"]).meta(
   { id: "ChangeLogAction", "x-revturbine-schema-persistence": Persisted21, "x-revturbine-schema-exposure": Internal26 }
 );
 var ChangeLogEntrySchema = IdField.merge(TimestampFields).merge(TenantIdField).extend({
   action: ChangeLogActionSchema.meta(Unrestricted40),
-  resource_type: z80.string().min(1).max(100).meta(Unrestricted40),
-  resource_id: z80.string().min(1).meta(Unrestricted40),
-  resource_name: z80.string().max(200).optional().meta(Unrestricted40),
-  actor_id: z80.string().min(1).meta(Unrestricted40),
-  actor_email: z80.string().email().optional().meta(Unrestricted40),
-  diff: z80.object({
-    before: z80.record(z80.string(), z80.unknown()).optional(),
-    after: z80.record(z80.string(), z80.unknown()).optional()
+  resource_type: z82.string().min(1).max(100).meta(Unrestricted40),
+  resource_id: z82.string().min(1).meta(Unrestricted40),
+  resource_name: z82.string().max(200).optional().meta(Unrestricted40),
+  actor_id: z82.string().min(1).meta(Unrestricted40),
+  actor_email: z82.string().email().optional().meta(Unrestricted40),
+  diff: z82.object({
+    before: z82.record(z82.string(), z82.unknown()).optional(),
+    after: z82.record(z82.string(), z82.unknown()).optional()
   }).optional().meta(Unrestricted40),
-  summary: z80.string().max(1e3).optional().meta(Unrestricted40),
+  summary: z82.string().max(1e3).optional().meta(Unrestricted40),
   metadata: MetadataField.meta(Unrestricted40)
 }).meta(
   { id: "ChangeLogEntry", "x-revturbine-schema-persistence": Persisted21, "x-revturbine-schema-exposure": Internal26 }
@@ -25780,7 +26140,7 @@ var changelogPaths = {
   "/api/changelog/{entryId}": {
     get: operation({
       operationId: "getChangeLogEntry",
-      requestParams: { path: z80.object({ entryId: z80.string() }) },
+      requestParams: { path: z82.object({ entryId: z82.string() }) },
       summary: "Get change log entry by ID",
       tags: ["changelog"],
       responses: { "200": { description: "Change log entry", content: { "application/json": { schema: ChangeLogEntrySchema } } } },
@@ -25790,11 +26150,11 @@ var changelogPaths = {
 };
 
 // scaffold/src/core/tenant/schema.ts
-import { z as z81 } from "zod";
+import { z as z83 } from "zod";
 var { Unrestricted: Unrestricted41 } = DataClassification;
 var { Persisted: Persisted22, Transient: Transient30 } = SchemaPersistence;
 var { Internal: Internal27 } = SchemaExposure;
-var TenantStatusSchema = z81.enum(["active", "suspended", "archived"]).meta(
+var TenantStatusSchema = z83.enum(["active", "suspended", "archived"]).meta(
   { id: "TenantStatus", "x-revturbine-schema-persistence": Transient30, "x-revturbine-schema-exposure": Internal27 }
 );
 var TenantSchema = IdField.merge(TimestampFields).extend({
@@ -25830,7 +26190,7 @@ var tenantPaths = {
   "/api/tenants/{tenantId}": {
     get: operation({
       operationId: "getTenant",
-      requestParams: { path: z81.object({ tenantId: z81.string() }) },
+      requestParams: { path: z83.object({ tenantId: z83.string() }) },
       summary: "Get tenant by ID",
       tags: ["tenants"],
       responses: { "200": { description: "Tenant", content: { "application/json": { schema: TenantSchema } } } },
@@ -25838,7 +26198,7 @@ var tenantPaths = {
     }),
     patch: operation({
       operationId: "updateTenant",
-      requestParams: { path: z81.object({ tenantId: z81.string() }) },
+      requestParams: { path: z83.object({ tenantId: z83.string() }) },
       summary: "Update tenant",
       tags: ["tenants"],
       requestBody: { required: true, content: { "application/json": { schema: TenantSchema.partial() } } },
@@ -25849,7 +26209,7 @@ var tenantPaths = {
   "/api/tenants/{tenantId}/suspend": {
     post: operation({
       operationId: "suspendTenant",
-      requestParams: { path: z81.object({ tenantId: z81.string() }) },
+      requestParams: { path: z83.object({ tenantId: z83.string() }) },
       summary: "Suspend tenant (disables all API access)",
       tags: ["tenants"],
       responses: { "200": { description: "Suspended", content: { "application/json": { schema: TenantSchema } } } },
@@ -25859,7 +26219,7 @@ var tenantPaths = {
   "/api/tenants/{tenantId}/reactivate": {
     post: operation({
       operationId: "reactivateTenant",
-      requestParams: { path: z81.object({ tenantId: z81.string() }) },
+      requestParams: { path: z83.object({ tenantId: z83.string() }) },
       summary: "Reactivate a suspended tenant",
       tags: ["tenants"],
       responses: { "200": { description: "Reactivated", content: { "application/json": { schema: TenantSchema } } } },
@@ -25869,7 +26229,7 @@ var tenantPaths = {
 };
 
 // scaffold/src/core/environment/price-links.ts
-import { z as z82 } from "zod";
+import { z as z84 } from "zod";
 var { Unrestricted: Unrestricted42 } = DataClassification;
 var { Internal: Internal28 } = SchemaExposure;
 var { Persisted: Persisted23, Transient: Transient31 } = SchemaPersistence;
@@ -25878,20 +26238,20 @@ var internalContract = {
   "x-revturbine-schema-persistence": Transient31,
   "x-revturbine-schema-exposure": Internal28
 };
-var EnvironmentPriceLinkEntrySchema = z82.strictObject(priceLinkFields).meta({
+var EnvironmentPriceLinkEntrySchema = z84.strictObject(priceLinkFields).meta({
   ...internalContract,
   id: "EnvironmentPriceLinkEntry"
 });
-var EnvironmentPriceLinkGroupsSchema = z82.strictObject({
-  plan_variations: z82.array(EnvironmentPriceLinkEntrySchema).optional().meta(Unrestricted42),
-  addon_variations: z82.array(EnvironmentPriceLinkEntrySchema).optional().meta(Unrestricted42)
+var EnvironmentPriceLinkGroupsSchema = z84.strictObject({
+  plan_variations: z84.array(EnvironmentPriceLinkEntrySchema).optional().meta(Unrestricted42),
+  addon_variations: z84.array(EnvironmentPriceLinkEntrySchema).optional().meta(Unrestricted42)
 }).meta({ ...Unrestricted42, ...internalContract, id: "EnvironmentPriceLinkGroups" });
-var EnvironmentPriceLinkKindSchema = z82.enum(["plan_variation", "addon_variation"]).meta({
+var EnvironmentPriceLinkKindSchema = z84.enum(["plan_variation", "addon_variation"]).meta({
   ...Unrestricted42,
   ...internalContract,
   id: "EnvironmentPriceLinkKind"
 });
-var EnvironmentPriceLinksSchema = z82.strictObject({
+var EnvironmentPriceLinksSchema = z84.strictObject({
   price_links: EnvironmentPriceLinkGroupsSchema
 }).meta({
   ...internalContract,
@@ -25901,26 +26261,26 @@ var variation = {
   kind: EnvironmentPriceLinkKindSchema,
   handle: priceLinkFields.handle
 };
-var opaqueToken = z82.string().min(1).max(512);
+var opaqueToken = z84.string().min(1).max(512);
 var writePreconditions = {
   ...variation,
   expected_variation_token: opaqueToken,
   expected_link_token: opaqueToken.nullable()
 };
-var EnvironmentPriceLinkEditStateSchema = z82.strictObject({
-  variations: z82.array(z82.strictObject(writePreconditions))
+var EnvironmentPriceLinkEditStateSchema = z84.strictObject({
+  variations: z84.array(z84.strictObject(writePreconditions))
 }).meta({ ...internalContract, id: "EnvironmentPriceLinkEditState" });
-var EnvironmentPriceLinkPatchSchema = z82.discriminatedUnion("action", [
-  z82.strictObject({
+var EnvironmentPriceLinkPatchSchema = z84.discriminatedUnion("action", [
+  z84.strictObject({
     ...writePreconditions,
-    action: z82.literal("set"),
+    action: z84.literal("set"),
     stripe_price_id: priceLinkFields.stripe_price_id,
     note: priceLinkFields.note
   }),
-  z82.strictObject({ ...writePreconditions, action: z82.literal("remove") })
+  z84.strictObject({ ...writePreconditions, action: z84.literal("remove") })
 ]).meta({ ...internalContract, id: "EnvironmentPriceLinkPatch" });
 var stripePrice = StripePriceSchema.shape;
-var candidate = z82.strictObject({
+var candidate = z84.strictObject({
   stripe_price_id: stripePrice.stripe_price_id,
   stripe_product_id: stripePrice.stripe_product_id,
   billing_period: stripePrice.billing_period.exclude(["custom"]),
@@ -25930,34 +26290,34 @@ var candidate = z82.strictObject({
   nickname: stripePrice.nickname.removeDefault().optional(),
   lookup_key: BillingMirrorPriceSchema.shape.lookup_key.optional(),
   product_name: BillingMirrorOfferingSchema.shape.name.optional(),
-  linked_to: z82.strictObject(variation).nullable()
+  linked_to: z84.strictObject(variation).nullable()
 });
-var suggestion = z82.strictObject({
+var suggestion = z84.strictObject({
   stripe_price_id: stripePrice.stripe_price_id,
-  reason: z82.enum(["lookup_key", "product_amount_currency_period"])
+  reason: z84.enum(["lookup_key", "product_amount_currency_period"])
 });
-var completeCandidates = z82.strictObject({
-  status: z82.literal("complete"),
+var completeCandidates = z84.strictObject({
+  status: z84.literal("complete"),
   catalog_token: opaqueToken,
-  candidates: z82.array(candidate).max(100),
+  candidates: z84.array(candidate).max(100),
   next_cursor: opaqueToken.nullable(),
   suggestion: suggestion.nullable()
 });
-var EnvironmentPriceLinkCandidatesSchema = z82.discriminatedUnion("status", [
+var EnvironmentPriceLinkCandidatesSchema = z84.discriminatedUnion("status", [
   completeCandidates,
-  z82.strictObject({ status: z82.literal("unavailable") })
+  z84.strictObject({ status: z84.literal("unavailable") })
 ]).superRefine((result, ctx) => {
   if (result.status === "complete" && !result.candidates.length && (result.next_cursor || result.suggestion)) {
     ctx.addIssue({ code: "custom", message: "An empty catalog page has no suggestion or continuation." });
   }
 }).meta({ ...internalContract, id: "EnvironmentPriceLinkCandidates" });
-var editBody = z82.object({
+var editBody = z84.object({
   item: EnvironmentPriceLinksSchema,
-  "x-request-id": z82.string(),
+  "x-request-id": z84.string(),
   edit_state: EnvironmentPriceLinkEditStateSchema
 });
 var patchResponses = environmentBodyResponses(editBody, "Committed environment price settings and refreshed edit state");
-var pathParams = z82.object({ environmentId: z82.string() });
+var pathParams = z84.object({ environmentId: z84.string() });
 var priceLinksPath = "/api/environments/{environmentId}/price-links";
 var priceLinksOperation = {
   requestParams: { path: pathParams },
@@ -25971,7 +26331,7 @@ var environmentPriceLinkPaths = {
       ...priceLinksOperation,
       operationId: "get_environments_environmentId_price_links",
       summary: "Read immediate environment price settings",
-      requestParams: { path: pathParams, query: z82.strictObject({ for_edit: z82.literal("true").optional() }) },
+      requestParams: { path: pathParams, query: z84.strictObject({ for_edit: z84.literal("true").optional() }) },
       responses: environmentBodyResponses(editBody.partial({ edit_state: true }), "Environment price settings and requested edit state")
     }),
     patch: operation({
@@ -25993,13 +26353,13 @@ var environmentPriceLinkPaths = {
       ...priceLinksOperation,
       operationId: "get_environments_environmentId_price_links_candidates",
       summary: "Read eligible sandbox prices for one variation",
-      requestParams: { path: pathParams, query: z82.strictObject({ ...variation, cursor: opaqueToken.optional() }) },
+      requestParams: { path: pathParams, query: z84.strictObject({ ...variation, cursor: opaqueToken.optional() }) },
       responses: environmentResponses(EnvironmentPriceLinkCandidatesSchema, "Available sandbox prices and a unique suggested match"),
       "x-revturbine-operation": { exposure: "internal", resource: "environments", schemaName: "EnvironmentPriceLinkCandidates" }
     })
   }
 };
-var EnvironmentPriceLinkRowSchema = z82.strictObject({
+var EnvironmentPriceLinkRowSchema = z84.strictObject({
   ...IdField.shape,
   ...TenantIdField.shape,
   ...TimestampFields.shape,
@@ -26007,7 +26367,7 @@ var EnvironmentPriceLinkRowSchema = z82.strictObject({
   note: priceLinkFields.note.nullable().meta(Unrestricted42),
   environment_id: EnvironmentSchema.shape.handle.meta(Unrestricted42),
   kind: EnvironmentPriceLinkKindSchema,
-  updated_by: z82.string().min(1).meta({ ...Unrestricted42, readOnly: true })
+  updated_by: z84.string().min(1).meta({ ...Unrestricted42, readOnly: true })
 }).meta({
   id: "EnvironmentPriceLinkRow",
   "x-revturbine-schema-persistence": Persisted23,
@@ -26020,11 +26380,11 @@ var EnvironmentPriceLinkRowSchema = z82.strictObject({
 });
 
 // scaffold/src/changemgmt/models/changesets-schema.ts
-import { z as z83 } from "zod";
+import { z as z85 } from "zod";
 var { Unrestricted: Unrestricted43 } = DataClassification;
 var { Persisted: Persisted24, Transient: Transient32 } = SchemaPersistence;
 var { Internal: Internal29 } = SchemaExposure;
-var PlaybookVersionStatusSchema = z83.enum([
+var PlaybookVersionStatusSchema = z85.enum([
   "draft",
   "awaiting_approval",
   "approved",
@@ -26036,68 +26396,68 @@ var PlaybookVersionStatusSchema = z83.enum([
   { id: "PlaybookVersionStatus", "x-revturbine-schema-persistence": Transient32, "x-revturbine-schema-exposure": Internal29 }
 );
 var PlaybookVersionSchema = IdField.merge(TimestampFields).merge(TenantIdField).extend({
-  environment_id: z83.string().min(1).meta(Unrestricted43),
+  environment_id: z85.string().min(1).meta(Unrestricted43),
   name: NameField.meta(Unrestricted43),
-  description: z83.string().max(2e3).optional().meta(Unrestricted43),
+  description: z85.string().max(2e3).optional().meta(Unrestricted43),
   status: PlaybookVersionStatusSchema.default("draft").meta(Unrestricted43),
-  labels: z83.array(z83.string()).default([]).meta(Unrestricted43),
+  labels: z85.array(z85.string()).default([]).meta(Unrestricted43),
   // People
-  created_by: z83.string().min(1).meta(Unrestricted43),
-  submitted_by: z83.string().nullable().default(null).meta({ ...Unrestricted43, readOnly: true }),
-  reviewed_by: z83.string().nullable().default(null).meta({ ...Unrestricted43, readOnly: true }),
-  deployed_by: z83.string().nullable().default(null).meta({ ...Unrestricted43, readOnly: true }),
+  created_by: z85.string().min(1).meta(Unrestricted43),
+  submitted_by: z85.string().nullable().default(null).meta({ ...Unrestricted43, readOnly: true }),
+  reviewed_by: z85.string().nullable().default(null).meta({ ...Unrestricted43, readOnly: true }),
+  deployed_by: z85.string().nullable().default(null).meta({ ...Unrestricted43, readOnly: true }),
   // Dates
   submitted_at: NullableDatetimeField.meta({ ...Unrestricted43, readOnly: true }),
   reviewed_at: NullableDatetimeField.meta({ ...Unrestricted43, readOnly: true }),
   deployed_at: NullableDatetimeField.meta({ ...Unrestricted43, readOnly: true }),
   // Snapshot (analogous to HEAD at branch creation)
-  base_snapshot_sequence: z83.number().int().min(0).default(0).meta({ ...Unrestricted43, readOnly: true }),
+  base_snapshot_sequence: z85.number().int().min(0).default(0).meta({ ...Unrestricted43, readOnly: true }),
   // Computed counts
-  entry_count: z83.number().int().min(0).default(0).meta({ ...Unrestricted43, readOnly: true }),
-  conflict_count: z83.number().int().min(0).default(0).meta({ ...Unrestricted43, readOnly: true }),
+  entry_count: z85.number().int().min(0).default(0).meta({ ...Unrestricted43, readOnly: true }),
+  conflict_count: z85.number().int().min(0).default(0).meta({ ...Unrestricted43, readOnly: true }),
   // Lineage
-  rollback_of_playbook_version_id: z83.string().nullable().default(null).meta(Unrestricted43),
-  cherry_picked_from_playbook_version_id: z83.string().nullable().default(null).meta(Unrestricted43),
+  rollback_of_playbook_version_id: z85.string().nullable().default(null).meta(Unrestricted43),
+  cherry_picked_from_playbook_version_id: z85.string().nullable().default(null).meta(Unrestricted43),
   // Review
-  review_notes: z83.string().max(2e3).optional().meta(Unrestricted43),
-  rejection_reason: z83.string().max(2e3).optional().meta(Unrestricted43),
+  review_notes: z85.string().max(2e3).optional().meta(Unrestricted43),
+  rejection_reason: z85.string().max(2e3).optional().meta(Unrestricted43),
   // Immutable frozen artifacts, written once when the playbook version is activated
   // (plan 70): `snapshot` is the fully-rendered RevTurbineConfig JSON; `bundle`
   // is the compiled FlatBuffer bundle, base64-encoded (the Zod→drizzle
   // generator has no bytea type). `bundle_sha256` is the lowercase content
   // address used for tenant-scoped lookup. readOnly — only the activation
   // path writes them, and never overwrites a populated value.
-  snapshot: z83.record(z83.string(), z83.unknown()).nullable().default(null).meta({ ...Unrestricted43, readOnly: true }),
-  bundle: z83.string().nullable().default(null).meta({ ...Unrestricted43, readOnly: true }),
-  bundle_sha256: z83.string().regex(/^[a-f0-9]{64}$/).nullable().default(null).meta({ ...Unrestricted43, readOnly: true }),
+  snapshot: z85.record(z85.string(), z85.unknown()).nullable().default(null).meta({ ...Unrestricted43, readOnly: true }),
+  bundle: z85.string().nullable().default(null).meta({ ...Unrestricted43, readOnly: true }),
+  bundle_sha256: z85.string().regex(/^[a-f0-9]{64}$/).nullable().default(null).meta({ ...Unrestricted43, readOnly: true }),
   metadata: MetadataField.meta(Unrestricted43)
 }).meta(
   { id: "PlaybookVersion", "x-revturbine-schema-persistence": Persisted24, "x-revturbine-schema-exposure": Internal29 }
 );
-var PlaybookVersionEntrySummarySchema = z83.object({
-  handle: z83.string().meta(Unrestricted43),
-  resource_type: z83.string().meta(Unrestricted43),
-  resource_name: z83.string().optional().meta(Unrestricted43),
-  action: z83.enum(["create", "update", "delete"]).meta(Unrestricted43),
-  has_conflict: z83.boolean().meta(Unrestricted43)
+var PlaybookVersionEntrySummarySchema = z85.object({
+  handle: z85.string().meta(Unrestricted43),
+  resource_type: z85.string().meta(Unrestricted43),
+  resource_name: z85.string().optional().meta(Unrestricted43),
+  action: z85.enum(["create", "update", "delete"]).meta(Unrestricted43),
+  has_conflict: z85.boolean().meta(Unrestricted43)
 }).meta(
   { id: "PlaybookVersionEntrySummary", "x-revturbine-schema-persistence": Transient32, "x-revturbine-schema-exposure": Internal29 }
 );
-var PlaybookVersionDiffSchema = z83.object({
-  playbook_version_id: z83.string().meta(Unrestricted43),
-  entries: z83.array(PlaybookVersionEntrySummarySchema).meta(Unrestricted43),
-  total_entries: z83.number().int().min(0).meta(Unrestricted43),
-  total_conflicts: z83.number().int().min(0).meta(Unrestricted43),
-  deployable: z83.boolean().meta(Unrestricted43)
+var PlaybookVersionDiffSchema = z85.object({
+  playbook_version_id: z85.string().meta(Unrestricted43),
+  entries: z85.array(PlaybookVersionEntrySummarySchema).meta(Unrestricted43),
+  total_entries: z85.number().int().min(0).meta(Unrestricted43),
+  total_conflicts: z85.number().int().min(0).meta(Unrestricted43),
+  deployable: z85.boolean().meta(Unrestricted43)
 }).meta(
   { id: "PlaybookVersionDiff", "x-revturbine-schema-persistence": Transient32, "x-revturbine-schema-exposure": Internal29 }
 );
-var PlaybookVersionDeployResultSchema = z83.object({
-  playbook_version_id: z83.string().meta(Unrestricted43),
-  deployed_count: z83.number().int().min(0).meta(Unrestricted43),
-  superseded_count: z83.number().int().min(0).meta(Unrestricted43),
-  skipped_conflicts: z83.number().int().min(0).meta(Unrestricted43),
-  deployed_at: z83.string().datetime().meta(Unrestricted43)
+var PlaybookVersionDeployResultSchema = z85.object({
+  playbook_version_id: z85.string().meta(Unrestricted43),
+  deployed_count: z85.number().int().min(0).meta(Unrestricted43),
+  superseded_count: z85.number().int().min(0).meta(Unrestricted43),
+  skipped_conflicts: z85.number().int().min(0).meta(Unrestricted43),
+  deployed_at: z85.string().datetime().meta(Unrestricted43)
 }).meta(
   { id: "PlaybookVersionDeployResult", "x-revturbine-schema-persistence": Transient32, "x-revturbine-schema-exposure": Internal29 }
 );
@@ -26106,7 +26466,7 @@ var playbookVersionPaths = {
   "/api/playbook-versions/{playbookVersionId}/submit": {
     post: operation({
       operationId: "submitPlaybookVersion",
-      requestParams: { path: z83.object({ playbookVersionId: z83.string() }) },
+      requestParams: { path: z85.object({ playbookVersionId: z85.string() }) },
       summary: "Submit playbook version for approval",
       tags: ["playbook-versions"],
       responses: {
@@ -26119,10 +26479,10 @@ var playbookVersionPaths = {
   "/api/playbook-versions/{playbookVersionId}/approve": {
     post: operation({
       operationId: "approvePlaybookVersion",
-      requestParams: { path: z83.object({ playbookVersionId: z83.string() }) },
+      requestParams: { path: z85.object({ playbookVersionId: z85.string() }) },
       summary: "Approve playbook version (may auto-deploy if environment allows)",
       tags: ["playbook-versions"],
-      requestBody: { required: true, content: { "application/json": { schema: z83.object({ review_notes: z83.string().max(2e3).optional() }) } } },
+      requestBody: { required: true, content: { "application/json": { schema: z85.object({ review_notes: z85.string().max(2e3).optional() }) } } },
       responses: {
         "200": { description: "Approved", content: { "application/json": { schema: PlaybookVersionSchema } } },
         default: { description: "Error", content: { "application/json": { schema: ErrorEnvelope } } }
@@ -26133,10 +26493,10 @@ var playbookVersionPaths = {
   "/api/playbook-versions/{playbookVersionId}/reject": {
     post: operation({
       operationId: "rejectPlaybookVersion",
-      requestParams: { path: z83.object({ playbookVersionId: z83.string() }) },
+      requestParams: { path: z85.object({ playbookVersionId: z85.string() }) },
       summary: "Reject playbook version",
       tags: ["playbook-versions"],
-      requestBody: { required: true, content: { "application/json": { schema: z83.object({ rejection_reason: z83.string().max(2e3) }) } } },
+      requestBody: { required: true, content: { "application/json": { schema: z85.object({ rejection_reason: z85.string().max(2e3) }) } } },
       responses: {
         "200": { description: "Rejected", content: { "application/json": { schema: PlaybookVersionSchema } } },
         default: { description: "Error", content: { "application/json": { schema: ErrorEnvelope } } }
@@ -26147,10 +26507,10 @@ var playbookVersionPaths = {
   "/api/playbook-versions/{playbookVersionId}/deploy": {
     post: operation({
       operationId: "deployPlaybookVersion",
-      requestParams: { path: z83.object({ playbookVersionId: z83.string() }) },
+      requestParams: { path: z85.object({ playbookVersionId: z85.string() }) },
       summary: "Deploy playbook version \u2014 activates all entries, supersedes previous versions",
       tags: ["playbook-versions"],
-      requestBody: { required: true, content: { "application/json": { schema: z83.object({ force: z83.boolean().default(false) }) } } },
+      requestBody: { required: true, content: { "application/json": { schema: z85.object({ force: z85.boolean().default(false) }) } } },
       responses: {
         "200": { description: "Deploy result", content: { "application/json": { schema: PlaybookVersionDeployResultSchema } } },
         default: { description: "Error (conflicts exist)", content: { "application/json": { schema: ErrorEnvelope } } }
@@ -26161,7 +26521,7 @@ var playbookVersionPaths = {
   "/api/playbook-versions/{playbookVersionId}/archive": {
     post: operation({
       operationId: "archivePlaybookVersion",
-      requestParams: { path: z83.object({ playbookVersionId: z83.string() }) },
+      requestParams: { path: z85.object({ playbookVersionId: z85.string() }) },
       summary: "Archive (abandon) a playbook version",
       tags: ["playbook-versions"],
       responses: { "200": { description: "Archived", content: { "application/json": { schema: PlaybookVersionSchema } } } },
@@ -26172,7 +26532,7 @@ var playbookVersionPaths = {
   "/api/playbook-versions/{playbookVersionId}/preview": {
     get: operation({
       operationId: "previewPlaybookVersion",
-      requestParams: { path: z83.object({ playbookVersionId: z83.string() }) },
+      requestParams: { path: z85.object({ playbookVersionId: z85.string() }) },
       summary: "Preview diff of all entries vs current state (dry-run deploy)",
       tags: ["playbook-versions"],
       responses: { "200": { description: "Diff preview", content: { "application/json": { schema: PlaybookVersionDiffSchema } } } },
@@ -26182,7 +26542,7 @@ var playbookVersionPaths = {
   "/api/playbook-versions/{playbookVersionId}/conflicts": {
     get: operation({
       operationId: "listPlaybookVersionConflicts",
-      requestParams: { path: z83.object({ playbookVersionId: z83.string() }), query: ListQueryParamsSchema },
+      requestParams: { path: z85.object({ playbookVersionId: z85.string() }), query: ListQueryParamsSchema },
       summary: "List entries with sequence conflicts (base_sequence \u2260 current)",
       tags: ["playbook-versions"],
       responses: { "200": { description: "Conflict list", content: { "application/json": { schema: ListEnvelope(PlaybookVersionEntrySummarySchema) } } } },
@@ -26193,11 +26553,11 @@ var playbookVersionPaths = {
   "/api/playbook-versions/{playbookVersionId}/rollback": {
     post: operation({
       operationId: "rollbackPlaybookVersion",
-      requestParams: { path: z83.object({ playbookVersionId: z83.string() }) },
+      requestParams: { path: z85.object({ playbookVersionId: z85.string() }) },
       summary: "Create a rollback playbook version that reverts a deployed one",
       tags: ["playbook-versions"],
-      requestBody: { required: true, content: { "application/json": { schema: z83.object({
-        name: z83.string().min(1).max(200).optional()
+      requestBody: { required: true, content: { "application/json": { schema: z85.object({
+        name: z85.string().min(1).max(200).optional()
       }) } } },
       responses: {
         "201": { description: "Rollback PlaybookVersion created", content: { "application/json": { schema: PlaybookVersionSchema } } },
@@ -26209,15 +26569,15 @@ var playbookVersionPaths = {
   "/api/playbook-versions/{playbookVersionId}/cherry-pick": {
     post: operation({
       operationId: "cherryPickEntries",
-      requestParams: { path: z83.object({ playbookVersionId: z83.string() }) },
+      requestParams: { path: z85.object({ playbookVersionId: z85.string() }) },
       summary: "Cherry-pick individual entries from this PlaybookVersion into another",
       tags: ["playbook-versions"],
-      requestBody: { required: true, content: { "application/json": { schema: z83.object({
-        handles: z83.array(z83.string()).min(1),
-        target_playbook_version_id: z83.string().min(1)
+      requestBody: { required: true, content: { "application/json": { schema: z85.object({
+        handles: z85.array(z85.string()).min(1),
+        target_playbook_version_id: z85.string().min(1)
       }) } } },
       responses: {
-        "200": { description: "Cherry-picked", content: { "application/json": { schema: z83.object({ copied_count: z83.number().int() }) } } },
+        "200": { description: "Cherry-picked", content: { "application/json": { schema: z85.object({ copied_count: z85.number().int() }) } } },
         default: { description: "Error", content: { "application/json": { schema: ErrorEnvelope } } }
       },
       "x-revturbine-operation": { exposure: "internal", resource: "playbook-versions", persistence: { table: "playbookVersions", mode: "update" } }
@@ -26226,69 +26586,69 @@ var playbookVersionPaths = {
 };
 
 // scaffold/src/core/auth/schema.ts
-import { z as z84 } from "zod";
+import { z as z86 } from "zod";
 var { Unrestricted: Unrestricted44, Pii: Pii8 } = DataClassification;
 var { Persisted: Persisted25, Transient: Transient33 } = SchemaPersistence;
 var { Internal: Internal30 } = SchemaExposure;
-var UserRoleSchema = z84.enum(["user", "admin"]).meta({ id: "UserRole", "x-revturbine-schema-persistence": Persisted25, "x-revturbine-schema-exposure": Internal30 });
+var UserRoleSchema = z86.enum(["user", "admin"]).meta({ id: "UserRole", "x-revturbine-schema-persistence": Persisted25, "x-revturbine-schema-exposure": Internal30 });
 var AuthUserSchema = IdField.merge(TimestampFields).extend({
   name: NameField.meta(Unrestricted44),
-  email: z84.string().email().meta(Pii8),
-  email_verified: z84.boolean().default(false).meta(Unrestricted44),
-  image: z84.string().url().nullable().default(null).meta(Pii8),
+  email: z86.string().email().meta(Pii8),
+  email_verified: z86.boolean().default(false).meta(Unrestricted44),
+  image: z86.string().url().nullable().default(null).meta(Pii8),
   role: UserRoleSchema.default("user").meta(Unrestricted44),
-  banned: z84.boolean().default(false).meta({ ...Unrestricted44, readOnly: true }),
-  ban_reason: z84.string().nullable().default(null).meta({ ...Unrestricted44, readOnly: true }),
+  banned: z86.boolean().default(false).meta({ ...Unrestricted44, readOnly: true }),
+  ban_reason: z86.string().nullable().default(null).meta({ ...Unrestricted44, readOnly: true }),
   ban_expires: NullableDatetimeField.meta({ ...Unrestricted44, readOnly: true }),
-  two_factor_enabled: z84.boolean().default(false).meta({ ...Unrestricted44, readOnly: true })
+  two_factor_enabled: z86.boolean().default(false).meta({ ...Unrestricted44, readOnly: true })
 }).meta({ id: "AuthUser", "x-revturbine-schema-persistence": Persisted25, "x-revturbine-schema-exposure": Internal30 });
 var AuthSessionSchema = IdField.merge(TimestampFields).extend({
-  expires_at: z84.string().datetime().meta(Unrestricted44),
-  token: z84.string().min(1).meta({ ...Pii8, readOnly: true }),
-  ip_address: z84.string().nullable().default(null).meta(Pii8),
-  user_agent: z84.string().nullable().default(null).meta(Pii8),
-  user_id: z84.string().min(1).meta({ ...Unrestricted44, readOnly: true }),
-  active_organization_id: z84.string().nullable().default(null).meta(Unrestricted44),
-  impersonated_by: z84.string().nullable().default(null).meta({ ...Unrestricted44, readOnly: true })
+  expires_at: z86.string().datetime().meta(Unrestricted44),
+  token: z86.string().min(1).meta({ ...Pii8, readOnly: true }),
+  ip_address: z86.string().nullable().default(null).meta(Pii8),
+  user_agent: z86.string().nullable().default(null).meta(Pii8),
+  user_id: z86.string().min(1).meta({ ...Unrestricted44, readOnly: true }),
+  active_organization_id: z86.string().nullable().default(null).meta(Unrestricted44),
+  impersonated_by: z86.string().nullable().default(null).meta({ ...Unrestricted44, readOnly: true })
 }).meta({ id: "AuthSession", "x-revturbine-schema-persistence": Persisted25, "x-revturbine-schema-exposure": Internal30 });
 var AuthAccountSchema = IdField.merge(TimestampFields).extend({
-  account_id: z84.string().min(1).meta(Unrestricted44),
-  provider_id: z84.string().min(1).meta(Unrestricted44),
-  user_id: z84.string().min(1).meta({ ...Unrestricted44, readOnly: true }),
-  access_token: z84.string().nullable().default(null).meta({ ...Pii8, readOnly: true }),
-  refresh_token: z84.string().nullable().default(null).meta({ ...Pii8, readOnly: true }),
-  id_token: z84.string().nullable().default(null).meta({ ...Pii8, readOnly: true }),
+  account_id: z86.string().min(1).meta(Unrestricted44),
+  provider_id: z86.string().min(1).meta(Unrestricted44),
+  user_id: z86.string().min(1).meta({ ...Unrestricted44, readOnly: true }),
+  access_token: z86.string().nullable().default(null).meta({ ...Pii8, readOnly: true }),
+  refresh_token: z86.string().nullable().default(null).meta({ ...Pii8, readOnly: true }),
+  id_token: z86.string().nullable().default(null).meta({ ...Pii8, readOnly: true }),
   access_token_expires_at: NullableDatetimeField.meta({ ...Unrestricted44, readOnly: true }),
   refresh_token_expires_at: NullableDatetimeField.meta({ ...Unrestricted44, readOnly: true }),
-  scope: z84.string().nullable().default(null).meta(Unrestricted44),
-  password: z84.string().nullable().default(null).meta({ ...Pii8, readOnly: true })
+  scope: z86.string().nullable().default(null).meta(Unrestricted44),
+  password: z86.string().nullable().default(null).meta({ ...Pii8, readOnly: true })
 }).meta({ id: "AuthAccount", "x-revturbine-schema-persistence": Persisted25, "x-revturbine-schema-exposure": Internal30 });
 var AuthVerificationSchema = IdField.merge(TimestampFields).extend({
-  identifier: z84.string().min(1).meta(Pii8),
-  value: z84.string().min(1).meta({ ...Pii8, readOnly: true }),
-  expires_at: z84.string().datetime().meta(Unrestricted44)
+  identifier: z86.string().min(1).meta(Pii8),
+  value: z86.string().min(1).meta({ ...Pii8, readOnly: true }),
+  expires_at: z86.string().datetime().meta(Unrestricted44)
 }).meta({ id: "AuthVerification", "x-revturbine-schema-persistence": Persisted25, "x-revturbine-schema-exposure": Internal30 });
 var AuthTwoFactorSchema = IdField.extend({
-  secret: z84.string().min(1).meta({ ...Pii8, readOnly: true }),
-  backup_codes: z84.string().min(1).meta({ ...Pii8, readOnly: true }),
-  user_id: z84.string().min(1).meta({ ...Unrestricted44, readOnly: true }),
-  verified: z84.boolean().default(false).meta({ ...Unrestricted44, readOnly: true })
+  secret: z86.string().min(1).meta({ ...Pii8, readOnly: true }),
+  backup_codes: z86.string().min(1).meta({ ...Pii8, readOnly: true }),
+  user_id: z86.string().min(1).meta({ ...Unrestricted44, readOnly: true }),
+  verified: z86.boolean().default(false).meta({ ...Unrestricted44, readOnly: true })
 }).meta({ id: "AuthTwoFactor", "x-revturbine-schema-persistence": Persisted25, "x-revturbine-schema-exposure": Internal30 });
 var AuthOrganizationSchema = IdField.extend({
   name: NameField.meta(Unrestricted44),
-  slug: z84.string().min(1).max(100).nullable().default(null).meta(Unrestricted44),
-  logo: z84.string().url().nullable().default(null).meta(Unrestricted44),
-  created_at: z84.string().datetime().meta({ ...Unrestricted44, readOnly: true }),
-  metadata: z84.string().nullable().default(null).meta(Unrestricted44)
+  slug: z86.string().min(1).max(100).nullable().default(null).meta(Unrestricted44),
+  logo: z86.string().url().nullable().default(null).meta(Unrestricted44),
+  created_at: z86.string().datetime().meta({ ...Unrestricted44, readOnly: true }),
+  metadata: z86.string().nullable().default(null).meta(Unrestricted44)
 }).meta({ id: "AuthOrganization", "x-revturbine-schema-persistence": Persisted25, "x-revturbine-schema-exposure": Internal30 });
-var RoleSchema = z84.enum(["viewer", "collaborator", "approver", "admin"]).meta({ id: "Role", "x-revturbine-schema-persistence": Persisted25, "x-revturbine-schema-exposure": Internal30 });
+var RoleSchema = z86.enum(["viewer", "collaborator", "approver", "admin"]).meta({ id: "Role", "x-revturbine-schema-persistence": Persisted25, "x-revturbine-schema-exposure": Internal30 });
 var ROLE_RANK = {
   viewer: 0,
   collaborator: 1,
   approver: 2,
   admin: 3
 };
-var PermissionResourceSchema = z84.enum([
+var PermissionResourceSchema = z86.enum([
   "tenant",
   "users",
   "plans",
@@ -26304,7 +26664,7 @@ var PermissionResourceSchema = z84.enum([
   "ingest_keys",
   "settings"
 ]).meta({ id: "PermissionResource", "x-revturbine-schema-persistence": Transient33, "x-revturbine-schema-exposure": Internal30 });
-var PermissionActionSchema = z84.enum([
+var PermissionActionSchema = z86.enum([
   "read",
   "create",
   "update",
@@ -26314,7 +26674,7 @@ var PermissionActionSchema = z84.enum([
   "invite",
   "manage_roles"
 ]).meta({ id: "PermissionAction", "x-revturbine-schema-persistence": Transient33, "x-revturbine-schema-exposure": Internal30 });
-var PermissionSchema = z84.object({
+var PermissionSchema = z86.object({
   resource: PermissionResourceSchema,
   action: PermissionActionSchema
 }).meta({ id: "Permission", "x-revturbine-schema-persistence": Transient33, "x-revturbine-schema-exposure": Internal30 });
@@ -26395,7 +26755,7 @@ var ROLE_PERMISSIONS = {
 var SCOPE_VALUES = PermissionResourceSchema.options.flatMap(
   (resource2) => PermissionActionSchema.options.map((action) => `${resource2}:${action}`)
 );
-var McpTokenScopeSchema = z84.enum(SCOPE_VALUES).meta({ id: "McpTokenScope", "x-revturbine-schema-persistence": Persisted25, "x-revturbine-schema-exposure": Internal30 });
+var McpTokenScopeSchema = z86.enum(SCOPE_VALUES).meta({ id: "McpTokenScope", "x-revturbine-schema-persistence": Persisted25, "x-revturbine-schema-exposure": Internal30 });
 function scopesSubsetOfRole(scopes, role) {
   const granted = ROLE_PERMISSIONS[role];
   return scopes.every((scope3) => {
@@ -26406,91 +26766,91 @@ function scopesSubsetOfRole(scopes, role) {
 var INGEST_WRITE_SCOPE = "ingest:write";
 var OrgMemberRoleSchema = RoleSchema;
 var AuthMemberSchema = IdField.extend({
-  organization_id: z84.string().min(1).meta({ ...Unrestricted44, readOnly: true }),
-  user_id: z84.string().min(1).meta({ ...Unrestricted44, readOnly: true }),
+  organization_id: z86.string().min(1).meta({ ...Unrestricted44, readOnly: true }),
+  user_id: z86.string().min(1).meta({ ...Unrestricted44, readOnly: true }),
   role: RoleSchema.default("viewer").meta(Unrestricted44),
-  created_at: z84.string().datetime().meta({ ...Unrestricted44, readOnly: true })
+  created_at: z86.string().datetime().meta({ ...Unrestricted44, readOnly: true })
 }).meta({ id: "AuthMember", "x-revturbine-schema-persistence": Persisted25, "x-revturbine-schema-exposure": Internal30 });
-var InvitationStatusSchema = z84.enum(["pending", "accepted", "rejected", "canceled", "expired"]).meta({ id: "InvitationStatus", "x-revturbine-schema-persistence": Persisted25, "x-revturbine-schema-exposure": Internal30 });
+var InvitationStatusSchema = z86.enum(["pending", "accepted", "rejected", "canceled", "expired"]).meta({ id: "InvitationStatus", "x-revturbine-schema-persistence": Persisted25, "x-revturbine-schema-exposure": Internal30 });
 var AuthInvitationSchema = IdField.extend({
-  organization_id: z84.string().min(1).meta({ ...Unrestricted44, readOnly: true }),
-  email: z84.string().email().meta(Pii8),
+  organization_id: z86.string().min(1).meta({ ...Unrestricted44, readOnly: true }),
+  email: z86.string().email().meta(Pii8),
   role: RoleSchema.nullable().default(null).meta(Unrestricted44),
   status: InvitationStatusSchema.default("pending").meta(Unrestricted44),
-  expires_at: z84.string().datetime().meta(Unrestricted44),
-  created_at: z84.string().datetime().meta({ ...Unrestricted44, readOnly: true }),
-  inviter_id: z84.string().min(1).meta({ ...Unrestricted44, readOnly: true })
+  expires_at: z86.string().datetime().meta(Unrestricted44),
+  created_at: z86.string().datetime().meta({ ...Unrestricted44, readOnly: true }),
+  inviter_id: z86.string().min(1).meta({ ...Unrestricted44, readOnly: true })
 }).meta({ id: "AuthInvitation", "x-revturbine-schema-persistence": Persisted25, "x-revturbine-schema-exposure": Internal30 });
 var AuthPasskeySchema = IdField.extend({
-  name: z84.string().max(200).nullable().default(null).meta(Unrestricted44),
-  public_key: z84.string().min(1).meta({ ...Pii8, readOnly: true }),
-  user_id: z84.string().min(1).meta({ ...Unrestricted44, readOnly: true }),
-  credential_id: z84.string().min(1).meta({ ...Unrestricted44, readOnly: true }),
-  counter: z84.number().int().default(0).meta({ ...Unrestricted44, readOnly: true }),
-  device_type: z84.string().min(1).meta(Unrestricted44),
-  backed_up: z84.boolean().default(false).meta(Unrestricted44),
-  transports: z84.string().nullable().default(null).meta(Unrestricted44),
-  created_at: z84.string().datetime().meta({ ...Unrestricted44, readOnly: true }),
-  aaguid: z84.string().nullable().default(null).meta(Unrestricted44)
+  name: z86.string().max(200).nullable().default(null).meta(Unrestricted44),
+  public_key: z86.string().min(1).meta({ ...Pii8, readOnly: true }),
+  user_id: z86.string().min(1).meta({ ...Unrestricted44, readOnly: true }),
+  credential_id: z86.string().min(1).meta({ ...Unrestricted44, readOnly: true }),
+  counter: z86.number().int().default(0).meta({ ...Unrestricted44, readOnly: true }),
+  device_type: z86.string().min(1).meta(Unrestricted44),
+  backed_up: z86.boolean().default(false).meta(Unrestricted44),
+  transports: z86.string().nullable().default(null).meta(Unrestricted44),
+  created_at: z86.string().datetime().meta({ ...Unrestricted44, readOnly: true }),
+  aaguid: z86.string().nullable().default(null).meta(Unrestricted44)
 }).meta({ id: "AuthPasskey", "x-revturbine-schema-persistence": Persisted25, "x-revturbine-schema-exposure": Internal30 });
 var AuthApiKeySchema = IdField.merge(TimestampFields).extend({
-  config_id: z84.string().min(1).meta(Unrestricted44),
-  name: z84.string().max(200).nullable().default(null).meta(Unrestricted44),
-  start: z84.string().nullable().default(null).meta(Unrestricted44),
-  reference_id: z84.string().min(1).meta(Unrestricted44),
-  prefix: z84.string().nullable().default(null).meta(Unrestricted44),
-  key: z84.string().min(1).meta({ ...Pii8, readOnly: true }),
-  refill_interval: z84.number().int().nullable().default(null).meta(Unrestricted44),
-  refill_amount: z84.number().int().nullable().default(null).meta(Unrestricted44),
+  config_id: z86.string().min(1).meta(Unrestricted44),
+  name: z86.string().max(200).nullable().default(null).meta(Unrestricted44),
+  start: z86.string().nullable().default(null).meta(Unrestricted44),
+  reference_id: z86.string().min(1).meta(Unrestricted44),
+  prefix: z86.string().nullable().default(null).meta(Unrestricted44),
+  key: z86.string().min(1).meta({ ...Pii8, readOnly: true }),
+  refill_interval: z86.number().int().nullable().default(null).meta(Unrestricted44),
+  refill_amount: z86.number().int().nullable().default(null).meta(Unrestricted44),
   last_refill_at: NullableDatetimeField.meta({ ...Unrestricted44, readOnly: true }),
-  enabled: z84.boolean().default(true).meta(Unrestricted44),
-  rate_limit_enabled: z84.boolean().default(false).meta(Unrestricted44),
-  rate_limit_time_window: z84.number().int().nullable().default(null).meta(Unrestricted44),
-  rate_limit_max: z84.number().int().nullable().default(null).meta(Unrestricted44),
-  request_count: z84.number().int().default(0).meta({ ...Unrestricted44, readOnly: true }),
-  remaining: z84.number().int().nullable().default(null).meta({ ...Unrestricted44, readOnly: true }),
+  enabled: z86.boolean().default(true).meta(Unrestricted44),
+  rate_limit_enabled: z86.boolean().default(false).meta(Unrestricted44),
+  rate_limit_time_window: z86.number().int().nullable().default(null).meta(Unrestricted44),
+  rate_limit_max: z86.number().int().nullable().default(null).meta(Unrestricted44),
+  request_count: z86.number().int().default(0).meta({ ...Unrestricted44, readOnly: true }),
+  remaining: z86.number().int().nullable().default(null).meta({ ...Unrestricted44, readOnly: true }),
   last_request: NullableDatetimeField.meta({ ...Unrestricted44, readOnly: true }),
   expires_at: NullableDatetimeField.meta(Unrestricted44),
-  permissions: z84.string().nullable().default(null).meta(Unrestricted44),
-  metadata: z84.string().nullable().default(null).meta(Unrestricted44)
+  permissions: z86.string().nullable().default(null).meta(Unrestricted44),
+  metadata: z86.string().nullable().default(null).meta(Unrestricted44)
 }).meta({ id: "AuthApiKey", "x-revturbine-schema-persistence": Persisted25, "x-revturbine-schema-exposure": Internal30 });
 var AuthSsoProviderSchema = IdField.extend({
-  issuer: z84.string().min(1).meta(Unrestricted44),
-  oidc_config: z84.string().nullable().default(null).meta(Unrestricted44),
-  saml_config: z84.string().nullable().default(null).meta(Unrestricted44),
-  user_id: z84.string().min(1).meta({ ...Unrestricted44, readOnly: true }),
-  provider_id: z84.string().min(1).meta(Unrestricted44),
-  organization_id: z84.string().nullable().default(null).meta(Unrestricted44),
-  domain: z84.string().min(1).meta(Unrestricted44)
+  issuer: z86.string().min(1).meta(Unrestricted44),
+  oidc_config: z86.string().nullable().default(null).meta(Unrestricted44),
+  saml_config: z86.string().nullable().default(null).meta(Unrestricted44),
+  user_id: z86.string().min(1).meta({ ...Unrestricted44, readOnly: true }),
+  provider_id: z86.string().min(1).meta(Unrestricted44),
+  organization_id: z86.string().nullable().default(null).meta(Unrestricted44),
+  domain: z86.string().min(1).meta(Unrestricted44)
 }).meta({ id: "AuthSsoProvider", "x-revturbine-schema-persistence": Persisted25, "x-revturbine-schema-exposure": Internal30 });
 
 // scaffold/src/analytics/models/lifecycle-transitions.ts
-import { z as z85 } from "zod";
+import { z as z87 } from "zod";
 
 // scaffold/src/analytics/lifecycle-policy.ts
 var BILLING_LIFECYCLE_POLICY_VERSION = "billing-lifecycle-transitions-v1";
 
 // scaffold/src/analytics/models/lifecycle-transitions.ts
-var id13 = () => z85.string().min(1).max(800);
-var time7 = () => z85.iso.datetime({ offset: true });
+var id13 = () => z87.string().min(1).max(800);
+var time7 = () => z87.iso.datetime({ offset: true });
 var metadata4 = (name) => ({
   id: name,
   "x-revturbine-schema-persistence": SchemaPersistence.Transient,
   ...ServerOnly,
   ...DataClassification.Financial
 });
-var tier = z85.strictObject({ plan_id: id13(), tier: z85.number().int().min(0), snapshot_id: id13() });
-var state = z85.enum(["free", "paying", "previously_paying", "unknown"]);
-var BillingLifecycleEvidenceSchema = z85.strictObject({
+var tier = z87.strictObject({ plan_id: id13(), tier: z87.number().int().min(0), snapshot_id: id13() });
+var state = z87.enum(["free", "paying", "previously_paying", "unknown"]);
+var BillingLifecycleEvidenceSchema = z87.strictObject({
   revision_key: id13(),
-  source_event_ids: z85.array(id13()).min(1).max(1e3),
-  commercial_activity_ids: z85.array(id13()).max(1e3),
+  source_event_ids: z87.array(id13()).min(1).max(1e3),
+  commercial_activity_ids: z87.array(id13()).max(1e3),
   payer_id: id13(),
-  account_resolution: z85.enum(["resolved", "unresolved", "multi_account"]),
+  account_resolution: z87.enum(["resolved", "unresolved", "multi_account"]),
   account_id: id13().nullable(),
   mapping_evidence_id: id13().nullable(),
-  before_tiers: z85.array(tier).max(1e3),
-  after_tiers: z85.array(tier).max(1e3)
+  before_tiers: z87.array(tier).max(1e3),
+  after_tiers: z87.array(tier).max(1e3)
 }).superRefine((value, ctx) => {
   if (value.account_resolution === "resolved" && (value.account_id === null || value.mapping_evidence_id === null)) {
     ctx.addIssue({ code: "custom", message: "resolved account requires account and immutable mapping evidence" });
@@ -26501,12 +26861,12 @@ var BillingLifecycleEvidenceSchema = z85.strictObject({
     }
   }
 }).meta(metadata4("BillingLifecycleEvidence"));
-var BillingLifecycleInputSchema = z85.strictObject({
+var BillingLifecycleInputSchema = z87.strictObject({
   recurring: BillingRecurringMovementInputSchema,
-  scope_resolution: z85.enum(["resolved", "unresolved", "conflicting"]),
+  scope_resolution: z87.enum(["resolved", "unresolved", "conflicting"]),
   product_id: id13().nullable(),
   environment_id: id13().nullable(),
-  evidence: z85.array(BillingLifecycleEvidenceSchema).max(1e4)
+  evidence: z87.array(BillingLifecycleEvidenceSchema).max(1e4)
 }).superRefine((value, ctx) => {
   if (new Set(value.evidence.map((row3) => row3.revision_key)).size !== value.evidence.length) {
     ctx.addIssue({ code: "custom", path: ["evidence"], message: "one evidence record per source revision" });
@@ -26517,55 +26877,55 @@ var BillingLifecycleInputSchema = z85.strictObject({
   }
   if (itemKeys.size > 1e4) ctx.addIssue({ code: "custom", path: ["recurring"], message: "lifecycle composition is bounded to 10000 distinct subscription items" });
 }).meta(metadata4("BillingLifecycleInput"));
-var BillingLifecycleTransitionSchema = z85.strictObject({
-  policy_version: z85.literal(BILLING_LIFECYCLE_POLICY_VERSION),
-  accounting_policy_version: z85.literal("recurring-movements-exact-v1"),
+var BillingLifecycleTransitionSchema = z87.strictObject({
+  policy_version: z87.literal(BILLING_LIFECYCLE_POLICY_VERSION),
+  accounting_policy_version: z87.literal("recurring-movements-exact-v1"),
   source: BillingSourceScopeSchema,
   product_id: id13(),
   environment_id: id13(),
   generation_id: id13(),
   mapping_generation_id: id13(),
-  transition_id: z85.string().min(1).max(2400),
+  transition_id: z87.string().min(1).max(2400),
   occurrence_key: id13(),
   revision_key: id13(),
   account_id: id13(),
   payer_id: id13(),
   mapping_evidence_id: id13(),
-  kind: z85.enum(["paid_started", "reactivated", "paid_ended", "plan_upgraded", "plan_downgraded"]),
+  kind: z87.enum(["paid_started", "reactivated", "paid_ended", "plan_upgraded", "plan_downgraded"]),
   effective_at: time7(),
   observed_at: time7(),
   source_recorded_at: time7(),
-  source_event_ids: z85.array(id13()).min(1).max(1e3),
-  subscription_ids: z85.array(id13()).max(1e4),
-  commercial_activity_ids: z85.array(id13()).max(1e3),
+  source_event_ids: z87.array(id13()).min(1).max(1e3),
+  subscription_ids: z87.array(id13()).max(1e4),
+  commercial_activity_ids: z87.array(id13()).max(1e3),
   from_state: state,
   to_state: state,
-  from_mrr_positive: z85.boolean(),
-  to_mrr_positive: z85.boolean(),
-  subscribed_before: z85.boolean(),
-  subscribed_after: z85.boolean(),
-  history_unknown: z85.boolean(),
+  from_mrr_positive: z87.boolean(),
+  to_mrr_positive: z87.boolean(),
+  subscribed_before: z87.boolean(),
+  subscribed_after: z87.boolean(),
+  history_unknown: z87.boolean(),
   from_plan_id: id13().nullable(),
   to_plan_id: id13().nullable(),
-  from_tier: z85.number().int().min(0).nullable(),
-  to_tier: z85.number().int().min(0).nullable(),
-  tier_evidence: z85.array(tier).max(2e3),
-  causes: z85.array(z85.string().min(1)).max(1e3),
-  stock: z85.array(z85.strictObject({
-    currency: z85.string().regex(/^[A-Z]{3}$/),
-    before_items: z85.array(z85.string().min(1).max(8192)).max(1e4),
-    after_items: z85.array(z85.string().min(1).max(8192)).max(1e4)
+  from_tier: z87.number().int().min(0).nullable(),
+  to_tier: z87.number().int().min(0).nullable(),
+  tier_evidence: z87.array(tier).max(2e3),
+  causes: z87.array(z87.string().min(1)).max(1e3),
+  stock: z87.array(z87.strictObject({
+    currency: z87.string().regex(/^[A-Z]{3}$/),
+    before_items: z87.array(z87.string().min(1).max(8192)).max(1e4),
+    after_items: z87.array(z87.string().min(1).max(8192)).max(1e4)
   })).max(1e4)
 }).meta(metadata4("BillingLifecycleTransition"));
-var BillingLifecycleResultSchema = z85.strictObject({
-  policy_version: z85.literal(BILLING_LIFECYCLE_POLICY_VERSION),
-  status: z85.enum(["complete", "partial", "unavailable"]),
-  rows: z85.array(BillingLifecycleTransitionSchema).max(1e4),
-  gaps: z85.array(z85.strictObject({ reason: z85.string().min(1), key: z85.string().min(1) })).max(1e5)
+var BillingLifecycleResultSchema = z87.strictObject({
+  policy_version: z87.literal(BILLING_LIFECYCLE_POLICY_VERSION),
+  status: z87.enum(["complete", "partial", "unavailable"]),
+  rows: z87.array(BillingLifecycleTransitionSchema).max(1e4),
+  gaps: z87.array(z87.strictObject({ reason: z87.string().min(1), key: z87.string().min(1) })).max(1e5)
 }).meta(metadata4("BillingLifecycleResult"));
 
 // scaffold/src/optimization/simulation/runner-control.ts
-import { z as z86 } from "zod";
+import { z as z88 } from "zod";
 var SIMULATION_RUNNER_LIMITS = Object.freeze({
   control_bytes: 64 * 1024,
   evidence_bytes: 48 * 1024,
@@ -26622,15 +26982,15 @@ var SIMULATION_RESET_RESOURCE_SET_DIGEST = sha256Hex(canonicalizeJson([...simula
 var SIMULATION_RESET_PRE_IDENTITY_RESOURCE_SET_DIGEST = sha256Hex(canonicalizeJson([...SIMULATION_RESET_PRE_IDENTITY_RESOURCES].sort()));
 var SIMULATION_RESET_PRE_BILLING_RESOURCE_SET_DIGEST = sha256Hex(canonicalizeJson([...SIMULATION_RESET_PRE_BILLING_RESOURCES].sort()));
 var SIMULATION_RESET_LEGACY_RESOURCE_SET_DIGEST = sha256Hex(canonicalizeJson([...SIMULATION_RESET_LEGACY_RESOURCES].sort()));
-var key3 = z86.string().min(1).max(128).regex(/^[A-Za-z0-9_.:-]+$/);
-var digest3 = z86.string().regex(/^[a-f0-9]{64}$/);
-var commit = z86.string().regex(/^[a-f0-9]{40}$/);
-var count5 = z86.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
-var timestamp = z86.iso.datetime({ precision: 3 });
-var version2 = z86.string().max(64).regex(/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/);
-var lane = z86.enum(["clickstream", "billing"]);
-var resource = z86.enum(SIMULATION_RESET_LEGACY_RESOURCES);
-var resetResource = z86.enum(SIMULATION_RESET_LEGACY_RESOURCES);
+var key5 = z88.string().min(1).max(128).regex(/^[A-Za-z0-9_.:-]+$/);
+var digest3 = z88.string().regex(/^[a-f0-9]{64}$/);
+var commit = z88.string().regex(/^[a-f0-9]{40}$/);
+var count6 = z88.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+var timestamp = z88.iso.datetime({ precision: 3 });
+var version2 = z88.string().max(64).regex(/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/);
+var lane = z88.enum(["clickstream", "billing"]);
+var resource = z88.enum(SIMULATION_RESET_LEGACY_RESOURCES);
+var resetResource = z88.enum(SIMULATION_RESET_LEGACY_RESOURCES);
 var RESOURCE_COUNT = simulationRunnerResources.length;
 var RECEIPT_RESOURCE_COUNT = SIMULATION_RESET_LEGACY_RESOURCES.length;
 var exactReceiptResources = (rows) => {
@@ -26649,17 +27009,17 @@ var bytes = (value) => new TextEncoder().encode(canonicalizeJson(value)).byteLen
 var bounded = (max) => (value, ctx) => {
   if (bytes(value) > max) issue2(ctx, `canonical control/result exceeds ${max} bytes`);
 };
-var SimulationExecutionFingerprintSchema = z86.strictObject({
-  version: z86.literal(1),
-  tenant_id: z86.literal("tenant_simulation"),
-  environment: z86.literal("production"),
-  test: z86.literal(true),
-  profile: z86.literal("ci"),
-  seed: z86.literal(205006),
+var SimulationExecutionFingerprintSchema = z88.strictObject({
+  version: z88.literal(1),
+  tenant_id: z88.literal("tenant_simulation"),
+  environment: z88.literal("production"),
+  test: z88.literal(true),
+  profile: z88.literal("ci"),
+  seed: z88.literal(205006),
   scenario_digest: digest3,
   playbook_digest: digest3,
   inventory_digest: digest3,
-  packages: z86.strictObject({
+  packages: z88.strictObject({
     schema: version2,
     schema_drizzle: version2,
     core: version2,
@@ -26669,21 +27029,21 @@ var SimulationExecutionFingerprintSchema = z86.strictObject({
   demo_source_commit: commit,
   app_commit: commit,
   worker_commit: commit,
-  simulation_generation: z86.string().max(128).regex(/^[a-f0-9]{8}e[1-9]\d*$/),
-  stripe_generation: z86.string().max(128).regex(/^[a-f0-9]{8}e[1-9]\d*m[1-9]\d*$/),
-  mapper_revision: z86.string().max(32).regex(/^m[1-9]\d*$/)
+  simulation_generation: z88.string().max(128).regex(/^[a-f0-9]{8}e[1-9]\d*$/),
+  stripe_generation: z88.string().max(128).regex(/^[a-f0-9]{8}e[1-9]\d*m[1-9]\d*$/),
+  mapper_revision: z88.string().max(32).regex(/^m[1-9]\d*$/)
 }).superRefine((value, ctx) => {
   if (value.stripe_generation !== value.simulation_generation + value.mapper_revision || !value.simulation_generation.startsWith(value.demo_source_commit.slice(0, 8))) {
     issue2(ctx, "generation must preserve actual demo revision, reload epoch and mapper lineage");
   }
 }).meta(metadata5("SimulationExecutionFingerprint"));
-var resetIdentity = z86.strictObject({
-  entry_id: key3,
-  predicate_digest: z86.literal(SIMULATION_RESET_PREDICATE_DIGEST),
-  resource_set_digest: z86.enum([SIMULATION_RESET_RESOURCE_SET_DIGEST, SIMULATION_RESET_PRE_IDENTITY_RESOURCE_SET_DIGEST, SIMULATION_RESET_PRE_BILLING_RESOURCE_SET_DIGEST, SIMULATION_RESET_LEGACY_RESOURCE_SET_DIGEST])
+var resetIdentity = z88.strictObject({
+  entry_id: key5,
+  predicate_digest: z88.literal(SIMULATION_RESET_PREDICATE_DIGEST),
+  resource_set_digest: z88.enum([SIMULATION_RESET_RESOURCE_SET_DIGEST, SIMULATION_RESET_PRE_IDENTITY_RESOURCE_SET_DIGEST, SIMULATION_RESET_PRE_BILLING_RESOURCE_SET_DIGEST, SIMULATION_RESET_LEGACY_RESOURCE_SET_DIGEST])
 });
-var error = z86.strictObject({
-  code: z86.enum([
+var error = z88.strictObject({
+  code: z88.enum([
     "unauthorized",
     "identity_mismatch",
     "unsupported_lane",
@@ -26706,38 +27066,38 @@ var error = z86.strictObject({
     "canceled"
   ]),
   // Sanitized explanation authored by the server, never provider output/stack/credentials.
-  message: z86.string().min(1).max(512).regex(/^[^\x00-\x1f\x7f]*$/).refine((s) => !/(?:gh[pousr]_|github_pat_|sk_(?:live|test)_|Bearer\s|https?:\/\/)/i.test(s), "diagnostic must be sanitized")
+  message: z88.string().min(1).max(512).regex(/^[^\x00-\x1f\x7f]*$/).refine((s) => !/(?:gh[pousr]_|github_pat_|sk_(?:live|test)_|Bearer\s|https?:\/\/)/i.test(s), "diagnostic must be sanitized")
 });
-var serverIdentity = z86.strictObject({
-  requested_by: key3,
-  event_id: key3,
-  run_id: key3,
-  deployment_id: key3,
-  function_id: z86.literal("simulation-seed-requested"),
-  inngest_environment_id: key3,
+var serverIdentity = z88.strictObject({
+  requested_by: key5,
+  event_id: key5,
+  run_id: key5,
+  deployment_id: key5,
+  function_id: z88.literal("simulation-seed-requested"),
+  inngest_environment_id: key5,
   app_commit: commit,
   worker_commit: commit
 });
-var interval2 = z86.strictObject({ start: timestamp, end: timestamp }).superRefine((v, ctx) => {
+var interval3 = z88.strictObject({ start: timestamp, end: timestamp }).superRefine((v, ctx) => {
   if (v.start >= v.end) issue2(ctx, "interval must be ordered");
 });
-var inventory = z86.strictObject({ count: count5, digest: digest3, examples: z86.array(key3).max(20) });
-var lanePlan = z86.strictObject({
+var inventory = z88.strictObject({ count: count6, digest: digest3, examples: z88.array(key5).max(20) });
+var lanePlan = z88.strictObject({
   lane,
-  slices: count5.max(512),
-  items: count5,
+  slices: count6.max(512),
+  items: count6,
   inventory_digest: digest3,
-  max_http_payload_bytes: count5,
-  door_limit_bytes: count5.positive()
+  max_http_payload_bytes: count6,
+  door_limit_bytes: count6.positive()
 });
-var measurement = z86.strictObject({
+var measurement = z88.strictObject({
   lane,
-  status: z86.enum(["measured", "unknown"]),
-  workflow_run_id: key3.nullable(),
-  deployment_id: key3,
-  receipt_id: key3.nullable(),
-  observed_rows: count5.nullable(),
-  elapsed_ms: count5.positive().nullable(),
+  status: z88.enum(["measured", "unknown"]),
+  workflow_run_id: key5.nullable(),
+  deployment_id: key5,
+  receipt_id: key5.nullable(),
+  observed_rows: count6.nullable(),
+  elapsed_ms: count6.positive().nullable(),
   measured_at: timestamp.nullable()
 }).superRefine((v, ctx) => {
   const values = [v.workflow_run_id, v.receipt_id, v.observed_rows, v.elapsed_ms, v.measured_at];
@@ -26745,59 +27105,59 @@ var measurement = z86.strictObject({
     issue2(ctx, "unknown measurements cannot manufacture throughput; measured receipts must be complete");
   }
 });
-var drain = z86.strictObject({
-  deployment_id: key3,
-  inngest_environment_id: key3,
-  disposition: z86.enum(["clear", "busy", "unknown"]),
-  terminal_receipt_id: key3.nullable()
+var drain = z88.strictObject({
+  deployment_id: key5,
+  inngest_environment_id: key5,
+  disposition: z88.enum(["clear", "busy", "unknown"]),
+  terminal_receipt_id: key5.nullable()
 }).superRefine((v, ctx) => {
   if (v.disposition === "clear" && v.terminal_receipt_id === null) issue2(ctx, "clear lane requires actual terminal receipt");
 });
-var budget = z86.strictObject({
-  child_concurrency: count5.min(1).max(4),
-  slice_timeout_seconds: count5.positive().max(600),
-  deadline_seconds: count5.positive().max(14400),
-  convergence_seconds: count5.positive().max(1800),
-  poll_seconds: z86.literal(15),
-  workflow_timeout_minutes: count5.positive().max(250),
-  estimated_seconds: count5.positive().nullable(),
-  assumptions: z86.array(z86.string().min(1).max(512)).max(20)
+var budget = z88.strictObject({
+  child_concurrency: count6.min(1).max(4),
+  slice_timeout_seconds: count6.positive().max(600),
+  deadline_seconds: count6.positive().max(14400),
+  convergence_seconds: count6.positive().max(1800),
+  poll_seconds: z88.literal(15),
+  workflow_timeout_minutes: count6.positive().max(250),
+  estimated_seconds: count6.positive().nullable(),
+  assumptions: z88.array(z88.string().min(1).max(512)).max(20)
 }).superRefine((v, ctx) => {
   if (v.convergence_seconds >= v.deadline_seconds) issue2(ctx, "deadline must reserve convergence and seed time");
   if (v.workflow_timeout_minutes * 60 <= v.deadline_seconds) issue2(ctx, "workflow must reserve final artifact time");
 });
-var zeroResource = z86.strictObject({
+var zeroResource = z88.strictObject({
   resource: resetResource,
-  predelete_physical_count: count5,
-  delete_job_id: key3,
-  delete_status: z86.literal("complete"),
+  predelete_physical_count: count6,
+  delete_job_id: key5,
+  delete_status: z88.literal("complete"),
   zero_read_at: timestamp,
-  remaining_physical_count: z86.literal(0),
-  remaining_logical_count: z86.literal(0)
+  remaining_physical_count: z88.literal(0),
+  remaining_logical_count: z88.literal(0)
 });
-var SimulationTerminalZeroReceiptSchema = z86.strictObject({
+var SimulationTerminalZeroReceiptSchema = z88.strictObject({
   ...resetIdentity.shape,
-  applied_entry_receipt_id: key3,
-  workflow_run_id: key3,
-  workflow_attempt: count5.positive(),
+  applied_entry_receipt_id: key5,
+  workflow_run_id: key5,
+  workflow_attempt: count6.positive(),
   terminal_at: timestamp,
-  resources: z86.array(zeroResource).min(RESOURCE_COUNT).max(SIMULATION_RESET_LEGACY_RESOURCES.length)
+  resources: z88.array(zeroResource).min(RESOURCE_COUNT).max(SIMULATION_RESET_LEGACY_RESOURCES.length)
 }).superRefine((v, ctx) => {
   const expected2 = resetResources(v.resource_set_digest);
   const covered = new Set(v.resources.map((x) => x.resource));
   if (covered.size !== v.resources.length || covered.size !== expected2.length || expected2.some((name) => !covered.has(name))) issue2(ctx, "terminal zero must cover exact resource set");
   if (v.resources.some((x) => x.zero_read_at > v.terminal_at)) issue2(ctx, "terminal receipt must follow all zero readbacks");
 }).meta(metadata5("SimulationTerminalZeroReceipt"));
-var SimulationProbeReceiptSchema = z86.strictObject({
-  kind: z86.enum(["ingest", "billing"]),
-  probe_run_id: key3,
-  workflow_run_id: key3,
-  workflow_attempt: count5.positive(),
-  deployment_id: key3,
+var SimulationProbeReceiptSchema = z88.strictObject({
+  kind: z88.enum(["ingest", "billing"]),
+  probe_run_id: key5,
+  workflow_run_id: key5,
+  workflow_attempt: count6.positive(),
+  deployment_id: key5,
   source_commit: commit,
-  observed_interval: interval2,
+  observed_interval: interval3,
   event_time: timestamp,
-  environment_id: z86.literal("production"),
+  environment_id: z88.literal("production"),
   payload_digest: digest3
 }).superRefine((v, ctx) => {
   const pattern = v.kind === "ingest" ? /^probe_[a-z0-9_]{8,64}$/ : /^billingprobe_[a-z0-9_]{8,64}$/;
@@ -26805,69 +27165,69 @@ var SimulationProbeReceiptSchema = z86.strictObject({
   const minimum = v.kind === "billing" ? Math.floor(startMs2 / 1e3) * 1e3 : startMs2;
   if (!pattern.test(v.probe_run_id) || eventMs < minimum || v.event_time >= v.observed_interval.end || v.kind === "billing" && eventMs % 1e3 !== 0) issue2(ctx, "probe identity/constructor timestamp must match successful execution interval");
 }).meta(metadata5("SimulationProbeReceipt"));
-var decimalId = z86.string().max(32).regex(/^[1-9]\d*$/);
-var repository = z86.literal("revt-eng/revturbine-web");
-var collector = z86.strictObject({ run_id: decimalId, run_attempt: count5.positive(), workflow_commit: commit });
-var producerBase = z86.strictObject({
+var decimalId = z88.string().max(32).regex(/^[1-9]\d*$/);
+var repository = z88.literal("revt-eng/revturbine-web");
+var collector = z88.strictObject({ run_id: decimalId, run_attempt: count6.positive(), workflow_commit: commit });
+var producerBase = z88.strictObject({
   repository,
   run_id: decimalId,
-  run_attempt: count5.positive(),
+  run_attempt: count6.positive(),
   job_id: decimalId,
   workflow_commit: commit,
   checkout_commit: commit,
   source_commit: commit,
   completed_at: timestamp,
-  conclusion: z86.literal("success")
+  conclusion: z88.literal("success")
 });
 var resetProducer = producerBase.extend({
-  workflow_path: z86.literal(".github/workflows/tinybird-destructive-migration.yml"),
-  job: z86.literal("destructive"),
-  ref: z86.literal("refs/heads/staging"),
-  event_name: z86.enum(["push", "workflow_dispatch"]),
-  mode: z86.literal("apply"),
+  workflow_path: z88.literal(".github/workflows/tinybird-destructive-migration.yml"),
+  job: z88.literal("destructive"),
+  ref: z88.literal("refs/heads/staging"),
+  event_name: z88.enum(["push", "workflow_dispatch"]),
+  mode: z88.literal("apply"),
   ledger_commit: commit
 });
 var probeProducer = producerBase.extend({
-  workflow_path: z86.literal(".github/workflows/promote-staging-to-main.yml"),
-  job: z86.literal("analytics-live"),
-  event_name: z86.literal("deployment_status"),
+  workflow_path: z88.literal(".github/workflows/promote-staging-to-main.yml"),
+  job: z88.literal("analytics-live"),
+  event_name: z88.literal("deployment_status"),
   // Workflow GitHub ref/SHA is separate from checkout and staging deployment SHA.
-  ref: z86.literal("refs/heads/staging"),
+  ref: z88.literal("refs/heads/staging"),
   deployment_commit: commit,
-  deployment_environment: z86.literal("staging")
+  deployment_environment: z88.literal("staging")
 });
-var artifact = z86.strictObject({
+var artifact = z88.strictObject({
   id: decimalId,
-  name: key3,
-  filename: key3,
+  name: key5,
+  filename: key5,
   archive_digest: digest3,
   receipt_digest: digest3,
-  archive_bytes: count5.positive().max(SIMULATION_RUNNER_LIMITS.artifact_archive_bytes),
+  archive_bytes: count6.positive().max(SIMULATION_RUNNER_LIMITS.artifact_archive_bytes),
   created_at: timestamp,
   expires_at: timestamp
 });
-var resetPacket = z86.strictObject({
-  kind: z86.literal("reset"),
+var resetPacket = z88.strictObject({
+  kind: z88.literal("reset"),
   producer: resetProducer,
   artifact,
   receipt: SimulationTerminalZeroReceiptSchema
 });
-var ingestPacket = z86.strictObject({
-  kind: z86.literal("ingest"),
+var ingestPacket = z88.strictObject({
+  kind: z88.literal("ingest"),
   producer: probeProducer,
   artifact,
   receipt: SimulationProbeReceiptSchema
 });
-var billingPacket = z86.strictObject({
-  kind: z86.literal("billing"),
+var billingPacket = z88.strictObject({
+  kind: z88.literal("billing"),
   producer: probeProducer,
   artifact,
   receipt: SimulationProbeReceiptSchema
 });
-var SimulationControlEvidenceSchema = z86.strictObject({
-  version: z86.literal(1),
+var SimulationControlEvidenceSchema = z88.strictObject({
+  version: z88.literal(1),
   collector,
-  packets: z86.array(z86.discriminatedUnion("kind", [resetPacket, ingestPacket, billingPacket])).max(21)
+  packets: z88.array(z88.discriminatedUnion("kind", [resetPacket, ingestPacket, billingPacket])).max(21)
 }).superRefine((v, ctx) => {
   if (v.packets.filter((p) => p.kind === "reset").length > 1 || v.packets.filter((p) => p.kind !== "reset").length > 20 || new Set(v.packets.map((p) => p.artifact.id)).size !== v.packets.length || new Set(v.packets.map((p) => `${p.kind}:${p.producer.run_id}:${p.producer.run_attempt}`)).size !== v.packets.length) {
     issue2(ctx, "duplicate or excessive artifact packets");
@@ -26886,19 +27246,19 @@ var SimulationControlEvidenceSchema = z86.strictObject({
   }
   bounded(SIMULATION_RUNNER_LIMITS.evidence_bytes)(v, ctx);
 }).meta(metadata5("SimulationControlEvidence"));
-var SimulationPrepareRequestSchema = z86.strictObject({
-  operation: z86.literal("prepare"),
-  profile: z86.literal("ci"),
-  seed: z86.literal(205006),
+var SimulationPrepareRequestSchema = z88.strictObject({
+  operation: z88.literal("prepare"),
+  profile: z88.literal("ci"),
+  seed: z88.literal(205006),
   expected_app_commit: commit,
   evidence: SimulationControlEvidenceSchema
 }).superRefine((v, ctx) => {
   if (v.evidence.collector.workflow_commit !== v.expected_app_commit || v.evidence.packets.some((p) => p.kind === "reset" || p.producer.source_commit !== v.expected_app_commit)) issue2(ctx, "prepare requires current collector/probes and no reset packet");
   bounded(SIMULATION_RUNNER_LIMITS.control_bytes)(v, ctx);
 }).meta(metadata5("SimulationPrepareRequest"));
-var SimulationExecuteRequestSchema = z86.strictObject({
-  operation: z86.literal("execute"),
-  preparation_event_id: key3,
+var SimulationExecuteRequestSchema = z88.strictObject({
+  operation: z88.literal("execute"),
+  preparation_event_id: key5,
   fingerprint: SimulationExecutionFingerprintSchema,
   reset: resetIdentity,
   evidence: SimulationControlEvidenceSchema
@@ -26912,7 +27272,7 @@ var SimulationExecuteRequestSchema = z86.strictObject({
   }
   bounded(SIMULATION_RUNNER_LIMITS.control_bytes)(v, ctx);
 }).meta(metadata5("SimulationExecuteRequest"));
-var SimulationControlRequestSchema = z86.union([SimulationPrepareRequestSchema, SimulationExecuteRequestSchema]).meta(metadata5("SimulationControlRequest"));
+var SimulationControlRequestSchema = z88.union([SimulationPrepareRequestSchema, SimulationExecuteRequestSchema]).meta(metadata5("SimulationControlRequest"));
 function simulationControlRequestDigest(input) {
   return sha256Hex(canonicalizeJson(SimulationControlRequestSchema.parse(input)));
 }
@@ -26926,22 +27286,22 @@ function simulationExecuteOccurrenceKey(input) {
     reset: resetIdentity.parse(input)
   }))}`;
 }
-var SimulationVerifiedProvenanceSchema = z86.strictObject({
-  version: z86.literal(1),
-  verifier_version: z86.literal("github-oidc-v1"),
+var SimulationVerifiedProvenanceSchema = z88.strictObject({
+  version: z88.literal(1),
+  verifier_version: z88.literal("github-oidc-v1"),
   request_digest: digest3,
   evidence_digest: digest3,
   collector,
   repository,
-  repository_id: z86.literal("1206186530"),
-  owner: z86.literal("revt-eng"),
-  owner_id: z86.literal("266579130"),
-  runner_environment: z86.literal("github-hosted"),
-  event_name: z86.literal("workflow_dispatch"),
-  ref: z86.literal("refs/heads/main"),
-  ref_type: z86.literal("branch"),
-  workflow_ref: z86.literal("revt-eng/revturbine-web/.github/workflows/growth-lab-control.yml@refs/heads/main"),
-  subject: z86.literal("repo:revt-eng/revturbine-web:ref:refs/heads/main"),
+  repository_id: z88.literal("1206186530"),
+  owner: z88.literal("revt-eng"),
+  owner_id: z88.literal("266579130"),
+  runner_environment: z88.literal("github-hosted"),
+  event_name: z88.literal("workflow_dispatch"),
+  ref: z88.literal("refs/heads/main"),
+  ref_type: z88.literal("branch"),
+  workflow_ref: z88.literal("revt-eng/revturbine-web/.github/workflows/growth-lab-control.yml@refs/heads/main"),
+  subject: z88.literal("repo:revt-eng/revturbine-web:ref:refs/heads/main"),
   token_issued_at: timestamp,
   token_not_before_at: timestamp,
   token_expires_at: timestamp,
@@ -26950,10 +27310,10 @@ var SimulationVerifiedProvenanceSchema = z86.strictObject({
   const i = Date.parse(v.token_issued_at), n = Date.parse(v.token_not_before_at), e = Date.parse(v.token_expires_at), at7 = Date.parse(v.verified_at);
   if (e <= i || e - i > 6e5 || n >= e || i > at7 + 6e4 || n > at7 + 6e4 || at7 >= e + 6e4) issue2(ctx, "invalid token lifetime or verification time");
 }).meta(metadata5("SimulationVerifiedProvenance"));
-var SimulationVerifiedControlEventSchema = z86.strictObject({
+var SimulationVerifiedControlEventSchema = z88.strictObject({
   request: SimulationControlRequestSchema,
   provenance: SimulationVerifiedProvenanceSchema,
-  requested_by: key3
+  requested_by: key5
 }).superRefine((v, ctx) => {
   const validated = SimulationControlRequestSchema.safeParse(v.request);
   if (!validated.success) return;
@@ -26968,66 +27328,66 @@ var SimulationVerifiedControlEventSchema = z86.strictObject({
   }
   bounded(SIMULATION_RUNNER_LIMITS.control_bytes)(v, ctx);
 }).meta(metadata5("SimulationVerifiedControlEvent"));
-var SimulationExecutionAdmissionSchema = z86.strictObject({
-  occurrence_key: z86.string().regex(/^simulation-execute:v1:[a-f0-9]{64}$/),
+var SimulationExecutionAdmissionSchema = z88.strictObject({
+  occurrence_key: z88.string().regex(/^simulation-execute:v1:[a-f0-9]{64}$/),
   admitted_at: timestamp,
   start_before: timestamp,
   deadline_at: timestamp,
-  original_event_id: key3,
-  original_run_id: key3
+  original_event_id: key5,
+  original_run_id: key5
 }).superRefine((v, ctx) => {
   if (Date.parse(v.start_before) - Date.parse(v.admitted_at) !== 6e5 || Date.parse(v.deadline_at) - Date.parse(v.admitted_at) !== 144e5) issue2(ctx, "admission has immutable ten-minute start and four-hour deadline");
 }).meta(metadata5("SimulationExecutionAdmission"));
-var SimulationChildQualificationRequestSchema = z86.strictObject({
-  operation: z86.literal("qualify"),
-  parent_event_id: key3,
-  parent_run_id: key3,
-  requested_by: key3,
+var SimulationChildQualificationRequestSchema = z88.strictObject({
+  operation: z88.literal("qualify"),
+  parent_event_id: key5,
+  parent_run_id: key5,
+  requested_by: key5,
   fingerprint: SimulationExecutionFingerprintSchema,
-  qualification_id: key3
+  qualification_id: key5
 }).superRefine(bounded(SIMULATION_RUNNER_LIMITS.control_bytes)).meta(metadata5("SimulationChildQualificationRequest"));
-var SimulationChildQualificationReceiptSchema = z86.strictObject({
-  operation: z86.literal("qualify"),
-  status: z86.enum(["qualified", "refused"]),
-  parent_event_id: key3,
-  parent_run_id: key3,
-  qualification_id: key3,
-  invocation_event_id: key3.nullable(),
-  child_runtime_run_id: key3,
-  original_child_run_id: key3.nullable(),
+var SimulationChildQualificationReceiptSchema = z88.strictObject({
+  operation: z88.literal("qualify"),
+  status: z88.enum(["qualified", "refused"]),
+  parent_event_id: key5,
+  parent_run_id: key5,
+  qualification_id: key5,
+  invocation_event_id: key5.nullable(),
+  child_runtime_run_id: key5,
+  original_child_run_id: key5.nullable(),
   // Preserve UUID wire identity without requiring uuid support in generated Rust.
-  logical_handler: z86.literal("simulation-seed-slice"),
-  provider_function_id: z86.string().regex(/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i).nullable(),
-  environment_id: key3,
-  environment: z86.literal("production"),
+  logical_handler: z88.literal("simulation-seed-slice"),
+  provider_function_id: z88.string().regex(/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i).nullable(),
+  environment_id: key5,
+  environment: z88.literal("production"),
   worker_commit: commit,
   fingerprint_digest: digest3,
   observed_at: timestamp,
   association_digest: digest3.nullable(),
-  errors: z86.array(error).max(20)
+  errors: z88.array(error).max(20)
 }).superRefine((v, ctx) => {
   if (v.status === "qualified" && (!v.invocation_event_id || !v.original_child_run_id || !v.provider_function_id || !v.association_digest || v.original_child_run_id !== v.child_runtime_run_id || v.errors.length)) issue2(ctx, "qualified requires actual unambiguous original child association");
   if (v.status === "refused" && !v.errors.length) issue2(ctx, "refused qualification requires explicit diagnostic");
   bounded(SIMULATION_RUNNER_LIMITS.control_bytes)(v, ctx);
 }).meta(metadata5("SimulationChildQualificationReceipt"));
-var SimulationPreparationReceiptSchema = z86.strictObject({
-  operation: z86.literal("prepare"),
-  status: z86.enum(["prepared", "refused", "failed"]),
+var SimulationPreparationReceiptSchema = z88.strictObject({
+  operation: z88.literal("prepare"),
+  status: z88.enum(["prepared", "refused", "failed"]),
   identity: serverIdentity,
   provenance: SimulationVerifiedProvenanceSchema.nullable(),
   child_qualification: SimulationChildQualificationReceiptSchema.nullable(),
   fingerprint: SimulationExecutionFingerprintSchema,
   prepared_at: timestamp,
   expires_at: timestamp,
-  config_read_authorized: z86.boolean(),
-  lanes: z86.array(lanePlan).length(2),
-  measurements: z86.array(measurement).length(2),
-  prior_lanes: z86.array(drain).min(1).max(20),
+  config_read_authorized: z88.boolean(),
+  lanes: z88.array(lanePlan).length(2),
+  measurements: z88.array(measurement).length(2),
+  prior_lanes: z88.array(drain).min(1).max(20),
   budget,
-  pending_reset_entries: z86.array(key3).max(20),
-  applied_reset_entries: z86.array(key3).max(20),
-  resources: z86.array(z86.strictObject({ resource, expected: inventory.nullable(), unresolved_reason: key3.nullable() })).min(RESOURCE_COUNT).max(RECEIPT_RESOURCE_COUNT),
-  errors: z86.array(error).max(20)
+  pending_reset_entries: z88.array(key5).max(20),
+  applied_reset_entries: z88.array(key5).max(20),
+  resources: z88.array(z88.strictObject({ resource, expected: inventory.nullable(), unresolved_reason: key5.nullable() })).min(RESOURCE_COUNT).max(RECEIPT_RESOURCE_COUNT),
+  errors: z88.array(error).max(20)
 }).superRefine((v, ctx) => {
   if (v.prepared_at >= v.expires_at) issue2(ctx, "preparation expiry must follow execution");
   if (v.identity.app_commit !== v.fingerprint.app_commit || v.identity.worker_commit !== v.fingerprint.worker_commit) {
@@ -27069,41 +27429,41 @@ var SimulationPreparationReceiptSchema = z86.strictObject({
   if (v.status !== "prepared" && !v.errors.length) issue2(ctx, "refusal/failure requires explicit diagnostic");
   bounded(SIMULATION_RUNNER_LIMITS.control_bytes)(v, ctx);
 }).meta(metadata5("SimulationPreparationReceipt"));
-var sliceIdentity = z86.strictObject({ lane, index: count5.max(511), child_run_id: key3 });
-var SimulationSliceRequestSchema = z86.strictObject({
-  operation: z86.literal("execute_slice"),
+var sliceIdentity = z88.strictObject({ lane, index: count6.max(511), child_run_id: key5 });
+var SimulationSliceRequestSchema = z88.strictObject({
+  operation: z88.literal("execute_slice"),
   admission: SimulationExecutionAdmissionSchema,
-  parent_event_id: key3,
-  parent_run_id: key3,
-  requested_by: key3,
+  parent_event_id: key5,
+  parent_run_id: key5,
+  requested_by: key5,
   fingerprint: SimulationExecutionFingerprintSchema,
   lane,
-  index: count5.max(511),
-  expected: count5.positive().max(500),
+  index: count6.max(511),
+  expected: count6.positive().max(500),
   expected_inventory_digest: digest3
 }).superRefine((v, ctx) => {
   if (v.lane === "billing" && v.expected > 25) issue2(ctx, "billing slice exceeds 25 one-event deliveries");
   bounded(SIMULATION_RUNNER_LIMITS.control_bytes)(v, ctx);
   if (v.parent_event_id !== v.admission.original_event_id || v.parent_run_id !== v.admission.original_run_id) issue2(ctx, "slice must bind original admitted coordinator");
 }).meta(metadata5("SimulationSliceRequest"));
-var SimulationChildControlRequestSchema = z86.union([SimulationChildQualificationRequestSchema, SimulationSliceRequestSchema]).meta(metadata5("SimulationChildControlRequest"));
-var SimulationSliceReceiptSchema = z86.strictObject({
-  parent_event_id: key3,
-  parent_run_id: key3,
+var SimulationChildControlRequestSchema = z88.union([SimulationChildQualificationRequestSchema, SimulationSliceRequestSchema]).meta(metadata5("SimulationChildControlRequest"));
+var SimulationSliceReceiptSchema = z88.strictObject({
+  parent_event_id: key5,
+  parent_run_id: key5,
   ...sliceIdentity.shape,
-  status: z86.enum(["complete", "failed", "canceled", "skipped", "running", "unknown"]),
+  status: z88.enum(["complete", "failed", "canceled", "skipped", "running", "unknown"]),
   fingerprint: SimulationExecutionFingerprintSchema,
   worker_commit: commit,
   expected_inventory_digest: digest3,
-  expected: count5.positive().max(500),
-  accepted: count5.nullable(),
-  rejected: count5.nullable(),
-  duplicate: count5.nullable(),
-  elapsed_ms: count5.max(6e5),
-  door_request_ids: z86.array(key3).max(500),
-  door_receipt_ids: z86.array(key3).max(500),
+  expected: count6.positive().max(500),
+  accepted: count6.nullable(),
+  rejected: count6.nullable(),
+  duplicate: count6.nullable(),
+  elapsed_ms: count6.max(6e5),
+  door_request_ids: z88.array(key5).max(500),
+  door_receipt_ids: z88.array(key5).max(500),
   readback: inventory.nullable(),
-  errors: z86.array(error).max(20)
+  errors: z88.array(error).max(20)
 }).superRefine((v, ctx) => {
   if (v.worker_commit !== v.fingerprint.worker_commit) issue2(ctx, "stale worker fingerprint");
   if (v.lane === "billing" && v.expected > 25) issue2(ctx, "billing slice exceeds 25 one-event deliveries");
@@ -27113,31 +27473,31 @@ var SimulationSliceReceiptSchema = z86.strictObject({
   if (["failed", "canceled", "skipped", "unknown"].includes(v.status) && !v.errors.length) issue2(ctx, "non-success slice requires explicit diagnostic");
   bounded(SIMULATION_RUNNER_LIMITS.control_bytes)(v, ctx);
 }).meta(metadata5("SimulationSliceReceipt"));
-var sliceSummary = z86.strictObject({
+var sliceSummary = z88.strictObject({
   ...sliceIdentity.shape,
   status: SimulationSliceReceiptSchema.shape.status,
-  expected: count5.positive().max(500),
-  acknowledged: count5.nullable(),
+  expected: count6.positive().max(500),
+  acknowledged: count6.nullable(),
   receipt_digest: digest3
 });
-var footprintResource = z86.strictObject({
+var footprintResource = z88.strictObject({
   resource,
-  physical_count: count5,
-  logical_count: count5,
-  expected_logical_count: count5,
+  physical_count: count6,
+  logical_count: count6,
+  expected_logical_count: count6,
   expected_key_digest: digest3,
   observed_key_digest: digest3,
   expected_payload_digest: digest3,
   observed_payload_digest: digest3,
-  every_measure_zero: z86.boolean().nullable(),
-  complete_read: z86.literal(true)
+  every_measure_zero: z88.boolean().nullable(),
+  complete_read: z88.literal(true)
 });
-var footprint = z86.strictObject({
-  status: z86.enum(["empty", "exact_probes"]),
+var footprint = z88.strictObject({
+  status: z88.enum(["empty", "exact_probes"]),
   observed_at: timestamp,
   allowlist_digest: digest3,
-  probe_runs: z86.array(SimulationProbeReceiptSchema).max(20),
-  resources: z86.array(footprintResource).min(RESOURCE_COUNT).max(RECEIPT_RESOURCE_COUNT)
+  probe_runs: z88.array(SimulationProbeReceiptSchema).max(20),
+  resources: z88.array(footprintResource).min(RESOURCE_COUNT).max(RECEIPT_RESOURCE_COUNT)
 }).superRefine((v, ctx) => {
   if (!exactReceiptResources(v.resources)) issue2(ctx, "footprint must cover the exact resource set");
   if (new Set(v.probe_runs.map((x) => x.probe_run_id)).size !== v.probe_runs.length) issue2(ctx, "duplicate probe identity");
@@ -27157,15 +27517,15 @@ var footprint = z86.strictObject({
     }
   }
 });
-var reconciliation = z86.strictObject({
+var reconciliation = z88.strictObject({
   resource,
-  disposition: z86.enum(["active", "deprecated_footprint_only"]),
-  deprecation_authority: key3.nullable(),
-  count_basis: z86.enum(["logical_replacing", "physical_append", "logical_grouped"]),
-  physical_count: count5,
+  disposition: z88.enum(["active", "deprecated_footprint_only"]),
+  deprecation_authority: key5.nullable(),
+  count_basis: z88.enum(["logical_replacing", "physical_append", "logical_grouped"]),
+  physical_count: count6,
   observed: inventory,
   expected: inventory.nullable(),
-  status: z86.enum(["matched", "footprint_recorded", "unresolved"])
+  status: z88.enum(["matched", "footprint_recorded", "unresolved"])
 }).superRefine((v, ctx) => {
   if (v.disposition === "deprecated_footprint_only") {
     if (!v.deprecation_authority || v.expected !== null || v.status === "matched") issue2(ctx, "deprecated footprint requires authority, no semantic qualification");
@@ -27174,38 +27534,38 @@ var reconciliation = z86.strictObject({
   }
 });
 var replayEvidence = {
-  event_id: key3,
-  run_id: key3,
-  status: z86.enum(["complete", "unchanged", "running", "failed", "unknown"]),
-  generation_id: key3.nullable(),
-  source_interval: interval2,
+  event_id: key5,
+  run_id: key5,
+  status: z88.enum(["complete", "unchanged", "running", "failed", "unknown"]),
+  generation_id: key5.nullable(),
+  source_interval: interval3,
   source_inventory_digest: digest3,
-  output_count: count5.nullable(),
+  output_count: count6.nullable(),
   output_digest: digest3.nullable(),
-  oracle_matched: z86.boolean(),
-  served_matched: z86.boolean(),
-  provider_diagnostic: z86.enum(["matched", "skipped_not_connected", "error"])
+  oracle_matched: z88.boolean(),
+  served_matched: z88.boolean(),
+  provider_diagnostic: z88.enum(["matched", "skipped_not_connected", "error"])
 };
-var replay = z86.discriminatedUnion("policy", [
-  z86.strictObject({
+var replay = z88.discriminatedUnion("policy", [
+  z88.strictObject({
     ...replayEvidence,
-    policy: z86.literal("mrr-v1-subscription-state"),
-    manifest_last_verified: z86.boolean()
+    policy: z88.literal("mrr-v1-subscription-state"),
+    manifest_last_verified: z88.boolean()
   }),
-  z86.strictObject({
+  z88.strictObject({
     ...replayEvidence,
-    policy: z86.literal("mrr-movement-classification-v2"),
+    policy: z88.literal("mrr-movement-classification-v2"),
     // The producer verifies a stable active policy/calendar/mirror identity and
     // derives the required frontier from the simulation dataset watermark.
-    active_series_verified: z86.boolean(),
-    complete_through: z86.iso.date().nullable(),
-    required_complete_through: z86.iso.date()
+    active_series_verified: z88.boolean(),
+    complete_through: z88.iso.date().nullable(),
+    required_complete_through: z88.iso.date()
   })
 ]);
-var SimulationRunReceiptSchema = z86.strictObject({
-  operation: z86.literal("execute"),
-  status: z86.enum(["queued", "running", "complete", "refused", "failed", "canceled", "skipped", "expired", "timed_out", "unknown"]),
-  phase: z86.enum(["admission", "setup", "slices", "source_reconciliation", "replay", "qualification"]),
+var SimulationRunReceiptSchema = z88.strictObject({
+  operation: z88.literal("execute"),
+  status: z88.enum(["queued", "running", "complete", "refused", "failed", "canceled", "skipped", "expired", "timed_out", "unknown"]),
+  phase: z88.enum(["admission", "setup", "slices", "source_reconciliation", "replay", "qualification"]),
   identity: serverIdentity,
   provenance: SimulationVerifiedProvenanceSchema.nullable(),
   admission: SimulationExecutionAdmissionSchema.nullable(),
@@ -27214,24 +27574,24 @@ var SimulationRunReceiptSchema = z86.strictObject({
   prepared_inventory_digest: digest3,
   started_at: timestamp,
   deadline_at: timestamp,
-  preparation_event_id: key3,
+  preparation_event_id: key5,
   requested_reset: resetIdentity,
   completed_at: timestamp.nullable(),
   expires_at: timestamp,
   reset_zero: SimulationTerminalZeroReceiptSchema.nullable(),
   admitted_footprint: footprint.nullable(),
-  setup_receipt: z86.strictObject({
-    config_version: key3,
-    staged_receipt_id: key3,
-    launch_receipt_id: key3,
-    readback_receipt_id: key3,
+  setup_receipt: z88.strictObject({
+    config_version: key5,
+    staged_receipt_id: key5,
+    launch_receipt_id: key5,
+    readback_receipt_id: key5,
     price_inventory_digest: digest3
   }).nullable(),
-  planned_lanes: z86.array(lanePlan).length(2),
-  slices: z86.array(sliceSummary).max(512),
-  resources: z86.array(reconciliation).max(RECEIPT_RESOURCE_COUNT),
+  planned_lanes: z88.array(lanePlan).length(2),
+  slices: z88.array(sliceSummary).max(512),
+  resources: z88.array(reconciliation).max(RECEIPT_RESOURCE_COUNT),
   replay: replay.nullable(),
-  errors: z86.array(error).max(20)
+  errors: z88.array(error).max(20)
 }).superRefine((v, ctx) => {
   if (!["refused", "failed"].includes(v.status) && (!v.provenance || !v.admission)) issue2(ctx, "execution requires verified provenance and original admission");
   if (v.provenance && v.provenance.collector.workflow_commit !== v.fingerprint.app_commit) issue2(ctx, "run provenance must bind deployed source");
@@ -27290,15 +27650,15 @@ function simulationRunChildrenMatch(runInput, childInputs) {
 }
 
 // scaffold/src/analytics/models/optimization-proposals.ts
-import { z as z87 } from "zod";
+import { z as z89 } from "zod";
 var { Unrestricted: Unrestricted45, Financial: Financial8 } = DataClassification;
 var { Persisted: Persisted26, Transient: Transient34 } = SchemaPersistence;
 var { Internal: Internal31 } = SchemaExposure;
 var transient17 = (id14) => ({ id: id14, "x-revturbine-schema-persistence": Transient34, "x-revturbine-schema-exposure": Internal31 });
 var OPERATIONS_FACETS2 = schemaFacets(SchemaContext.CustomerOperations, { sdkInput: false });
 var persisted13 = (id14) => ({ id: id14, "x-revturbine-schema-persistence": Persisted26, "x-revturbine-schema-exposure": Internal31, ...OPERATIONS_FACETS2 });
-var DigestField2 = z87.string().regex(/^[a-f0-9]{64}$/);
-var OptimizationNoActionReasonSchema = z87.enum([
+var DigestField2 = z89.string().regex(/^[a-f0-9]{64}$/);
+var OptimizationNoActionReasonSchema = z89.enum([
   "no_intervention",
   "insufficient_evidence",
   "insufficient_power",
@@ -27308,137 +27668,137 @@ var OptimizationNoActionReasonSchema = z87.enum([
   "below_threshold",
   "learned_negative"
 ]).meta(transient17("OptimizationNoActionReason"));
-var OptimizationNoActionSchema = z87.object({
+var OptimizationNoActionSchema = z89.object({
   reason: OptimizationNoActionReasonSchema.meta(Unrestricted45),
-  detail: z87.string().min(1).max(1e3).meta(Unrestricted45),
+  detail: z89.string().min(1).max(1e3).meta(Unrestricted45),
   /** Evidence or learning record ids that grounded the decision. */
-  evidence_refs: z87.array(z87.string().min(1)).default([]).meta(Unrestricted45)
+  evidence_refs: z89.array(z89.string().min(1)).default([]).meta(Unrestricted45)
 }).meta(transient17("OptimizationNoAction"));
-var PortfolioDeferralReasonSchema = z87.enum(["conflict", "traffic", "budget", "concurrency", "customer_burden", "negative_expected_value"]).meta(transient17("PortfolioDeferralReason"));
-var PortfolioOpportunitySchema = z87.object({
-  opportunity_id: z87.string().min(1).meta(Unrestricted45),
-  priority: z87.number().min(0).max(1).meta(Unrestricted45),
-  expected_net_value_minor: z87.number().int().meta(Financial8),
-  traffic_units: z87.number().int().min(0).meta(Unrestricted45),
-  experiment_cost_minor: z87.number().int().min(0).meta(Financial8),
-  conflict_keys: z87.array(z87.string().min(1)).meta(Unrestricted45),
-  customer_burden: z87.number().min(0).default(1).meta(Unrestricted45)
+var PortfolioDeferralReasonSchema = z89.enum(["conflict", "traffic", "budget", "concurrency", "customer_burden", "negative_expected_value"]).meta(transient17("PortfolioDeferralReason"));
+var PortfolioOpportunitySchema = z89.object({
+  opportunity_id: z89.string().min(1).meta(Unrestricted45),
+  priority: z89.number().min(0).max(1).meta(Unrestricted45),
+  expected_net_value_minor: z89.number().int().meta(Financial8),
+  traffic_units: z89.number().int().min(0).meta(Unrestricted45),
+  experiment_cost_minor: z89.number().int().min(0).meta(Financial8),
+  conflict_keys: z89.array(z89.string().min(1)).meta(Unrestricted45),
+  customer_burden: z89.number().min(0).default(1).meta(Unrestricted45)
 }).meta(transient17("PortfolioOpportunity"));
-var PortfolioCapacitySchema = z87.object({
-  traffic_units: z87.number().int().min(0).meta(Unrestricted45),
-  max_concurrent_experiments: z87.number().int().min(0).meta(Unrestricted45),
-  budget_minor: z87.number().int().min(0).meta(Financial8),
-  customer_burden_limit: z87.number().min(0).optional().meta(Unrestricted45)
+var PortfolioCapacitySchema = z89.object({
+  traffic_units: z89.number().int().min(0).meta(Unrestricted45),
+  max_concurrent_experiments: z89.number().int().min(0).meta(Unrestricted45),
+  budget_minor: z89.number().int().min(0).meta(Financial8),
+  customer_burden_limit: z89.number().min(0).optional().meta(Unrestricted45)
 }).meta(transient17("PortfolioCapacity"));
-var PortfolioScheduleSchema = z87.object({
-  outcome: z87.enum(["scheduled", "no_action"]).meta(Unrestricted45),
-  scheduled: z87.array(z87.string().min(1)).meta(Unrestricted45),
-  deferred: z87.array(z87.object({ opportunity_id: z87.string().min(1), reason: PortfolioDeferralReasonSchema })).meta(Unrestricted45),
+var PortfolioScheduleSchema = z89.object({
+  outcome: z89.enum(["scheduled", "no_action"]).meta(Unrestricted45),
+  scheduled: z89.array(z89.string().min(1)).meta(Unrestricted45),
+  deferred: z89.array(z89.object({ opportunity_id: z89.string().min(1), reason: PortfolioDeferralReasonSchema })).meta(Unrestricted45),
   no_action: OptimizationNoActionSchema.optional().meta(Unrestricted45)
 }).meta(transient17("PortfolioSchedule"));
-var PolicyChangeEntrySchema = z87.object({
-  resource_type: z87.string().min(1).max(100).meta(Unrestricted45),
-  handle: z87.string().min(1).max(200).meta(Unrestricted45),
-  action: z87.enum(["create", "update", "delete"]).meta(Unrestricted45),
+var PolicyChangeEntrySchema = z89.object({
+  resource_type: z89.string().min(1).max(100).meta(Unrestricted45),
+  handle: z89.string().min(1).max(200).meta(Unrestricted45),
+  action: z89.enum(["create", "update", "delete"]).meta(Unrestricted45),
   /** Proposed field values (create/update); omitted for delete. */
-  fields: z87.record(z87.string(), z87.json()).optional().meta(Unrestricted45)
+  fields: z89.record(z89.string(), z89.json()).optional().meta(Unrestricted45)
 }).meta(transient17("PolicyChangeEntry"));
-var InterventionCostModelSchema = z87.discriminatedUnion("kind", [
-  z87.object({ kind: z87.literal("fixed"), minor_per_treated_unit: z87.number().int().min(0) }),
+var InterventionCostModelSchema = z89.discriminatedUnion("kind", [
+  z89.object({ kind: z89.literal("fixed"), minor_per_treated_unit: z89.number().int().min(0) }),
   /** Share of conversion value given up (e.g. discount × expected conversion). */
-  z87.object({ kind: z87.literal("share_of_value"), share: z87.number().min(0).max(1) })
+  z89.object({ kind: z89.literal("share_of_value"), share: z89.number().min(0).max(1) })
 ]).meta(transient17("InterventionCostModel"));
-var InterventionTemplateSchema = z87.object({
-  intervention_key: z87.string().regex(/^[a-z][a-z0-9_]*$/).meta(Unrestricted45),
-  family: z87.string().regex(/^[a-z][a-z0-9_]*$/).meta(Unrestricted45),
-  resource_type: z87.string().min(1).max(100).meta(Unrestricted45),
-  metrics: z87.array(AnalyticsSemanticIdSchema).min(1).meta(Unrestricted45),
-  prior_lift: z87.number().min(-1).max(1).meta(Unrestricted45),
+var InterventionTemplateSchema = z89.object({
+  intervention_key: z89.string().regex(/^[a-z][a-z0-9_]*$/).meta(Unrestricted45),
+  family: z89.string().regex(/^[a-z][a-z0-9_]*$/).meta(Unrestricted45),
+  resource_type: z89.string().min(1).max(100).meta(Unrestricted45),
+  metrics: z89.array(AnalyticsSemanticIdSchema).min(1).meta(Unrestricted45),
+  prior_lift: z89.number().min(-1).max(1).meta(Unrestricted45),
   cost_model: InterventionCostModelSchema.meta(Unrestricted45),
   /** Field values applied to the targeted handle as one `update` entry. */
-  fields: z87.record(z87.string(), z87.json()).meta(Unrestricted45),
+  fields: z89.record(z89.string(), z89.json()).meta(Unrestricted45),
   /** Change classes for governance (pricing changes need high-trust approval). */
-  change_classes: z87.array(z87.enum(["pricing", "entitlement", "messaging", "presentation"])).min(1).meta(Unrestricted45)
+  change_classes: z89.array(z89.enum(["pricing", "entitlement", "messaging", "presentation"])).min(1).meta(Unrestricted45)
 }).meta(transient17("InterventionTemplate"));
-var OptimizerDefinitionSchema = z87.object({
-  optimizer_id: z87.string().min(1).max(100).meta(Unrestricted45),
-  version: z87.number().int().min(1).meta(Unrestricted45),
+var OptimizerDefinitionSchema = z89.object({
+  optimizer_id: z89.string().min(1).max(100).meta(Unrestricted45),
+  version: z89.number().int().min(1).meta(Unrestricted45),
   parent_digest: DigestField2.optional().meta(Unrestricted45),
-  params: z87.object({
-    learning_weight: z87.number().min(0).max(1),
-    exploration_weight: z87.number().min(0).max(1),
-    forecast_shrinkage: z87.number().min(0).max(1),
-    min_expected_net_minor: z87.number().min(0),
-    prior_pessimism: z87.number().min(0).max(5)
+  params: z89.object({
+    learning_weight: z89.number().min(0).max(1),
+    exploration_weight: z89.number().min(0).max(1),
+    forecast_shrinkage: z89.number().min(0).max(1),
+    min_expected_net_minor: z89.number().min(0),
+    prior_pessimism: z89.number().min(0).max(5)
   }).strict().meta(Unrestricted45),
-  tools: z87.array(z87.string().min(1).max(100)).meta(Unrestricted45),
-  created_by: z87.string().min(1).max(200).meta(Unrestricted45)
+  tools: z89.array(z89.string().min(1).max(100)).meta(Unrestricted45),
+  created_by: z89.string().min(1).max(200).meta(Unrestricted45)
 }).strict().meta(persisted13("OptimizerDefinition"));
-var PolicyProposalSchema = z87.object({
-  proposal_id: z87.string().min(1).meta(Unrestricted45),
-  tenant_id: z87.string().min(1).meta(Unrestricted45),
-  opportunity_id: z87.string().min(1).meta(Unrestricted45),
+var PolicyProposalSchema = z89.object({
+  proposal_id: z89.string().min(1).meta(Unrestricted45),
+  tenant_id: z89.string().min(1).meta(Unrestricted45),
+  opportunity_id: z89.string().min(1).meta(Unrestricted45),
   /** The PlaybookVersion and frozen bundle the changes are relative to. */
-  base_playbook_version_id: z87.string().min(1).meta(Unrestricted45),
+  base_playbook_version_id: z89.string().min(1).meta(Unrestricted45),
   base_bundle_sha256: DigestField2.meta(Unrestricted45),
-  target_handle: z87.string().min(1).max(200).meta(Unrestricted45),
-  intervention_key: z87.string().regex(/^[a-z][a-z0-9_]*$/).meta(Unrestricted45),
-  changes: z87.array(PolicyChangeEntrySchema).min(1).meta(Unrestricted45),
-  hypothesis: z87.string().min(1).max(2e3).meta(Unrestricted45),
-  forecast: z87.object({
+  target_handle: z89.string().min(1).max(200).meta(Unrestricted45),
+  intervention_key: z89.string().regex(/^[a-z][a-z0-9_]*$/).meta(Unrestricted45),
+  changes: z89.array(PolicyChangeEntrySchema).min(1).meta(Unrestricted45),
+  hypothesis: z89.string().min(1).max(2e3).meta(Unrestricted45),
+  forecast: z89.object({
     metric: AnalyticsSemanticIdSchema,
-    expected_relative_lift: z87.number(),
+    expected_relative_lift: z89.number(),
     /** Always a hypothesis; agents cannot author measured effects. */
-    basis: z87.literal("hypothesis")
+    basis: z89.literal("hypothesis")
   }).meta(Unrestricted45),
-  evidence_refs: z87.array(z87.string().min(1)).min(1).meta(Unrestricted45),
-  learning_refs: z87.array(z87.string().min(1)).meta(Unrestricted45),
-  generator: z87.object({
-    kind: z87.enum(["deterministic", "agent"]),
-    optimizer_id: z87.string().min(1),
-    optimizer_version: z87.number().int().min(1),
-    seed: z87.string().min(1).optional()
+  evidence_refs: z89.array(z89.string().min(1)).min(1).meta(Unrestricted45),
+  learning_refs: z89.array(z89.string().min(1)).meta(Unrestricted45),
+  generator: z89.object({
+    kind: z89.enum(["deterministic", "agent"]),
+    optimizer_id: z89.string().min(1),
+    optimizer_version: z89.number().int().min(1),
+    seed: z89.string().min(1).optional()
   }).meta(Unrestricted45),
-  conflict_keys: z87.array(z87.string().min(1)).meta(Unrestricted45),
-  expected_cost_per_treated_unit_minor: z87.number().int().min(0).meta(Financial8),
-  created_at: z87.string().datetime().meta(Unrestricted45)
+  conflict_keys: z89.array(z89.string().min(1)).meta(Unrestricted45),
+  expected_cost_per_treated_unit_minor: z89.number().int().min(0).meta(Financial8),
+  created_at: z89.string().datetime().meta(Unrestricted45)
 }).meta(persisted13("PolicyProposal"));
-var ProposalOutcomeSchema = z87.discriminatedUnion("outcome", [
-  z87.object({ outcome: z87.literal("proposal"), proposal: PolicyProposalSchema }),
-  z87.object({ outcome: z87.literal("no_action"), no_action: OptimizationNoActionSchema })
+var ProposalOutcomeSchema = z89.discriminatedUnion("outcome", [
+  z89.object({ outcome: z89.literal("proposal"), proposal: PolicyProposalSchema }),
+  z89.object({ outcome: z89.literal("no_action"), no_action: OptimizationNoActionSchema })
 ]).meta(transient17("ProposalOutcome"));
-var LearningPolaritySchema = z87.enum(["positive", "negative", "null", "inconclusive", "contradictory", "invalid"]).meta(transient17("LearningPolarity"));
-var LearningRecordSchema = z87.object({
-  learning_id: z87.string().min(1).meta(Unrestricted45),
-  tenant_id: z87.string().min(1).meta(Unrestricted45),
-  evaluation_receipt_id: z87.string().min(1).meta(Unrestricted45),
-  experiment_handle: z87.string().min(1).meta(Unrestricted45),
-  intervention: z87.object({
-    intervention_key: z87.string().min(1),
-    family: z87.string().min(1),
-    target_handle: z87.string().min(1)
+var LearningPolaritySchema = z89.enum(["positive", "negative", "null", "inconclusive", "contradictory", "invalid"]).meta(transient17("LearningPolarity"));
+var LearningRecordSchema = z89.object({
+  learning_id: z89.string().min(1).meta(Unrestricted45),
+  tenant_id: z89.string().min(1).meta(Unrestricted45),
+  evaluation_receipt_id: z89.string().min(1).meta(Unrestricted45),
+  experiment_handle: z89.string().min(1).meta(Unrestricted45),
+  intervention: z89.object({
+    intervention_key: z89.string().min(1),
+    family: z89.string().min(1),
+    target_handle: z89.string().min(1)
   }).meta(Unrestricted45),
   polarity: LearningPolaritySchema.meta(Unrestricted45),
-  effect: z87.object({ estimate: z87.number(), ci_low: z87.number(), ci_high: z87.number(), p_value: z87.number().min(0).max(1) }).optional().meta(Unrestricted45),
-  net_contribution_minor: z87.number().optional().meta(Financial8),
-  treated_units: z87.number().int().min(0).meta(Unrestricted45),
-  population_scope: z87.string().min(1).max(200).meta(Unrestricted45),
-  transfer_policy: z87.enum(["tenant_only", "consented_aggregate"]).default("tenant_only").meta(Unrestricted45),
-  contradicts: z87.array(z87.string().min(1)).meta(Unrestricted45),
-  recorded_at: z87.string().datetime().meta(Unrestricted45),
-  expires_at: z87.string().datetime().meta(Unrestricted45)
+  effect: z89.object({ estimate: z89.number(), ci_low: z89.number(), ci_high: z89.number(), p_value: z89.number().min(0).max(1) }).optional().meta(Unrestricted45),
+  net_contribution_minor: z89.number().optional().meta(Financial8),
+  treated_units: z89.number().int().min(0).meta(Unrestricted45),
+  population_scope: z89.string().min(1).max(200).meta(Unrestricted45),
+  transfer_policy: z89.enum(["tenant_only", "consented_aggregate"]).default("tenant_only").meta(Unrestricted45),
+  contradicts: z89.array(z89.string().min(1)).meta(Unrestricted45),
+  recorded_at: z89.string().datetime().meta(Unrestricted45),
+  expires_at: z89.string().datetime().meta(Unrestricted45)
 }).meta(persisted13("LearningRecord"));
 
 // scaffold/src/analytics/models/evidence-schema.ts
-import { z as z89 } from "zod";
+import { z as z91 } from "zod";
 
 // scaffold/src/events/models/ingestion-receipts.ts
-import { z as z88 } from "zod";
+import { z as z90 } from "zod";
 var { Unrestricted: Unrestricted46 } = DataClassification;
 var { Transient: Transient35 } = SchemaPersistence;
 var { Internal: Internal32 } = SchemaExposure;
 var transient18 = (id14) => ({ id: id14, "x-revturbine-schema-persistence": Transient35, "x-revturbine-schema-exposure": Internal32 });
-var EventRejectionReasonSchema = z88.enum([
+var EventRejectionReasonSchema = z90.enum([
   "invalid_timestamp",
   "future_timestamp",
   "outcome_requires_metric_and_value",
@@ -27446,15 +27806,15 @@ var EventRejectionReasonSchema = z88.enum([
   "experiment_event_requires_variant",
   "conflicting_duplicate"
 ]).meta(transient18("EventRejectionReason"));
-var SourceWatermarkSchema = z88.object({
-  source_id: z88.string().min(1).max(100).meta(Unrestricted46),
-  observed_through: z88.string().datetime().meta(Unrestricted46),
-  completeness: z88.number().min(0).max(1).default(1).meta(Unrestricted46)
+var SourceWatermarkSchema = z90.object({
+  source_id: z90.string().min(1).max(100).meta(Unrestricted46),
+  observed_through: z90.string().datetime().meta(Unrestricted46),
+  completeness: z90.number().min(0).max(1).default(1).meta(Unrestricted46)
 }).meta(transient18("SourceWatermark"));
-var EventIngestReceiptSchema = z88.object({
-  accepted: z88.array(z88.object({ event_id: z88.string().min(1), late: z88.boolean().default(false) })).meta(Unrestricted46),
-  rejected: z88.array(z88.object({ event_id: z88.string().min(1), reason: EventRejectionReasonSchema })).meta(Unrestricted46),
-  duplicates: z88.array(z88.object({ event_id: z88.string().min(1) })).meta(Unrestricted46),
+var EventIngestReceiptSchema = z90.object({
+  accepted: z90.array(z90.object({ event_id: z90.string().min(1), late: z90.boolean().default(false) })).meta(Unrestricted46),
+  rejected: z90.array(z90.object({ event_id: z90.string().min(1), reason: EventRejectionReasonSchema })).meta(Unrestricted46),
+  duplicates: z90.array(z90.object({ event_id: z90.string().min(1) })).meta(Unrestricted46),
   watermark: SourceWatermarkSchema.meta(Unrestricted46)
 }).meta(transient18("EventIngestReceipt"));
 
@@ -27462,25 +27822,25 @@ var EventIngestReceiptSchema = z88.object({
 var { Unrestricted: Unrestricted47 } = DataClassification;
 var { Persisted: Persisted27, Transient: Transient36 } = SchemaPersistence;
 var { Internal: Internal33 } = SchemaExposure;
-var EvidenceStateSchema = z89.enum(["measured", "estimated", "stale", "missing", "unavailable"]).meta({ id: "EvidenceState", "x-revturbine-schema-persistence": Transient36, "x-revturbine-schema-exposure": Internal33 });
+var EvidenceStateSchema = z91.enum(["measured", "estimated", "stale", "missing", "unavailable"]).meta({ id: "EvidenceState", "x-revturbine-schema-persistence": Transient36, "x-revturbine-schema-exposure": Internal33 });
 var USABLE_EVIDENCE_STATES = ["measured", "estimated"];
-var ResolvedEvidenceSchema = z89.object({
-  evidence_id: z89.string().min(1).meta(Unrestricted47),
-  tenant_id: z89.string().min(1).meta(Unrestricted47),
+var ResolvedEvidenceSchema = z91.object({
+  evidence_id: z91.string().min(1).meta(Unrestricted47),
+  tenant_id: z91.string().min(1).meta(Unrestricted47),
   metric: AnalyticsSemanticIdSchema.meta(Unrestricted47),
-  definition_version: z89.string().min(1).max(100).meta(Unrestricted47),
+  definition_version: z91.string().min(1).max(100).meta(Unrestricted47),
   state: EvidenceStateSchema.meta(Unrestricted47),
-  value: z89.number().optional().meta(Unrestricted47),
-  unit: z89.enum(["ratio", "minor_currency", "count"]).meta(Unrestricted47),
-  currency: z89.string().regex(/^[a-z]{3}$/).optional().meta(Unrestricted47),
-  sample_size: z89.number().int().min(0).optional().meta(Unrestricted47),
-  window: z89.object({ start: z89.string().datetime(), end: z89.string().datetime() }).meta(Unrestricted47),
+  value: z91.number().optional().meta(Unrestricted47),
+  unit: z91.enum(["ratio", "minor_currency", "count"]).meta(Unrestricted47),
+  currency: z91.string().regex(/^[a-z]{3}$/).optional().meta(Unrestricted47),
+  sample_size: z91.number().int().min(0).optional().meta(Unrestricted47),
+  window: z91.object({ start: z91.string().datetime(), end: z91.string().datetime() }).meta(Unrestricted47),
   watermark: SourceWatermarkSchema.meta(Unrestricted47),
-  identity_version: z89.string().min(1).max(100).meta(Unrestricted47),
+  identity_version: z91.string().min(1).max(100).meta(Unrestricted47),
   /** The producing domain; only Observation-produced evidence can ground discovery. */
-  producer: z89.string().min(1).max(100).meta(Unrestricted47),
+  producer: z91.string().min(1).max(100).meta(Unrestricted47),
   provenance: ProviderProvenanceSchema.optional().meta(Unrestricted47),
-  inputs_digest: z89.string().regex(/^[a-f0-9]{64}$/).meta(Unrestricted47)
+  inputs_digest: z91.string().regex(/^[a-f0-9]{64}$/).meta(Unrestricted47)
 }).superRefine((e, ctx) => {
   const usable = USABLE_EVIDENCE_STATES.includes(e.state);
   if (usable && (e.value === void 0 || !Number.isFinite(e.value))) ctx.addIssue({ code: "custom", path: ["value"], message: `${e.state} evidence requires a finite value` });
@@ -27489,116 +27849,116 @@ var ResolvedEvidenceSchema = z89.object({
 }).meta({ id: "ResolvedEvidence", "x-revturbine-schema-persistence": Persisted27, "x-revturbine-schema-exposure": Internal33, ...schemaFacets(SchemaContext.CustomerOperations, { sdkInput: false }) });
 
 // scaffold/src/changemgmt/models/governance-schema.ts
-import { z as z90 } from "zod";
+import { z as z92 } from "zod";
 var { Unrestricted: Unrestricted48, Financial: Financial9 } = DataClassification;
 var { Persisted: Persisted28, Transient: Transient37 } = SchemaPersistence;
 var { Internal: Internal34 } = SchemaExposure;
 var transient19 = (id14) => ({ id: id14, "x-revturbine-schema-persistence": Transient37, "x-revturbine-schema-exposure": Internal34 });
 var OPERATIONS_FACETS3 = schemaFacets(SchemaContext.CustomerOperations, { sdkInput: false });
 var persisted14 = (id14) => ({ id: id14, "x-revturbine-schema-persistence": Persisted28, "x-revturbine-schema-exposure": Internal34, ...OPERATIONS_FACETS3 });
-var DigestField3 = z90.string().regex(/^[a-f0-9]{64}$/);
-var ChangeClassSchema = z90.enum(["pricing", "entitlement", "messaging", "presentation"]).meta(transient19("ChangeClass"));
-var GovernedOperationSchema = z90.enum(["launch", "activate", "promote", "rollback"]).meta(transient19("GovernedOperation"));
-var ProposalValidationReceiptSchema = z90.object({
-  receipt_id: z90.string().min(1).meta(Unrestricted48),
-  tenant_id: z90.string().min(1).meta(Unrestricted48),
+var DigestField3 = z92.string().regex(/^[a-f0-9]{64}$/);
+var ChangeClassSchema = z92.enum(["pricing", "entitlement", "messaging", "presentation"]).meta(transient19("ChangeClass"));
+var GovernedOperationSchema = z92.enum(["launch", "activate", "promote", "rollback"]).meta(transient19("GovernedOperation"));
+var ProposalValidationReceiptSchema = z92.object({
+  receipt_id: z92.string().min(1).meta(Unrestricted48),
+  tenant_id: z92.string().min(1).meta(Unrestricted48),
   proposal_digest: DigestField3.meta(Unrestricted48),
-  base_playbook_version_id: z90.string().min(1).meta(Unrestricted48),
-  base_alias_revision: z90.number().int().min(1).meta(Unrestricted48),
-  policy_version: z90.string().min(1).max(100).meta(Unrestricted48),
-  checks: z90.array(z90.string().min(1).max(100)).meta(Unrestricted48),
-  change_classes: z90.array(ChangeClassSchema).meta(Unrestricted48),
-  requires_high_trust: z90.boolean().meta(Unrestricted48),
-  validated_at: z90.string().datetime().meta(Unrestricted48)
+  base_playbook_version_id: z92.string().min(1).meta(Unrestricted48),
+  base_alias_revision: z92.number().int().min(1).meta(Unrestricted48),
+  policy_version: z92.string().min(1).max(100).meta(Unrestricted48),
+  checks: z92.array(z92.string().min(1).max(100)).meta(Unrestricted48),
+  change_classes: z92.array(ChangeClassSchema).meta(Unrestricted48),
+  requires_high_trust: z92.boolean().meta(Unrestricted48),
+  validated_at: z92.string().datetime().meta(Unrestricted48)
 }).meta(persisted14("ProposalValidationReceipt"));
-var ApprovalGrantLimitsSchema = z90.object({
-  max_traffic_units: z90.number().int().min(0).meta(Unrestricted48),
-  max_minor_units: z90.number().int().min(0).meta(Financial9),
-  currency: z90.string().regex(/^[a-z]{3}$/).meta(Unrestricted48),
-  allowed_handles: z90.array(z90.string().min(1)).optional().meta(Unrestricted48)
+var ApprovalGrantLimitsSchema = z92.object({
+  max_traffic_units: z92.number().int().min(0).meta(Unrestricted48),
+  max_minor_units: z92.number().int().min(0).meta(Financial9),
+  currency: z92.string().regex(/^[a-z]{3}$/).meta(Unrestricted48),
+  allowed_handles: z92.array(z92.string().min(1)).optional().meta(Unrestricted48)
 }).meta(transient19("ApprovalGrantLimits"));
-var ApprovalGrantSchema = z90.object({
-  grant_id: z90.string().min(1).meta(Unrestricted48),
-  tenant_id: z90.string().min(1).meta(Unrestricted48),
-  approver_id: z90.string().min(1).meta(Unrestricted48),
+var ApprovalGrantSchema = z92.object({
+  grant_id: z92.string().min(1).meta(Unrestricted48),
+  tenant_id: z92.string().min(1).meta(Unrestricted48),
+  approver_id: z92.string().min(1).meta(Unrestricted48),
   operation: GovernedOperationSchema.meta(Unrestricted48),
-  target_id: z90.string().min(1).meta(Unrestricted48),
+  target_id: z92.string().min(1).meta(Unrestricted48),
   target_digest: DigestField3.meta(Unrestricted48),
-  experiment_handle: z90.string().min(1).optional().meta(Unrestricted48),
-  evaluation_receipt_id: z90.string().min(1).optional().meta(Unrestricted48),
-  expected_revision: z90.number().int().min(0).meta(Unrestricted48),
+  experiment_handle: z92.string().min(1).optional().meta(Unrestricted48),
+  evaluation_receipt_id: z92.string().min(1).optional().meta(Unrestricted48),
+  expected_revision: z92.number().int().min(0).meta(Unrestricted48),
   limits: ApprovalGrantLimitsSchema.meta(Unrestricted48),
-  policy_version: z90.string().min(1).max(100).meta(Unrestricted48),
-  issued_at: z90.string().datetime().meta(Unrestricted48),
-  expires_at: z90.string().datetime().meta(Unrestricted48),
-  nonce: z90.string().min(1).max(200).meta(Unrestricted48),
-  signature: z90.string().regex(/^[a-f0-9]{64,}$/).meta({ ...Unrestricted48, readOnly: true })
+  policy_version: z92.string().min(1).max(100).meta(Unrestricted48),
+  issued_at: z92.string().datetime().meta(Unrestricted48),
+  expires_at: z92.string().datetime().meta(Unrestricted48),
+  nonce: z92.string().min(1).max(200).meta(Unrestricted48),
+  signature: z92.string().regex(/^[a-f0-9]{64,}$/).meta({ ...Unrestricted48, readOnly: true })
 }).meta(persisted14("ApprovalGrant"));
-var ReleaseRefSchema = z90.object({
-  playbook_version_id: z90.string().min(1).meta(Unrestricted48),
+var ReleaseRefSchema = z92.object({
+  playbook_version_id: z92.string().min(1).meta(Unrestricted48),
   bundle_sha256: DigestField3.meta(Unrestricted48)
 }).meta(transient19("ReleaseRef"));
-var DefaultAliasSchema = z90.object({
-  alias_id: z90.string().min(1).default("default").meta(Unrestricted48),
+var DefaultAliasSchema = z92.object({
+  alias_id: z92.string().min(1).default("default").meta(Unrestricted48),
   release: ReleaseRefSchema.meta(Unrestricted48),
-  revision: z90.number().int().min(1).meta(Unrestricted48),
-  history: z90.array(ReleaseRefSchema).min(1).meta(Unrestricted48),
-  receipts: z90.array(z90.string().min(1)).meta(Unrestricted48),
-  last_grant_id: z90.string().min(1).optional().meta(Unrestricted48)
+  revision: z92.number().int().min(1).meta(Unrestricted48),
+  history: z92.array(ReleaseRefSchema).min(1).meta(Unrestricted48),
+  receipts: z92.array(z92.string().min(1)).meta(Unrestricted48),
+  last_grant_id: z92.string().min(1).optional().meta(Unrestricted48)
 }).meta(persisted14("DefaultAlias"));
-var PromotionReceiptSchema = z90.object({
-  receipt_id: z90.string().min(1).meta(Unrestricted48),
-  tenant_id: z90.string().min(1).meta(Unrestricted48),
-  alias_id: z90.string().min(1).meta(Unrestricted48),
+var PromotionReceiptSchema = z92.object({
+  receipt_id: z92.string().min(1).meta(Unrestricted48),
+  tenant_id: z92.string().min(1).meta(Unrestricted48),
+  alias_id: z92.string().min(1).meta(Unrestricted48),
   release: ReleaseRefSchema.meta(Unrestricted48),
   previous_release: ReleaseRefSchema.meta(Unrestricted48),
-  alias_revision: z90.number().int().min(1).meta(Unrestricted48),
-  grant_id: z90.string().min(1).meta(Unrestricted48),
-  evaluation_receipt_id: z90.string().min(1).meta(Unrestricted48),
-  promoted_at: z90.string().datetime().meta(Unrestricted48)
+  alias_revision: z92.number().int().min(1).meta(Unrestricted48),
+  grant_id: z92.string().min(1).meta(Unrestricted48),
+  evaluation_receipt_id: z92.string().min(1).meta(Unrestricted48),
+  promoted_at: z92.string().datetime().meta(Unrestricted48)
 }).meta(persisted14("PromotionReceipt"));
-var OutstandingEffectSchema = z90.object({
-  effect_id: z90.string().min(1).meta(Unrestricted48),
-  effect_kind: z90.enum(["message", "billing", "entitlement", "cache"]).meta(Unrestricted48),
-  reversible: z90.boolean().meta(Unrestricted48),
-  status: z90.enum(["stopped", "compensated", "compensation_pending", "irreversible"]).meta(Unrestricted48)
+var OutstandingEffectSchema = z92.object({
+  effect_id: z92.string().min(1).meta(Unrestricted48),
+  effect_kind: z92.enum(["message", "billing", "entitlement", "cache"]).meta(Unrestricted48),
+  reversible: z92.boolean().meta(Unrestricted48),
+  status: z92.enum(["stopped", "compensated", "compensation_pending", "irreversible"]).meta(Unrestricted48)
 }).meta(transient19("OutstandingEffect"));
-var RollbackReceiptSchema = z90.object({
-  receipt_id: z90.string().min(1).meta(Unrestricted48),
-  tenant_id: z90.string().min(1).meta(Unrestricted48),
-  alias_id: z90.string().min(1).meta(Unrestricted48),
+var RollbackReceiptSchema = z92.object({
+  receipt_id: z92.string().min(1).meta(Unrestricted48),
+  tenant_id: z92.string().min(1).meta(Unrestricted48),
+  alias_id: z92.string().min(1).meta(Unrestricted48),
   from_release: ReleaseRefSchema.meta(Unrestricted48),
   to_release: ReleaseRefSchema.meta(Unrestricted48),
-  alias_revision: z90.number().int().min(1).meta(Unrestricted48),
-  grant_id: z90.string().min(1).meta(Unrestricted48),
-  compensation_mode: z90.enum(["stop_future_only", "attempt_compensation", "manual_review"]).meta(Unrestricted48),
-  outstanding_effects: z90.array(OutstandingEffectSchema).meta(Unrestricted48),
-  rolled_back_at: z90.string().datetime().meta(Unrestricted48)
+  alias_revision: z92.number().int().min(1).meta(Unrestricted48),
+  grant_id: z92.string().min(1).meta(Unrestricted48),
+  compensation_mode: z92.enum(["stop_future_only", "attempt_compensation", "manual_review"]).meta(Unrestricted48),
+  outstanding_effects: z92.array(OutstandingEffectSchema).meta(Unrestricted48),
+  rolled_back_at: z92.string().datetime().meta(Unrestricted48)
 }).meta(persisted14("RollbackReceipt"));
 
 // scaffold/src/user/models/identity-lineage.ts
-import { z as z91 } from "zod";
+import { z as z93 } from "zod";
 var { Unrestricted: Unrestricted49 } = DataClassification;
 var { Persisted: Persisted29, Transient: Transient38 } = SchemaPersistence;
 var { Internal: Internal35 } = SchemaExposure;
-var IdentityMergeReasonSchema = z91.enum(["account_link", "verified_identity", "manual_review"]).meta({ id: "IdentityMergeReason", "x-revturbine-schema-persistence": Transient38, "x-revturbine-schema-exposure": Internal35 });
-var IdentityLineageSchema = z91.object({
-  tenant_id: z91.string().min(1).meta(Unrestricted49),
-  unit_id: z91.string().min(1).meta(Unrestricted49),
-  identity_version: z91.number().int().min(1).meta(Unrestricted49),
-  members: z91.array(z91.string().min(1)).min(1).meta(Unrestricted49),
-  merges: z91.array(z91.object({
-    absorbed: z91.array(z91.string().min(1)).min(1),
+var IdentityMergeReasonSchema = z93.enum(["account_link", "verified_identity", "manual_review"]).meta({ id: "IdentityMergeReason", "x-revturbine-schema-persistence": Transient38, "x-revturbine-schema-exposure": Internal35 });
+var IdentityLineageSchema = z93.object({
+  tenant_id: z93.string().min(1).meta(Unrestricted49),
+  unit_id: z93.string().min(1).meta(Unrestricted49),
+  identity_version: z93.number().int().min(1).meta(Unrestricted49),
+  members: z93.array(z93.string().min(1)).min(1).meta(Unrestricted49),
+  merges: z93.array(z93.object({
+    absorbed: z93.array(z93.string().min(1)).min(1),
     reason: IdentityMergeReasonSchema,
-    evidence_refs: z91.array(z91.string().min(1)),
-    merged_at: z91.string().datetime()
+    evidence_refs: z93.array(z93.string().min(1)),
+    merged_at: z93.string().datetime()
   })).meta(Unrestricted49)
 }).meta({ id: "IdentityLineage", "x-revturbine-schema-persistence": Persisted29, "x-revturbine-schema-exposure": Internal35, ...schemaFacets(SchemaContext.CustomerOperations, { sdkInput: false }) });
 
 // scaffold/src/core/auth/scoped-ingest-key-schema.ts
-import { z as z92 } from "zod";
+import { z as z94 } from "zod";
 
-// ../rl5-feedback-schema/node_modules/.pnpm/zod-openapi@5.4.6_zod@4.4.3/node_modules/zod-openapi/dist/components-DiNDbisK.mjs
+// ../rl5-signup-cohorts/node_modules/.pnpm/zod-openapi@5.4.6_zod@4.4.3/node_modules/zod-openapi/dist/components-DiNDbisK.mjs
 import { globalRegistry } from "zod/v4/core";
 import { globalRegistry as globalRegistry$1, object, registry, toJSONSchema as toJSONSchema$1 } from "zod/v4";
 var isAnyZodType = (schema) => typeof schema === "object" && schema !== null && "_zod" in schema;
@@ -27646,7 +28006,7 @@ var createHeaders = (headers2, registry$1, path) => {
   if (isAnyZodType(headers2)) {
     const zodObject = unwrapZodObject(headers2, "output", path);
     const headersObject = {};
-    for (const [key4, zodSchema] of Object.entries(zodObject._zod.def.shape)) headersObject[key4] = registry$1.addHeader(zodSchema, [...path, key4]);
+    for (const [key6, zodSchema] of Object.entries(zodObject._zod.def.shape)) headersObject[key6] = registry$1.addHeader(zodSchema, [...path, key6]);
     return headersObject;
   }
   return headers2;
@@ -27689,7 +28049,7 @@ var createParameters = (requestParams, registry$1, path) => {
   }
   return parameterObjects;
 };
-var isISpecificationExtension = (key4) => key4.startsWith("x-");
+var isISpecificationExtension = (key6) => key6.startsWith("x-");
 var createCallbacks = (callbacks, registry$1, path) => {
   if (!callbacks) return;
   const callbacksObject = {};
@@ -27771,9 +28131,9 @@ var override = (ctx) => {
         }
         ctx.jsonSchema.discriminator.mapping = mapping;
       }
-      const meta14 = globalRegistry$1.get(ctx.zodSchema);
-      if (typeof meta14?.unionOneOf === "boolean") {
-        if (meta14.unionOneOf) {
+      const meta16 = globalRegistry$1.get(ctx.zodSchema);
+      if (typeof meta16?.unionOneOf === "boolean") {
+        if (meta16.unionOneOf) {
           ctx.jsonSchema.oneOf = ctx.jsonSchema.anyOf;
           delete ctx.jsonSchema.anyOf;
         }
@@ -27840,39 +28200,39 @@ var renameComponents = (components, outputIds, ctx, refPath) => {
   if (ctx.io === "input") return componentsToRename;
   const componentDependencies = /* @__PURE__ */ new Map();
   const stringifiedComponents = /* @__PURE__ */ new Map();
-  for (const [key4, value] of Object.entries(components)) {
+  for (const [key6, value] of Object.entries(components)) {
     const stringified = JSON.stringify(value);
     const regex = new RegExp(`"${refPath}([^"]+)"`, "g");
     const matches = stringified.matchAll(regex);
     const dependencies = /* @__PURE__ */ new Set();
     for (const match of matches) {
       const dep = match[1];
-      if (dep !== key4) dependencies.add(dep);
+      if (dep !== key6) dependencies.add(dep);
     }
-    stringifiedComponents.set(key4, stringified);
-    componentDependencies.set(key4, { dependencies });
+    stringifiedComponents.set(key6, stringified);
+    componentDependencies.set(key6, { dependencies });
   }
-  for (const [key4] of stringifiedComponents) {
-    if (!ctx.registry.components.schemas.ids.get(key4)) continue;
-    if (isDependencyPure(componentDependencies, stringifiedComponents, ctx.registry, key4)) continue;
-    const newName = outputIds.get(key4) ?? `${key4}${ctx.opts.outputIdSuffix ?? "Output"}`;
-    componentsToRename.set(key4, newName);
-    components[newName] = components[key4];
-    delete components[key4];
+  for (const [key6] of stringifiedComponents) {
+    if (!ctx.registry.components.schemas.ids.get(key6)) continue;
+    if (isDependencyPure(componentDependencies, stringifiedComponents, ctx.registry, key6)) continue;
+    const newName = outputIds.get(key6) ?? `${key6}${ctx.opts.outputIdSuffix ?? "Output"}`;
+    componentsToRename.set(key6, newName);
+    components[newName] = components[key6];
+    delete components[key6];
   }
   return componentsToRename;
 };
-var isDependencyPure = (componentDependencies, stringifiedComponents, registry$1, key4, visited = /* @__PURE__ */ new Set()) => {
-  if (visited.has(key4)) return true;
-  const dependencies = componentDependencies.get(key4);
+var isDependencyPure = (componentDependencies, stringifiedComponents, registry$1, key6, visited = /* @__PURE__ */ new Set()) => {
+  if (visited.has(key6)) return true;
+  const dependencies = componentDependencies.get(key6);
   if (dependencies.pure !== void 0) return dependencies.pure;
-  const stringified = stringifiedComponents.get(key4);
-  const component = registry$1.components.schemas.ids.get(key4);
+  const stringified = stringifiedComponents.get(key6);
+  const component = registry$1.components.schemas.ids.get(key6);
   if (component && stringified !== JSON.stringify(component)) {
     dependencies.pure = false;
     return false;
   }
-  visited.add(key4);
+  visited.add(key6);
   const result = [...dependencies.dependencies].every((dep) => isDependencyPure(componentDependencies, stringifiedComponents, registry$1, dep, new Set(visited)));
   dependencies.pure = result;
   return result;
@@ -27927,8 +28287,8 @@ var createSchemas = (schemas, ctx) => {
   const previousContext = {};
   const jsonSchema = toJSONSchema$1(zodRegistry, {
     override(context) {
-      const meta14 = globalRegistry$1.get(context.zodSchema);
-      if (meta14?.outputId && meta14?.id) outputIds.set(meta14.id, meta14.outputId);
+      const meta16 = globalRegistry$1.get(context.zodSchema);
+      if (meta16?.outputId && meta16?.id) outputIds.set(meta16.id, meta16.outputId);
       if (context.jsonSchema.$ref) return;
       const enrichedContext = {
         ...context,
@@ -27936,12 +28296,12 @@ var createSchemas = (schemas, ctx) => {
       };
       override(enrichedContext);
       if (typeof ctx.opts.override === "function") ctx.opts.override(enrichedContext);
-      if (typeof meta14?.override === "function") {
-        meta14.override(enrichedContext);
+      if (typeof meta16?.override === "function") {
+        meta16.override(enrichedContext);
         delete context.jsonSchema.override;
       }
-      if (typeof meta14?.override === "object" && meta14.override !== null) {
-        Object.assign(context.jsonSchema, meta14.override);
+      if (typeof meta16?.override === "object" && meta16.override !== null) {
+        Object.assign(context.jsonSchema, meta16.override);
         delete context.jsonSchema.override;
       }
       deleteInvalidJsonSchemaFields(context.jsonSchema);
@@ -27958,19 +28318,19 @@ var createSchemas = (schemas, ctx) => {
   const components = jsonSchema.schemas.__shared?.[defsName] ?? {};
   jsonSchema.schemas.__shared ??= { [defsName]: components };
   const dynamicComponents = /* @__PURE__ */ new Map();
-  for (const [key4, value] of Object.entries(components)) {
+  for (const [key6, value] of Object.entries(components)) {
     deleteInvalidJsonSchemaFields(value);
-    if (/^schema\d+$/.test(key4)) {
+    if (/^schema\d+$/.test(key6)) {
       const newName = `__schema${ctx.registry.components.schemas.dynamicSchemaCount++}`;
-      dynamicComponents.set(key4, `"${refPath}${newName}"`);
-      if (newName !== key4) {
+      dynamicComponents.set(key6, `"${refPath}${newName}"`);
+      if (newName !== key6) {
         components[newName] = value;
-        delete components[key4];
+        delete components[key6];
       }
     }
   }
-  for (const [key4] of ctx.registry.components.schemas.manual) {
-    const manualComponent = jsonSchema.schemas[key4];
+  for (const [key6] of ctx.registry.components.schemas.manual) {
+    const manualComponent = jsonSchema.schemas[key6];
     if (!manualComponent) continue;
     deleteInvalidJsonSchemaFields(manualComponent);
   }
@@ -27983,12 +28343,12 @@ var createSchemas = (schemas, ctx) => {
   }));
   const parsedComponents = parsedJsonSchema.schemas.__shared?.[defsName] ?? {};
   parsedJsonSchema.schemas.__shared ??= { [defsName]: parsedComponents };
-  for (const [key4] of ctx.registry.components.schemas.manual) {
-    const manualComponent = parsedJsonSchema.schemas[key4];
+  for (const [key6] of ctx.registry.components.schemas.manual) {
+    const manualComponent = parsedJsonSchema.schemas[key6];
     if (!manualComponent) continue;
-    if (manualUsed[key4]) {
-      if (parsedComponents[key4]) throw new Error(`Component "${key4}" is already registered as a component in the registry`);
-      parsedComponents[key4] = manualComponent;
+    if (manualUsed[key6]) {
+      if (parsedComponents[key6]) throw new Error(`Component "${key6}" is already registered as a component in the registry`);
+      parsedComponents[key6] = manualComponent;
     }
   }
   const componentsToRename = renameComponents(parsedComponents, outputIds, ctx, refPath);
@@ -28079,10 +28439,10 @@ var createRegistry = (components) => {
     addParameter: (parameter, path, opts) => {
       const seenParameter = registry$1.components.parameters.seen.get(parameter);
       if (seenParameter) return seenParameter;
-      const meta14 = globalRegistry.get(parameter);
-      const name = opts?.location?.name ?? meta14?.param?.name;
-      const inLocation = opts?.location?.in ?? meta14?.param?.in;
-      if (opts?.location?.name && meta14?.param?.name || opts?.location?.in && meta14?.param?.in) throw new Error(`Parameter at ${path.join(" > ")} has both \`.meta({ param: { name, in } })\` and \`.meta({ param: { location: { in, name } } })\` information`);
+      const meta16 = globalRegistry.get(parameter);
+      const name = opts?.location?.name ?? meta16?.param?.name;
+      const inLocation = opts?.location?.in ?? meta16?.param?.in;
+      if (opts?.location?.name && meta16?.param?.name || opts?.location?.in && meta16?.param?.in) throw new Error(`Parameter at ${path.join(" > ")} has both \`.meta({ param: { name, in } })\` and \`.meta({ param: { location: { in, name } } })\` information`);
       if (!name || !inLocation) throw new Error(`Parameter at ${path.join(" > ")} is missing \`.meta({ param: { name, in } })\` information`);
       const schemaObject = registry$1.addSchema(parameter, [
         ...path,
@@ -28099,7 +28459,7 @@ var createRegistry = (components) => {
           }
         }
       });
-      const { id: metaId, examples, ...rest } = meta14?.param ?? {};
+      const { id: metaId, examples, ...rest } = meta16?.param ?? {};
       const parameterObject = {
         in: inLocation,
         name,
@@ -28114,7 +28474,7 @@ var createRegistry = (components) => {
       ]);
       if (examplesObject) parameterObject.examples = examplesObject;
       if (isRequired(parameter, "input")) parameterObject.required = true;
-      if (!parameterObject.description && meta14?.description) parameterObject.description = meta14.description;
+      if (!parameterObject.description && meta16?.description) parameterObject.description = meta16.description;
       const id14 = metaId ?? opts?.manualId;
       if (id14) {
         if (registry$1.components.parameters.ids.has(id14)) throw new Error(`Schema "${id14}" at ${path.join(" > ")} is already registered`);
@@ -28131,12 +28491,12 @@ var createRegistry = (components) => {
     addHeader: (header2, path, opts) => {
       const seenHeader = registry$1.components.headers.seen.get(header2);
       if (seenHeader) return seenHeader;
-      const meta14 = globalRegistry.get(header2);
-      const { id: metaId, ...rest } = meta14?.header ?? {};
+      const meta16 = globalRegistry.get(header2);
+      const { id: metaId, ...rest } = meta16?.header ?? {};
       const id14 = metaId ?? opts?.manualId;
       const headerObject = rest;
       if (isRequired(header2, "output")) headerObject.required = true;
-      if (!headerObject.description && meta14?.description) headerObject.description = meta14.description;
+      if (!headerObject.description && meta16?.description) headerObject.description = meta16.description;
       headerObject.schema = registry$1.addSchema(header2, [...path, "schema"], {
         io: "output",
         source: { type: "header" }
@@ -28181,20 +28541,20 @@ var createRegistry = (components) => {
       const pathItemObject = {};
       const { id: metaId, ...rest } = pathItem;
       const id14 = metaId ?? opts?.manualId;
-      for (const [key4, value] of Object.entries(rest)) {
-        if (isISpecificationExtension(key4)) {
-          pathItemObject[key4] = value;
+      for (const [key6, value] of Object.entries(rest)) {
+        if (isISpecificationExtension(key6)) {
+          pathItemObject[key6] = value;
           continue;
         }
-        if (key4 === "get" || key4 === "put" || key4 === "post" || key4 === "delete" || key4 === "options" || key4 === "head" || key4 === "patch" || key4 === "trace") {
-          pathItemObject[key4] = createOperation(value, registry$1, [...path, key4]);
+        if (key6 === "get" || key6 === "put" || key6 === "post" || key6 === "delete" || key6 === "options" || key6 === "head" || key6 === "patch" || key6 === "trace") {
+          pathItemObject[key6] = createOperation(value, registry$1, [...path, key6]);
           continue;
         }
-        if (key4 === "parameters") {
-          pathItemObject[key4] = createManualParameters(value, registry$1, [...path, key4]);
+        if (key6 === "parameters") {
+          pathItemObject[key6] = createManualParameters(value, registry$1, [...path, key6]);
           continue;
         }
-        pathItemObject[key4] = value;
+        pathItemObject[key6] = value;
       }
       if (id14) {
         if (registry$1.components.pathItems.ids.has(id14)) throw new Error(`PathItem "${id14}" at ${path.join(" > ")} is already registered`);
@@ -28321,9 +28681,9 @@ var createRegistry = (components) => {
 };
 var registerSchemas = (schemas, registry$1) => {
   if (!schemas) return;
-  for (const [key4, schema] of Object.entries(schemas)) {
+  for (const [key6, schema] of Object.entries(schemas)) {
     if (isAnyZodType(schema)) {
-      const id14 = globalRegistry.get(schema)?.id ?? key4;
+      const id14 = globalRegistry.get(schema)?.id ?? key6;
       registry$1.components.schemas.manual.set(id14, {
         input: { schemaObject: {} },
         output: { schemaObject: {} },
@@ -28331,100 +28691,100 @@ var registerSchemas = (schemas, registry$1) => {
       });
       continue;
     }
-    registry$1.components.schemas.ids.set(key4, schema);
+    registry$1.components.schemas.ids.set(key6, schema);
   }
 };
 var registerParameters = (parameters, registry$1) => {
   if (!parameters) return;
-  for (const [key4, schema] of Object.entries(parameters)) {
+  for (const [key6, schema] of Object.entries(parameters)) {
     if (isAnyZodType(schema)) {
       const path = [
         "components",
         "parameters",
-        key4
+        key6
       ];
-      registry$1.addParameter(schema, path, { manualId: key4 });
+      registry$1.addParameter(schema, path, { manualId: key6 });
       continue;
     }
-    registry$1.components.parameters.ids.set(key4, schema);
+    registry$1.components.parameters.ids.set(key6, schema);
   }
 };
 var registerHeaders = (headers2, registry$1) => {
   if (!headers2) return;
-  for (const [key4, schema] of Object.entries(headers2)) {
+  for (const [key6, schema] of Object.entries(headers2)) {
     if (isAnyZodType(schema)) {
       const path = [
         "components",
         "headers",
-        key4
+        key6
       ];
-      registry$1.addHeader(schema, path, { manualId: key4 });
+      registry$1.addHeader(schema, path, { manualId: key6 });
       continue;
     }
-    registry$1.components.headers.ids.set(key4, schema);
+    registry$1.components.headers.ids.set(key6, schema);
   }
 };
 var registerResponses = (responses, registry$1) => {
   if (!responses) return;
-  for (const [key4, schema] of Object.entries(responses)) {
+  for (const [key6, schema] of Object.entries(responses)) {
     const responseObject = registry$1.addResponse(schema, [
       "components",
       "responses",
-      key4
-    ], { manualId: key4 });
-    registry$1.components.responses.ids.set(key4, responseObject);
+      key6
+    ], { manualId: key6 });
+    registry$1.components.responses.ids.set(key6, responseObject);
     registry$1.components.responses.seen.set(schema, responseObject);
   }
 };
 var registerRequestBodies = (requestBodies, registry$1) => {
   if (!requestBodies) return;
-  for (const [key4, schema] of Object.entries(requestBodies)) {
+  for (const [key6, schema] of Object.entries(requestBodies)) {
     if (isAnyZodType(schema)) {
       registry$1.addRequestBody(schema, [
         "components",
         "requestBodies",
-        key4
-      ], { manualId: key4 });
+        key6
+      ], { manualId: key6 });
       continue;
     }
-    registry$1.components.requestBodies.ids.set(key4, schema);
+    registry$1.components.requestBodies.ids.set(key6, schema);
   }
 };
 var registerCallbacks = (callbacks, registry$1) => {
   if (!callbacks) return;
-  for (const [key4, schema] of Object.entries(callbacks)) registry$1.addCallback(schema, [
+  for (const [key6, schema] of Object.entries(callbacks)) registry$1.addCallback(schema, [
     "components",
     "callbacks",
-    key4
-  ], { manualId: key4 });
+    key6
+  ], { manualId: key6 });
 };
 var registerPathItems = (pathItems, registry$1) => {
   if (!pathItems) return;
-  for (const [key4, schema] of Object.entries(pathItems)) registry$1.addPathItem(schema, [
+  for (const [key6, schema] of Object.entries(pathItems)) registry$1.addPathItem(schema, [
     "components",
     "pathItems",
-    key4
-  ], { manualId: key4 });
+    key6
+  ], { manualId: key6 });
 };
 var registerSecuritySchemes = (securitySchemes, registry$1) => {
   if (!securitySchemes) return;
-  for (const [key4, schema] of Object.entries(securitySchemes)) registry$1.addSecurityScheme(schema, [
+  for (const [key6, schema] of Object.entries(securitySchemes)) registry$1.addSecurityScheme(schema, [
     "components",
     "securitySchemes",
-    key4
-  ], { manualId: key4 });
+    key6
+  ], { manualId: key6 });
 };
 var registerLinks = (links, registry$1) => {
   if (!links) return;
-  for (const [key4, schema] of Object.entries(links)) registry$1.addLink(schema, [
+  for (const [key6, schema] of Object.entries(links)) registry$1.addLink(schema, [
     "components",
     "links",
-    key4
-  ], { manualId: key4 });
+    key6
+  ], { manualId: key6 });
 };
 var registerExamples = (examples, registry$1) => {
   if (!examples) return;
-  for (const [key4, schema] of Object.entries(examples)) registry$1.components.examples.ids.set(key4, schema);
+  for (const [key6, schema] of Object.entries(examples)) registry$1.components.examples.ids.set(key6, schema);
 };
 
 // scaffold/src/core/auth/scoped-ingest-key-schema.ts
@@ -28433,27 +28793,27 @@ var metadata6 = {
   "x-revturbine-schema-exposure": SchemaExposure.Internal
 };
 var { Unrestricted: Unrestricted50, Operational: Operational2 } = DataClassification;
-var ScopedIngestKeyMintRequestSchema = z92.object({
-  origin_allowlist: z92.array(z92.string().trim().min(1)).min(1).describe(
+var ScopedIngestKeyMintRequestSchema = z94.object({
+  origin_allowlist: z94.array(z94.string().trim().min(1)).min(1).describe(
     "Exact HTTP(S) origins only, without credentials, wildcards, paths, queries or fragments. Origins are normalized and deduplicated; at most 50 distinct origins are accepted."
   ).meta(Unrestricted50),
-  ip_allowlist: z92.array(z92.string().trim().min(1)).default([]).meta(Unrestricted50)
+  ip_allowlist: z94.array(z94.string().trim().min(1)).default([]).meta(Unrestricted50)
 }).strict().meta({ id: "ScopedIngestKeyMintRequest", ...metadata6 });
-var ScopedIngestKeyMintResponseSchema = z92.object({
-  id: z92.string().meta(Operational2),
+var ScopedIngestKeyMintResponseSchema = z94.object({
+  id: z94.string().meta(Operational2),
   environmentId: ProductKeyEnvironmentIdSchema.meta(Unrestricted50),
-  token: z92.string().describe("Public ingest credential disclosed only by this successful creation response. Do not log it.").meta(Operational2),
-  tokenPreview: z92.string().meta(Operational2),
-  originAllowlist: z92.array(z92.string()).meta(Unrestricted50),
-  ipAllowlist: z92.array(z92.string()).meta(Unrestricted50),
-  createdAt: z92.iso.datetime().meta(Operational2),
-  request_id: z92.string().meta(Operational2)
+  token: z94.string().describe("Public ingest credential disclosed only by this successful creation response. Do not log it.").meta(Operational2),
+  tokenPreview: z94.string().meta(Operational2),
+  originAllowlist: z94.array(z94.string()).meta(Unrestricted50),
+  ipAllowlist: z94.array(z94.string()).meta(Unrestricted50),
+  createdAt: z94.iso.datetime().meta(Operational2),
+  request_id: z94.string().meta(Operational2)
 }).strict().meta({ id: "ScopedIngestKeyMintResponse", ...metadata6 });
-var ScopedIngestKeyMintErrorSchema = z92.object({
-  error: z92.string().meta(Unrestricted50),
-  code: z92.string().optional().meta(Unrestricted50),
-  request_id: z92.string().meta(Operational2),
-  details: z92.unknown().optional().meta(Unrestricted50)
+var ScopedIngestKeyMintErrorSchema = z94.object({
+  error: z94.string().meta(Unrestricted50),
+  code: z94.string().optional().meta(Unrestricted50),
+  request_id: z94.string().meta(Operational2),
+  details: z94.unknown().optional().meta(Unrestricted50)
 }).strict().meta({ id: "ScopedIngestKeyMintError", ...metadata6 });
 var SCOPED_INGEST_KEY_PATH = "/api/developer/ingest-keys/environments/{environmentId}";
 var scopedIngestKeyPaths = {
@@ -28464,7 +28824,7 @@ var scopedIngestKeyPaths = {
       description: "Requires an authenticated user session or CLI client token, an active tenant and permission to create ingest keys. The environment is selected only by this URL; body, header and query environment selectors are refused. The named environment must exist, be active and be available for key creation. Success returns 201 with environmentId equal to the requested name and discloses the credential once. An unavailable operation or environment must be treated as refusal; never fall back to tenant-wide key creation.",
       tags: ["developer"],
       security: [{ ScopedKeyCliBearer: [] }, { ScopedKeyCliHeader: [] }, { ScopedKeySession: [] }, { ScopedKeySecureSession: [] }],
-      requestParams: { path: z92.object({ environmentId: ProductKeyEnvironmentIdSchema }) },
+      requestParams: { path: z94.object({ environmentId: ProductKeyEnvironmentIdSchema }) },
       requestBody: { required: true, content: { "application/json": { schema: ScopedIngestKeyMintRequestSchema } } },
       responses: {
         "201": {
@@ -28483,7 +28843,7 @@ var scopedIngestKeyPaths = {
 };
 
 // scaffold/src/core/environment/stripe-sandbox-webhook.ts
-import { z as z93 } from "zod";
+import { z as z95 } from "zod";
 var STRIPE_SANDBOX_BILLING_EVENT_TYPES = [
   "charge.captured",
   "charge.expired",
@@ -28547,15 +28907,15 @@ var STRIPE_SANDBOX_SNAPSHOT_API_VERSION = "2026-04-22.dahlia";
 var STRIPE_SANDBOX_DIAGNOSTIC_EVENT = "product.updated";
 var STRIPE_SANDBOX_WEBHOOK_MAX_BYTES = 1024 * 1024;
 var fields = SandboxWebhookReplayEnvelopeSchema.shape.event.shape;
-var StripeSandboxWebhookSnapshotSchema = z93.object({
-  object: z93.literal("event"),
+var StripeSandboxWebhookSnapshotSchema = z95.object({
+  object: z95.literal("event"),
   id: fields.id.max(255),
-  type: z93.enum(STRIPE_SANDBOX_BILLING_EVENT_TYPES),
+  type: z95.enum(STRIPE_SANDBOX_BILLING_EVENT_TYPES),
   created: fields.created,
   account: fields.account,
   context: fields.context,
-  livemode: z93.literal(false),
-  api_version: z93.literal(STRIPE_SANDBOX_SNAPSHOT_API_VERSION),
+  livemode: z95.literal(false),
+  api_version: z95.literal(STRIPE_SANDBOX_SNAPSHOT_API_VERSION),
   data: fields.data
 }).meta({
   id: "StripeSandboxWebhookSnapshot",
@@ -28572,8 +28932,8 @@ var stripeSandboxWebhookPaths = {
       tags: ["webhooks"],
       security: [{ StripeSandboxSignature: [] }],
       requestParams: {
-        path: z93.object({ endpointId: StripeSandboxGenerationSchema.shape.endpoint_locator }),
-        header: z93.object({ "stripe-signature": z93.string().min(1) })
+        path: z95.object({ endpointId: StripeSandboxGenerationSchema.shape.endpoint_locator }),
+        header: z95.object({ "stripe-signature": z95.string().min(1) })
       },
       requestBody: { required: true, content: { "application/json": { schema: StripeSandboxWebhookSnapshotSchema } } },
       responses: {
@@ -29017,9 +29377,9 @@ function checkEnvironmentPriceLinks(graph, tenantEnvironments, settings) {
           return;
         }
         priceOwner.set(price2, `${kind.label} '${handle2}'`);
-        const key4 = `${environment}
+        const key6 = `${environment}
 ${kind.list}`;
-        bound.set(key4, (bound.get(key4) ?? /* @__PURE__ */ new Set()).add(handle2));
+        bound.set(key6, (bound.get(key6) ?? /* @__PURE__ */ new Set()).add(handle2));
       });
     }
   }
@@ -29045,14 +29405,14 @@ ${kind.list}`);
 }
 
 // scaffold/src/core/validation/types.ts
-import { z as z94 } from "zod";
-var SeveritySchema2 = z94.enum([
+import { z as z96 } from "zod";
+var SeveritySchema2 = z96.enum([
   "error_draft",
   "error_launch",
   "warning",
   "ai_check"
 ]);
-var CallSiteSchema = z94.enum([
+var CallSiteSchema = z96.enum([
   "studio",
   // inline studio editing / modal commit
   "publish",
@@ -29062,38 +29422,38 @@ var CallSiteSchema = z94.enum([
   "compile"
   // compile / activate backstop
 ]);
-var TargetRefSchema = z94.object({
-  object_type: z94.string().optional(),
-  object_id: z94.string().optional(),
-  field: z94.string().optional(),
+var TargetRefSchema = z96.object({
+  object_type: z96.string().optional(),
+  object_id: z96.string().optional(),
+  field: z96.string().optional(),
   /** Studio key the UI resolves a deep-link against. */
-  studio: z94.string().optional(),
+  studio: z96.string().optional(),
   /** A free-form deep-link target the UI can resolve into a URL. */
-  href: z94.string().optional(),
+  href: z96.string().optional(),
   /** Zod issue path, for structural-tier findings. */
-  path: z94.array(z94.union([z94.string(), z94.number()])).optional()
+  path: z96.array(z96.union([z96.string(), z96.number()])).optional()
 }).meta({
   id: "TargetRef",
   "x-revturbine-schema-persistence": SchemaPersistence.Transient,
   "x-revturbine-schema-exposure": SchemaExposure.External
 });
-var ValidationFindingSchema = z94.object({
+var ValidationFindingSchema = z96.object({
   /** Stable rule ID (e.g. `VAL-PLN-01`); for schema findings, the Zod issue code. */
-  code: z94.string(),
+  code: z96.string(),
   severity: SeveritySchema2,
   targetRef: TargetRefSchema,
   /** Single user-facing message — same string at the gate, modal, and CLI. */
-  message: z94.string(),
+  message: z96.string(),
   /** Pointer to the originating spec rule. Beta inspection aid — remove post-beta. */
-  specRef: z94.string().optional(),
+  specRef: z96.string().optional(),
   /** Optional extended context (preserved from the old `ValidationIssue.detail`). */
-  detail: z94.string().optional(),
+  detail: z96.string().optional(),
   /**
    * Set by `evaluate` when a `focus` is supplied and this finding touches the
    * focused object — surfaces use it to spotlight inline. Never narrows what is
    * checked (spec §3.1).
    */
-  spotlight: z94.boolean().optional()
+  spotlight: z96.boolean().optional()
 }).meta({
   id: "ValidationFinding",
   "x-revturbine-schema-persistence": SchemaPersistence.Transient,
@@ -29101,43 +29461,43 @@ var ValidationFindingSchema = z94.object({
 });
 
 // scaffold/src/user/models/feedback.ts
-import { z as z95 } from "zod";
-var text = (max) => z95.string().trim().min(1).max(max);
+import { z as z97 } from "zod";
+var text = (max) => z97.string().trim().min(1).max(max);
 var message = text(4e3).refine((value) => !/(?:`{3}|~{3})/.test(value), {
   message: "Describe the problem without a fenced code block."
 });
-var effect = z95.enum(["blocked", "worked-around", "slowed-down"]);
-var cliReport = z95.strictObject({
-  source: z95.literal("cli"),
+var effect = z97.enum(["blocked", "worked-around", "slowed-down"]);
+var cliReport = z97.strictObject({
+  source: z97.literal("cli"),
   message,
-  reason: z95.enum(["worked-around", "sources-disagree", "had-to-guess", "unclear-error", "missing-capability"]).optional(),
+  reason: z97.enum(["worked-around", "sources-disagree", "had-to-guess", "unclear-error", "missing-capability"]).optional(),
   effect: effect.optional(),
   about: text(256).optional(),
   where: text(256).optional(),
   sdk_status: text(256).optional(),
-  slots: z95.tuple([z95.int().nonnegative(), z95.int().nonnegative()]).optional(),
+  slots: z97.tuple([z97.int().nonnegative(), z97.int().nonnegative()]).optional(),
   goal: text(512).optional(),
-  email: z95.email().max(254).optional(),
+  email: z97.email().max(254).optional(),
   cli_version: text(64),
   schema_version: text(64),
   sdk_version: text(64).nullable(),
   os: text(32),
   agent: text(32).nullable(),
-  recent_commands: z95.array(z95.strictObject({
+  recent_commands: z97.array(z97.strictObject({
     command: text(128),
-    exit_code: z95.int().min(0).max(255)
+    exit_code: z97.int().min(0).max(255)
   })).max(20)
 });
-var dashboardReport = z95.strictObject({
-  source: z95.literal("dashboard"),
+var dashboardReport = z97.strictObject({
+  source: z97.literal("dashboard"),
   goal: message,
   message,
   effect: effect.optional(),
-  page: z95.string().max(512).regex(/^\/(?!\/)[^?#\s]*$/),
+  page: z97.string().max(512).regex(/^\/(?!\/)[^?#\s]*$/),
   app_version: text(128)
 });
-var FeedbackReportSchema = z95.discriminatedUnion("source", [cliReport, dashboardReport]);
-var FeedbackReceiptSchema = z95.strictObject({ reference: text(64) });
+var FeedbackReportSchema = z97.discriminatedUnion("source", [cliReport, dashboardReport]);
+var FeedbackReceiptSchema = z97.strictObject({ reference: text(64) });
 export {
   ACCOUNT_CREATION_PENDING_REASONS,
   ACCOUNT_CREATION_SOURCES,
@@ -29731,6 +30091,7 @@ export {
   METRIC_SEMANTICS,
   METRIC_TIMEZONE_SETTING,
   MIN_READABLE_EVENT_ENVELOPE_SCHEMA_VERSION,
+  MONETIZATION_REACHED_POLICY,
   MRR_CHURN_CAUSES,
   MRR_ITEM_KINDS,
   MRR_MOVEMENT_KINDS,
@@ -29753,6 +30114,11 @@ export {
   MessageSchema,
   MetadataField,
   MeteringConfigSchema,
+  MonetizationReachedFactSchema,
+  MonetizationReachedInputSchema,
+  MonetizationReachedResultSchema,
+  MonetizationReachedScopeSchema,
+  MonetizationReachedStageSchema,
   MrrAccountFactsRowSchema,
   MrrCalendarVersionSchema,
   MrrDailyRowSchema,
@@ -29968,6 +30334,8 @@ export {
   SEGMENT_MAX_MESSAGE_ID_LENGTH,
   SEGMENT_MODES,
   SEMANTIC_ID_PATTERN,
+  SIGNUP_COHORT_LIMITS,
+  SIGNUP_COHORT_POLICY,
   SIMULATION_RESET_LEGACY_RESOURCES,
   SIMULATION_RESET_LEGACY_RESOURCE_SET_DIGEST,
   SIMULATION_RESET_PREDICATE,
@@ -30017,6 +30385,7 @@ export {
   ScopedIngestKeyMintErrorSchema,
   ScopedIngestKeyMintRequestSchema,
   ScopedIngestKeyMintResponseSchema,
+  SdkAnalyticsResultMetaSchema,
   SdkAttributionCreditRowSchema,
   SdkAttributionEnvironmentScopeSchema,
   SdkAttributionRunRowSchema,
@@ -30104,6 +30473,12 @@ export {
   ServerUserContextAssignmentSchema,
   ServerUserContextUpsertSchema,
   SeveritySchema,
+  SignupCohortFinancialAccountSchema,
+  SignupCohortInputSchema,
+  SignupCohortMeasureSchema,
+  SignupCohortMemberSchema,
+  SignupCohortResultSchema,
+  SignupCohortScopeSchema,
   SimulationChildControlRequestSchema,
   SimulationChildQualificationReceiptSchema,
   SimulationChildQualificationRequestSchema,
