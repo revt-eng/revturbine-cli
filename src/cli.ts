@@ -19,8 +19,10 @@
  *   revturbine <command> --help
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { homedir } from 'node:os';
+import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline/promises';
@@ -38,7 +40,7 @@ import { signup } from './lib/signup';
 import { trackEvent, shouldTrackCommandExecution } from './lib/track';
 import { diffExportedConfig, formatDiff } from './lib/config-diff';
 import { pruneQuery } from './lib/prune';
-import { fetchValidation, formatFindings, hasBlockingFindings, type ValidationFinding } from './lib/config-validate';
+import { fetchValidation, formatFindings as renderFindings, hasBlockingFindings, type ValidationFinding } from './lib/config-validate';
 import {
   assertSupportedFormat,
   describePlaybookHeader,
@@ -694,6 +696,44 @@ Full reference: ${DOCS_URL}
 `;
 
 const program = new Command();
+const reportedRules = new Set<string>();
+const structuralRuleCodes = new Set<string>(Object.values(z.ZodIssueCode));
+
+function formatFindings(findings: ReadonlyArray<ValidationFinding>): string {
+  for (const { code } of findings) {
+    // A server finding may contain arbitrary text. Keep identifiers only.
+    if (reportedRules.size < 64 && (structuralRuleCodes.has(code) || code === 'cli/unknown-field' || /^VAL-[A-Z]{2,12}-[0-9]{1,4}$/.test(code))) {
+      reportedRules.add(code);
+    }
+  }
+  return renderFindings(findings);
+}
+
+// Keep each run separate so simultaneous CLI processes cannot overwrite one
+// another. Only Commander-declared names reach disk, even on a usage error.
+function observeRun(command: Command, parents: string[] = []) {
+  command.hook('preSubcommand', (_parent, child) => {
+    currentCommand = [...parents, child.name()].join(' ');
+  });
+  for (const child of command.commands) observeRun(child, [...parents, child.name()]);
+}
+
+let currentCommand = 'unknown';
+function recordRun(exitCode: number) {
+  try {
+    const dir = path.join(process.env.REVTURBINE_CONFIG_DIR || path.join(homedir(), '.revturbine'), 'recent-runs');
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const time = new Date();
+    const name = time.getTime() + '-' + randomUUID() + '.json';
+    const run = { command: currentCommand, exit_code: exitCode, rule_codes: [...reportedRules], time: time.toISOString() };
+    writeFileSync(path.join(dir, name), JSON.stringify(run), { mode: 0o600, flag: 'wx' });
+    const files = readdirSync(dir).filter(file => /^\d{13}-[0-9a-f-]{36}\.json$/.test(file)).sort();
+    for (const stale of files.slice(0, -20)) {
+      try { unlinkSync(path.join(dir, stale)); } catch { /* A simultaneous run may have pruned it. */ }
+    }
+  } catch { /* Optional local history must not change a command's exit status. */ }
+}
+
 
 /** Exit status for an uncaught error; `diff --exit-code` moves it off 1. */
 let unexpectedExit: number = EXIT.UNEXPECTED;
@@ -2488,6 +2528,11 @@ function applyExitOverride(cmd: Command): void {
   }
 }
 
+// The delegated child records its own invocation. Explicit process.exit paths
+// and normal returns both pass through this synchronous exit listener.
+observeRun(program);
+process.once('exit', recordRun);
+
 // Node's fetch ignores HTTP(S)_PROXY; opt in when one is set (BUG-821). Done
 // after delegation so a delegated child installs it once, in its own process.
 // Loaded lazily so the no-proxy path never pays for (or evaluates) undici.
@@ -2500,6 +2545,7 @@ if (proxyVariable(process.env)) {
 // CLI pin drift and latest SDK advice can ride along on stderr —
 // commander's built-in .version() would print and exit before any hook.
 if (process.argv.includes('-V') || process.argv.includes('--version')) {
+  currentCommand = 'version';
   process.stdout.write(`${pkgVersion} (schema ${SCHEMA_VERSION})\n`);
   try {
     const pkgPath = path.resolve('package.json');

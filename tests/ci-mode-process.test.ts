@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildSync } from 'esbuild';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingHttpHeaders } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -105,6 +105,46 @@ function expectNoSecrets(out: { stdout: string; stderr: string }) {
     expect(out.stderr).not.toContain(s);
   }
 }
+
+it('keeps only known command metadata in the global run history for successes and failures', async () => {
+  const project = mkdtempSync(path.join(root, 'project-'));
+  const home = mkdtempSync(path.join(root, 'home-'));
+  mkdirSync(path.join(project, '.revturbine'));
+  const env = { ...ciEnv, HOME: home, USERPROFILE: home, REVTURBINE_CONFIG_DIR: '' };
+  const file = 'private-customer-file.json';
+  writeFileSync(path.join(project, file), JSON.stringify({ ...playbook, private_customer_field: ENV_TOKEN }));
+  const ok = await run(['validate', file], project, env);
+  const unknown = await run(['private-customer-command'], project, env);
+  expect(ok.code, ok.stderr).toBe(0);
+  expect(unknown.code).toBe(2);
+  expect(existsSync(path.join(project, '.revturbine', 'recent-runs'))).toBe(false);
+  const history = path.join(home, '.revturbine', 'recent-runs');
+  const records = readdirSync(history).sort().map(name => JSON.parse(readFileSync(path.join(history, name), 'utf8')));
+  expect(records).toEqual([
+    { command: 'validate', exit_code: 0, rule_codes: expect.arrayContaining(['cli/unknown-field']), time: expect.any(String) },
+    { command: 'unknown', exit_code: 2, rule_codes: [], time: expect.any(String) },
+  ]);
+  const serialized = JSON.stringify(records);
+  for (const value of [...SECRETS, file, 'private_customer_field', 'private-customer-command']) {
+    expect(serialized).not.toContain(value);
+  }
+}, 30_000);
+
+it('bounds the explicit config history across concurrent invocations', async () => {
+  const dir = mkdtempSync(path.join(root, 'concurrent-'));
+  const history = path.join(dir, 'recent-runs');
+  mkdirSync(history);
+  for (let i = 0; i < 20; i++) {
+    writeFileSync(path.join(history, (1600000000000 + i) + '-00000000-0000-4000-8000-000000000000.json'), '{}');
+  }
+  const results = await Promise.all([run(['validate'], dir, {}), run(['--version'], dir, {})]);
+  expect(results.map(result => result.code)).toEqual([2, 0]);
+  const files = readdirSync(history).sort();
+  expect(files).toHaveLength(20);
+  expect(files[0]).toMatch(/^1600000000002-/);
+  expect(files.slice(-2).map(name => JSON.parse(readFileSync(path.join(history, name), 'utf8')).command).sort())
+    .toEqual(['validate', 'version']);
+}, 30_000);
 
 describe('CI mode (REVTURBINE_TOKEN + REVTURBINE_HTTP_HEADERS)', () => {
   it('env token wins over the stored credential, sends no x-tenant-id, and adds the headers to every request', async () => {
