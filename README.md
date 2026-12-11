@@ -285,10 +285,12 @@ else
 fi
 ```
 
-The CLI keeps its 20 most recent runs in the `recent-runs` subdirectory of
+Send a signed-in report with `revturbine feedback "<message>"`. The CLI prints a reference on success. Set `REVTURBINE_FEEDBACK=off` to print the report locally.
+
+The CLI keeps its 20 most recent command runs in the `recent-runs` subdirectory of
 `REVTURBINE_CONFIG_DIR` or `~/.revturbine`. Each entry records the command
 name, exit code, validation rule identifiers and completion time. Command
-arguments, file contents and HTTP headers are excluded.
+arguments, file contents and HTTP headers are excluded. Help and version lookups leave no run record.
 
 ## Exit-code classes
 

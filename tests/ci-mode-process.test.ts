@@ -148,13 +148,13 @@ it('bounds the explicit config history across concurrent invocations', async () 
   for (let i = 0; i < 20; i++) {
     writeFileSync(path.join(history, (1600000000000 + i) + '-00000000-0000-4000-8000-000000000000.json'), '{}');
   }
-  const results = await Promise.all([run(['validate'], dir, {}), run(['--version'], dir, {})]);
+  const results = await Promise.all([run(['validate'], dir, {}), run(['schema'], dir, {})]);
   expect(results.map(result => result.code)).toEqual([2, 0]);
   const files = readdirSync(history).sort();
   expect(files).toHaveLength(20);
   expect(files[0]).toMatch(/^1600000000002-/);
   expect(files.slice(-2).map(name => JSON.parse(readFileSync(path.join(history, name), 'utf8')).command).sort())
-    .toEqual(['validate', 'version']);
+    .toEqual(['schema', 'validate']);
 }, 30_000);
 
 it('sends one feedback report, redacts stored and supplied credentials, and ignores forged history', async () => {

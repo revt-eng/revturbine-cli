@@ -712,7 +712,7 @@ function formatFindings(findings: ReadonlyArray<ValidationFinding>): string {
 
 // Keep each run separate so simultaneous CLI processes cannot overwrite one
 // another. Only Commander-declared names reach disk, even on a usage error.
-const knownCommands = new Set(['unknown', 'version']);
+const knownCommands = new Set(['unknown']);
 function observeRun(command: Command, parents: string[] = []) {
   if (parents.length) knownCommands.add(parents.join(' '));
   command.hook('preSubcommand', (_parent, child) => {
@@ -2585,7 +2585,6 @@ function applyExitOverride(cmd: Command): void {
 // The delegated child records its own invocation. Explicit process.exit paths
 // and normal returns both pass through this synchronous exit listener.
 observeRun(program);
-process.once('exit', recordRun);
 
 // Node's fetch ignores HTTP(S)_PROXY; opt in when one is set (BUG-821). Done
 // after delegation so a delegated child installs it once, in its own process.
@@ -2599,7 +2598,6 @@ if (proxyVariable(process.env)) {
 // CLI pin drift and latest SDK advice can ride along on stderr —
 // commander's built-in .version() would print and exit before any hook.
 if (process.argv.includes('-V') || process.argv.includes('--version')) {
-  currentCommand = 'version';
   process.stdout.write(`${pkgVersion} (schema ${SCHEMA_VERSION})\n`);
   try {
     const pkgPath = path.resolve('package.json');
@@ -2620,11 +2618,13 @@ if (process.argv.includes('-V') || process.argv.includes('--version')) {
   // Commander copies exitOverride to a subcommand only when it is created, so
   // set it on every command now that all of them exist (BUG-1436).
   applyExitOverride(program);
+  process.once('exit', recordRun);
   try {
     await program.parseAsync(process.argv);
   } catch (err) {
     if (err instanceof CommanderError) {
       if (err.code === 'commander.helpDisplayed' || err.code === 'commander.version' || err.code === 'commander.help') {
+        process.off('exit', recordRun);
         process.exit(0);
       }
       process.exit(EXIT.USAGE);
