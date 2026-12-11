@@ -1866,7 +1866,7 @@ const generateCmd = program
 generateCmd
   .command('types')
   .description(
-    'Generate a TypeScript module of Playbook handles — entitlements (namespaced by type), plans, segments, surface-template ids, and ui-path action types — for type-safe call sites.',
+    'Generate a TypeScript module of Playbook handles — entitlements (namespaced by type), plans, segments, surface-template ids, ui-path action types and moment names — for type-safe call sites.',
   )
   .argument('[file...]', 'Path to a Playbook file')
   .option('--draft', "The tenant's open draft")
@@ -2454,7 +2454,8 @@ const COMMAND_EXAMPLES: Record<string, string> = {
     '',
     'The generated module exports `Entitlements` (handles namespaced by',
     'entitlement type) and the `EntitlementHandle` union for can()/gate()',
-    'call sites. Its header records the exact command to regenerate it.',
+    'call sites. Use Moments and MomentName for moment() calls.',
+    'Its header records the exact command to regenerate it.',
   ].join('\n'),
   upload: [
     '',
