@@ -17,6 +17,8 @@
  * package manager controls saved range syntax (plan 254 TASK-12).
  */
 
+export const STARTER_PLAYBOOK_FILENAME = 'revturbine.playbook.json';
+
 export type PackageManager = 'pnpm' | 'npm' | 'yarn';
 
 export type ManagerDetection = {

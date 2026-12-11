@@ -31,14 +31,12 @@ import { spawn, spawnSync } from 'node:child_process';
 import { Command, CommanderError } from 'commander';
 import { z } from 'zod';
 
-import { RevTurbineConfigSchema } from './schema/exported-config.snapshot.mjs';
-import { evaluate as evaluateOffline } from './schema/validators.snapshot.mjs';
 import { SCHEMA_VERSION } from './schema/version';
 import { getCredential, normalizeBaseUrl, removeCredential, resolveConfigDir } from './lib/credentials';
 import { deviceLogin } from './lib/device-auth';
 import { signup } from './lib/signup';
 import { trackEvent, shouldTrackCommandExecution } from './lib/track';
-import { submitFeedback, type FeedbackOptions } from './lib/feedback';
+import type { FeedbackOptions } from './lib/feedback';
 import { diffExportedConfig, formatDiff } from './lib/config-diff';
 import { pruneQuery } from './lib/prune';
 import { fetchValidation, formatFindings as renderFindings, hasBlockingFindings, type ValidationFinding } from './lib/config-validate';
@@ -50,8 +48,8 @@ import {
 } from './lib/playbook-header';
 import { resolveActiveDraft } from './lib/drafts';
 import { classifyRefusal, classifyToken, formatAuthentication, formatRefusal, parseRefusalEnvelope, type Refusal } from './lib/whoami';
-import { parseDecisionContext } from './lib/evaluate-context';
 import { evaluateLocal, resolvePlacementComponentType } from './lib/evaluate-local';
+import { parseDecisionContext } from './lib/evaluate-context';
 import { createIngestKey, listIngestKeys, revokeIngestKey, formatIngestKeyLine } from './lib/ingest-keys';
 import {
   MAX_EVENTS_PER_BATCH,
@@ -62,12 +60,9 @@ import {
   summarize,
 } from './lib/events-ingest';
 import { DELEGATION_ENV, NO_LOCAL_FLAG, planDelegation, skewNotice } from './lib/delegate';
-import { schemaForConfig } from './lib/offline-schema';
 import { CUSTOMER_RESOURCES, CUSTOMER_RESOURCE_TYPES, confirmedCatalogPage, linkInput, listItems, objectInput, positivePage, provisioningPath, type CustomerResource } from './lib/customer-provisioning';
 import { confirmDownloadEnvironment, environmentItem, environmentPriceLinksPath, environmentRefusal, environmentSummary, exportPath, priceLinksItem, validEnvironmentHandle } from './lib/environments';
-import { checkOfflineConfig, offlineAdvisories } from './lib/offline-config-check';
-import { declaredSdk, detectPackageManager, detectStack, installArgs, integrationFileReason, newProjectManifest, planInstall, planStarter } from './lib/init';
-import { STARTER_PLAYBOOK, STARTER_PLAYBOOK_FILENAME, validatePlaybook } from './lib/starter-playbook';
+import { declaredSdk, detectPackageManager, detectStack, installArgs, integrationFileReason, newProjectManifest, planInstall, planStarter, STARTER_PLAYBOOK_FILENAME } from './lib/init';
 import { detectHarness, finalOutputLines, isAgentId, skillsAddArgs, SKILLS_SOURCE, SUPPORTED_AGENTS, type SkillsOutcome } from './lib/init-skills';
 import { generateHandleTypes } from './lib/handles-codegen';
 import { classFromStatus, diag, diagRaw, DIFF_EXIT, DRY_RUN_EXIT, diffExitCode, emit, EXIT, fail, isNetworkError, redact, registerSecrets } from './lib/output';
@@ -175,7 +170,7 @@ function loadConfig(file: string): unknown {
  * server/SDK are the strict-reject tier. The pure decision lives in
  * `checkOfflineConfig`; this wrapper only does the IO (diag/diagRaw).
  */
-function verifyConfig(file: string): unknown | null {
+async function verifyConfig(file: string): Promise<unknown | null> {
   const parsed = loadConfig(file);
   const header = readPlaybookHeader(parsed);
 
@@ -192,6 +187,7 @@ function verifyConfig(file: string): unknown | null {
     throw err;
   }
 
+  const { checkOfflineConfig } = await import('./lib/offline-config-check');
   const check = checkOfflineConfig(parsed);
   if (!check.ok) {
     diag(`✗ ${file}: schema validation FAILED:`);
@@ -810,6 +806,7 @@ program.command('feedback <message>')
     const send = connection.hasToken ? (body: string) => fetch(connection.url + '/api/feedback', {
       method: 'POST', headers: connection.headers, body, redirect: 'error', signal: AbortSignal.timeout(10000),
     }) : undefined;
+    const { submitFeedback } = await import('./lib/feedback');
     const result = await submitFeedback(message, options, context, send, process.env.REVTURBINE_FEEDBACK === 'off');
     if (result.code === EXIT.OK) process.stdout.write(result.text + '\n');
     else diagRaw(result.text);
@@ -976,6 +973,7 @@ program
     if (playbookAdded) {
       // REQ-7: validate in-process, before writing — never leave a config on
       // disk that `revturbine validate` would immediately reject.
+      const { STARTER_PLAYBOOK, validatePlaybook } = await import('./lib/starter-playbook');
       const check = validatePlaybook(STARTER_PLAYBOOK);
       if (!check.ok) {
         fail(
@@ -1210,8 +1208,9 @@ program
   .command('schema')
   .description('Emit the bundled RevTurbineConfig JSON schema for an agent to author against.')
   .option('--json', 'Accepted for symmetry; output is always JSON')
-  .action(() => {
+  .action(async () => {
     try {
+      const { RevTurbineConfigSchema } = await import('./schema/exported-config.snapshot.mjs');
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const jsonSchema = (z as any).toJSONSchema(RevTurbineConfigSchema, { unrepresentable: 'any' });
       emit({ schema_version: SCHEMA_VERSION, schema: jsonSchema }, true);
@@ -1301,6 +1300,9 @@ program
       // error_draft findings) plus the vendored shared semantic engine —
       // the file-computable subset of the same catalog the server runs.
       // `validate --draft` remains the authoritative full-catalog check.
+      const { schemaForConfig } = await import('./lib/offline-schema');
+      const { evaluate: evaluateOffline } = await import('./schema/validators.snapshot.mjs');
+      const { offlineAdvisories } = await import('./lib/offline-config-check');
       let blockedFiles = 0;
       for (const file of files) {
         const raw = loadConfig(file);
@@ -1448,7 +1450,7 @@ program
       diag(`✓ Wrote report ${file}`);
     };
 
-    const config = verifyConfig(configFile);
+    const config = await verifyConfig(configFile);
     if (config === null) {
       writeReport(reportForOfflineFailure());
       fail(EXIT.VALIDATION, `Fix the issues above in ${configFile}, then re-run.`);
@@ -1561,7 +1563,7 @@ program
     let conn: Connection;
     let playbookVersionId: string;
     if (sel.kind === 'file') {
-      const config = verifyConfig(sel.path);
+      const config = await verifyConfig(sel.path);
       if (config === null) fail(EXIT.VALIDATION, `Fix the issues above in ${sel.path}, then re-run.`);
       conn = connect(opts.url, uploadTenantFor(opts.url, config, opts.tenantId));
       diag(`Staging ${sel.path} as the open draft …`);
