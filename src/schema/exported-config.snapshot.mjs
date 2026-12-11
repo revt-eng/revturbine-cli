@@ -29498,6 +29498,18 @@ var dashboardReport = z97.strictObject({
 });
 var FeedbackReportSchema = z97.discriminatedUnion("source", [cliReport, dashboardReport]);
 var FeedbackReceiptSchema = z97.strictObject({ reference: text(64) });
+var FeedbackReportRowSchema = z97.strictObject({
+  id: FeedbackReceiptSchema.shape.reference,
+  tenant_id: TenantIdField.shape.tenant_id,
+  user_id: z97.string().min(1).nullable().meta({ ...DataClassification.Pii, ...ServerOnly }),
+  report: FeedbackReportSchema.meta({ ...DataClassification.Pii, ...ServerOnly }),
+  created_at: TimestampFields.shape.created_at
+}).meta({
+  id: "FeedbackReportRow",
+  "x-revturbine-schema-persistence": SchemaPersistence.Persisted,
+  "x-revturbine-schema-exposure": SchemaExposure.Internal,
+  "x-revturbine-persistence": { table: "feedbackReports" }
+});
 export {
   ACCOUNT_CREATION_PENDING_REASONS,
   ACCOUNT_CREATION_SOURCES,
@@ -30036,6 +30048,7 @@ export {
   FeatureFlagValueSchema,
   FeatureGateTriggerPayloadSchema,
   FeedbackReceiptSchema,
+  FeedbackReportRowSchema,
   FeedbackReportSchema,
   FieldDefinitionSchema,
   FlagValueTypeSchema,
