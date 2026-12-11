@@ -44,14 +44,25 @@ beforeAll(() => {
 
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-type Seen = { url: string; headers: IncomingHttpHeaders };
-type Mode = { exportStatus?: number; exportBody?: unknown };
+type Seen = { url: string; headers: IncomingHttpHeaders; body?: string };
+type Mode = { feedbackStatus?: number; exportStatus?: number; exportBody?: unknown };
 
 async function withServer(mode: Mode, check: (url: string, dir: string, seen: Seen[]) => Promise<void>) {
   const dir = mkdtempSync(path.join(root, 'case-'));
   const seen: Seen[] = [];
   const server = createServer((req, res) => {
     seen.push({ url: req.url ?? '', headers: req.headers });
+    if (req.url === '/app/api/feedback') {
+      const entry = seen[seen.length - 1];
+      let body = '';
+      req.on('data', chunk => { body += chunk; });
+      req.on('end', () => {
+        entry.body = body;
+        res.writeHead(mode.feedbackStatus ?? 201, { 'Content-Type': 'application/json' })
+          .end(JSON.stringify({ reference: 'FB-123' }));
+      });
+      return;
+    }
     if (req.url === '/app/api/events') { res.writeHead(204).end(); return; }
     if (req.url?.startsWith('/app/api/config/export')) {
       // An error body that echoes the request's secrets back must still never be printed.
@@ -144,6 +155,37 @@ it('bounds the explicit config history across concurrent invocations', async () 
   expect(files[0]).toMatch(/^1600000000002-/);
   expect(files.slice(-2).map(name => JSON.parse(readFileSync(path.join(history, name), 'utf8')).command).sort())
     .toEqual(['validate', 'version']);
+}, 30_000);
+
+it('sends one feedback report, redacts stored and supplied credentials, and ignores forged history', async () => {
+  await withServer({}, async (url, dir, seen) => {
+    const history = path.join(dir, 'recent-runs');
+    mkdirSync(history);
+    writeFileSync(path.join(history, '1600000000000-00000000-0000-4000-8000-000000000000.json'),
+      JSON.stringify({ command: 'private-customer-handle', exit_code: 0 }));
+    await run(['validate', 'same.json'], dir, {});
+    const out = await run(['feedback', 'An unclear error ' + ENV_TOKEN + ' ' + STORED_TOKEN + ' ' + BYPASS,
+      '--slots', '2,1', '--url', url], dir, ciEnv);
+    expect(out.code, out.stderr).toBe(0);
+    expect(out.stdout.trim()).toBe('Thanks for your feedback. Reference FB-123');
+    expect(seen.map(row => row.url)).toEqual(['/app/api/feedback']);
+    expect(seen[0].headers.authorization).toBe('Bearer ' + ENV_TOKEN);
+    for (const value of [...SECRETS, 'private-customer-handle']) expect(seen[0].body).not.toContain(value);
+    expect(JSON.parse(seen[0].body!)).toMatchObject({ source: 'cli', slots: [2, 1],
+      recent_commands: [{ command: 'validate', exit_code: 0 }] });
+  });
+}, 30_000);
+
+it('sends nothing when feedback is off or a signed-in report contains a code fence', async () => {
+  await withServer({}, async (url, dir, seen) => {
+    const off = await run(['feedback', 'A gap', '--url', url], dir, { ...ciEnv, REVTURBINE_FEEDBACK: 'off' });
+    expect(off.code).toBe(0);
+    expect(off.stdout).toContain('https://revturbine.com/contact');
+    const invalid = await run(['feedback', '~~~js\nexample\n~~~', '--url', url], dir, ciEnv);
+    expect(invalid.code).toBe(2);
+    expect(invalid.stderr).toContain('fenced code block');
+    expect(seen).toHaveLength(0);
+  });
 }, 30_000);
 
 describe('CI mode (REVTURBINE_TOKEN + REVTURBINE_HTTP_HEADERS)', () => {

@@ -6828,7 +6828,7 @@ var AccountInactivityWorkPassObject = z25.strictObject({
   published_tenant_threshold_revision: revision3().nullable().optional().meta(ops2)
 });
 var AccountInactivityWorkPassSchema = AccountInactivityWorkPassObject.superRefine((pass, ctx) => {
-  checkInactivityWorkPass(pass, (path, message) => ctx.addIssue({ code: "custom", path: [path], message }));
+  checkInactivityWorkPass(pass, (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 }));
 }).meta(persisted4(
   "AccountInactivityWorkPass",
   "accountInactivityWorkPasses",
@@ -6854,7 +6854,7 @@ var AccountInactivityWorkItemSchema = z25.strictObject({
   next_wakeup_at: time2().nullable().meta(ops2),
   error_reason: id2().nullable().meta(ops2)
 }).superRefine((item, ctx) => {
-  const fail = (message) => ctx.addIssue({ code: "custom", path: ["kind"], message });
+  const fail = (message2) => ctx.addIssue({ code: "custom", path: ["kind"], message: message2 });
   if (item.kind === "input" && item.input_revision === null) fail("input work pins its accepted source revision");
   if (["gap", "account"].includes(item.kind) && item.account_id === null) fail("account work names its account");
   if (item.kind === "gap" && (item.anchor_at === null || item.anchor_event_id === null)) fail("gap work names its canonical anchor");
@@ -6872,11 +6872,11 @@ var AccountInactivityPublishedEpisodeObject = z25.strictObject({
   pass: AccountInactivityWorkPassSchema
 });
 var AccountInactivityPublishedEpisodeSchema = AccountInactivityPublishedEpisodeObject.superRefine((input, ctx) => {
-  checkInactivityPublishedEpisode(input, (path, message) => ctx.addIssue({ code: "custom", path: [path], message }));
+  checkInactivityPublishedEpisode(input, (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 }));
 }).meta(named3("AccountInactivityPublishedEpisode"));
 var AccountInactivityDraftEpisodeObject = z25.strictObject({ episode: AccountInactivityEpisodeSchema, pass: AccountInactivityWorkPassSchema });
 var AccountInactivityDraftEpisodeSchema = AccountInactivityDraftEpisodeObject.superRefine((input, ctx) => {
-  checkInactivityDraftEpisode(input, (path, message) => ctx.addIssue({ code: "custom", path: [path], message }));
+  checkInactivityDraftEpisode(input, (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 }));
 }).meta(named3("AccountInactivityDraftEpisode"));
 var AccountInactivityEpisodeTransitionSchema = z25.strictObject({
   pass: AccountInactivityWorkPassSchema,
@@ -6885,10 +6885,10 @@ var AccountInactivityEpisodeTransitionSchema = z25.strictObject({
   after: AccountInactivityEpisodeSchema,
   max_previous_revision: progress()
 }).superRefine(({ pass, previous_pass: previousPass, before, after: after2, max_previous_revision: maximum }, ctx) => {
-  const identityIssue = (path, message) => ctx.addIssue({ code: "custom", path: ["after", path], message });
+  const identityIssue = (path, message2) => ctx.addIssue({ code: "custom", path: ["after", path], message: message2 });
   checkInactivityEpisodeIdentity(after2, identityIssue);
-  if (before) checkInactivityEpisodeIdentity(before, (path, message) => ctx.addIssue({ code: "custom", path: ["before", path], message }));
-  const fail = (message) => ctx.addIssue({ code: "custom", path: ["after"], message });
+  if (before) checkInactivityEpisodeIdentity(before, (path, message2) => ctx.addIssue({ code: "custom", path: ["before", path], message: message2 }));
+  const fail = (message2) => ctx.addIssue({ code: "custom", path: ["after"], message: message2 });
   if (pass.publication_status !== "pending" || !sameScope2(pass, after2)) fail("episode mutation belongs to the guarded pending pass");
   if (after2.invalidated_at === null && Date.parse(after2.effective_at) > Date.parse(pass.captured_clock)) fail("a revision cannot cross after its captured clock");
   if (before && (!sameScope2(before, after2) || before.episode_id !== after2.episode_id || before.account_id !== after2.account_id || before.episode_revision > maximum)) fail("mutation retains its scoped episode identity and indexed revision maximum");
@@ -6983,7 +6983,7 @@ var AccountInactivityGapInputObject = z25.strictObject({
   account_eligible: z25.boolean()
 });
 var AccountInactivityGapInputSchema = AccountInactivityGapInputObject.superRefine((input, ctx) => {
-  checkInactivityGap(input, (path, message) => ctx.addIssue({ code: "custom", path: [path], message }));
+  checkInactivityGap(input, (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 }));
 }).meta(named3("AccountInactivityGapInput"));
 var AccountInactivityGapDeltaObject = z25.strictObject({
   ...scope2,
@@ -6999,7 +6999,7 @@ var AccountInactivityGapDeltaObject = z25.strictObject({
   max_episode_revision: progress()
 });
 var AccountInactivityGapDeltaSchema = AccountInactivityGapDeltaObject.superRefine((delta, ctx) => {
-  checkInactivityGapDelta(delta, (path, message) => ctx.addIssue({ code: "custom", path: [path], message }));
+  checkInactivityGapDelta(delta, (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 }));
 }).meta(named3("AccountInactivityGapDelta"));
 var AccountInactivityCurrentInputObject = z25.strictObject({
   scope: AccountInactivityScopeSchema,
@@ -7016,7 +7016,7 @@ var AccountInactivityCurrentInputObject = z25.strictObject({
   processed_through: time2().nullable()
 });
 var AccountInactivityCurrentInputSchema = AccountInactivityCurrentInputObject.superRefine((input, ctx) => {
-  checkInactivityCurrent(input, (path, message) => ctx.addIssue({ code: "custom", path: [path], message }));
+  checkInactivityCurrent(input, (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 }));
 }).meta(named3("AccountInactivityCurrentInput"));
 
 // scaffold/src/customers/models/account-inactivity-threshold-sync.ts
@@ -7083,7 +7083,7 @@ var AccountInactivityThresholdChangeTransitionSchema = z26.strictObject({
   change: AccountInactivityThresholdChangeSchema.nullable(),
   quiet_days: quiet().nullable()
 }).superRefine(({ before, after: after2, change, quiet_days }, ctx) => {
-  const fail = (message) => ctx.addIssue({ code: "custom", path: ["after"], message });
+  const fail = (message2) => ctx.addIssue({ code: "custom", path: ["after"], message: message2 });
   const value = quiet_days ?? 28;
   if (before && value === before.quiet_days) {
     if (change !== null || !same(before, after2)) fail("same effective value is an explicit no-op");
@@ -7908,7 +7908,7 @@ var StripeSubscriptionItemSchema = IdField.merge(TenantIdField).merge(TimestampF
   observed_at: z31.string().datetime().meta(privateField3),
   scan_generation: z31.number().int().min(0).default(0).meta(privateField3)
 }).strict().superRefine((item, ctx) => {
-  const fail = (field2, message) => ctx.addIssue({ code: "custom", path: [field2], message });
+  const fail = (field2, message2) => ctx.addIssue({ code: "custom", path: [field2], message: message2 });
   if (item.protection !== SUBSCRIPTION_STATUS_PROTECTION[item.subscription_status]) {
     fail("protection", "Stored protection must equal the policy verdict for the status.");
   }
@@ -7971,7 +7971,7 @@ var StripeSubscriptionEvidenceSchema = IdField.merge(TenantIdField).merge(Timest
   last_error_code: z31.string().min(1).max(128).nullable().optional().meta(privateField3),
   last_error_message: z31.string().max(1e3).nullable().optional().describe("Sanitized diagnostic only; exclude credentials, headers and provider payloads.").meta(privateField3)
 }).strict().superRefine((evidence, ctx) => {
-  const fail = (field2, message) => ctx.addIssue({ code: "custom", path: [field2], message });
+  const fail = (field2, message2) => ctx.addIssue({ code: "custom", path: [field2], message: message2 });
   if (evidence.coverage_state === "complete") {
     if (evidence.protected_subscription_count == null || evidence.verified_at == null) {
       fail("protected_subscription_count", "Complete coverage records a count and a scan time.");
@@ -8031,7 +8031,7 @@ var SubscriptionEvidenceKnownSchema = z31.object({
   scan_generation: z31.number().int().min(0).meta(privateField3),
   account_binding_id: z31.string().min(1).max(255).meta(privateField3)
 }).strict().superRefine((known, ctx) => {
-  const fail = (field2, message) => ctx.addIssue({ code: "custom", path: [field2], message });
+  const fail = (field2, message2) => ctx.addIssue({ code: "custom", path: [field2], message: message2 });
   const ids = known.protected_subscription_ids;
   if (new Set(ids).size !== ids.length) {
     fail("protected_subscription_ids", "Protected subscriptions are counted distinctly.");
@@ -8323,8 +8323,8 @@ function utf8Bytes(str2) {
 function rotr(x, n) {
   return x >>> n | x << 32 - n;
 }
-function sha256Hex(message) {
-  const bytes2 = utf8Bytes(message);
+function sha256Hex(message2) {
+  const bytes2 = utf8Bytes(message2);
   const bitLen = bytes2.length * 8;
   bytes2.push(128);
   while (bytes2.length % 64 !== 56) bytes2.push(0);
@@ -8455,8 +8455,8 @@ import { z as z48 } from "zod";
 
 // scaffold/src/core/reporting-calendar.ts
 var ReportingCalendarError = class extends Error {
-  constructor(code, message) {
-    super(message);
+  constructor(code, message2) {
+    super(message2);
     this.code = code;
   }
 };
@@ -8718,17 +8718,17 @@ var EMBEDDED_PROVIDER_ID = new RegExp(`(^|[^A-Za-z0-9])(${PREFIX_ALTERNATION})_[
 var EMBEDDED_EMAIL = /[^\s@]+@[^\s@]+/;
 var ZERO_WIDTH = /[\u200B-\u200D\u2060\uFEFF\u00AD]/g;
 function normalizeBrowserText(value) {
-  let text = value.normalize("NFKC").replace(ZERO_WIDTH, "");
+  let text2 = value.normalize("NFKC").replace(ZERO_WIDTH, "");
   for (let round = 0; round < 2; round += 1) {
     try {
-      const decoded = decodeURIComponent(text);
-      if (decoded === text) break;
-      text = decoded.normalize("NFKC").replace(ZERO_WIDTH, "");
+      const decoded = decodeURIComponent(text2);
+      if (decoded === text2) break;
+      text2 = decoded.normalize("NFKC").replace(ZERO_WIDTH, "");
     } catch {
       break;
     }
   }
-  return text.trim();
+  return text2.trim();
 }
 var mintedRefSchema = (max) => z34.string().min(1).max(max).refine(
   (value) => {
@@ -8934,7 +8934,7 @@ var BillingDiscountEvidenceSchema = z37.discriminatedUnion("coverage", [
   if (d.applied.coverage !== "known") return;
   const a = d.applied.discount;
   const t = d.terms;
-  const fail = (message) => ctx.addIssue({ code: "custom", path: ["applied"], message });
+  const fail = (message2) => ctx.addIssue({ code: "custom", path: ["applied"], message: message2 });
   if (a.discount_id !== t.discount_id || a.recurrence !== t.recurrence || a.item_id !== t.item_id || JSON.stringify(a.product_ids) !== JSON.stringify(t.product_ids) || compareValidatedBillingInstants(a.starts_at, t.starts_at) !== 0 || a.ends_at === null !== (t.ends_at === null) || a.ends_at !== null && t.ends_at !== null && compareValidatedBillingInstants(a.ends_at, t.ends_at) !== 0) fail("applied discount must identify the same eligible discount and window");
   if (a.value.kind !== t.value.kind) fail("applied discount kind differs from face terms");
   else if (a.value.kind === "fixed" && t.value.kind === "fixed") {
@@ -9063,7 +9063,7 @@ var billingObservedPages = (entry) => observedList(entry).safeExtend({
   next_cursor: id7().nullable().meta(ops10),
   total_count: count3().nullable().meta(ops10)
 }).superRefine((list, ctx) => {
-  const fail = (message) => ctx.addIssue({ code: "custom", message });
+  const fail = (message2) => ctx.addIssue({ code: "custom", message: message2 });
   if (list.evidence.coverage === "unknown" && (list.pages_fetched !== 0 || list.has_more !== null || list.next_cursor !== null || list.total_count !== null)) fail("unknown pages cannot assert pagination evidence");
   if (list.evidence.coverage === "complete" && (list.pages_fetched === 0 || list.has_more !== false || list.next_cursor !== null)) fail("complete invoice-side pages require a captured terminal page");
   if (list.has_more === false && list.next_cursor !== null) fail("a terminal page cannot retain a next cursor");
@@ -9291,7 +9291,7 @@ var BillingPaymentSourceEvidenceSchema = z39.strictObject({
   linked_charge: BillingChargeObservationSchema.optional().meta(fin6),
   allocations: billingObservedPages(BillingInvoicePaymentObservationSchema).safeExtend({ subject: subject.meta(fin6) }).meta(fin6)
 }).superRefine((e, ctx) => {
-  const fail = (message) => ctx.addIssue({ code: "custom", message });
+  const fail = (message2) => ctx.addIssue({ code: "custom", message: message2 });
   const h = e.header;
   const a = e.allocations;
   const linked = e.linked_charge;
@@ -10047,7 +10047,7 @@ var BILLING_ITEM_JOIN_KEYS = ["tenant_id", "account_id", "livemode", "item_id"];
 var after = (a, b) => compareValidatedBillingInstants(a, b) > 0;
 var isNegative = (minor4) => minor4.startsWith("-");
 function refineProfile(profile, ctx) {
-  const fail = (path, message) => ctx.addIssue({ code: "custom", path, message });
+  const fail = (path, message2) => ctx.addIssue({ code: "custom", path, message: message2 });
   const p = profile;
   if (p.profile === "transaction" && p.kind === "source_observed") {
     const h = p.source_evidence.header;
@@ -10440,7 +10440,7 @@ var BillingAccountMappingRevisionSchema = z41.discriminatedUnion("basis", [
     restatement_reason: z41.enum(["merge", "split", "provider_migration", "reassignment", "error_correction"]).meta(ops13)
   })
 ]).superRefine((m, ctx) => {
-  const fail = (path, message) => ctx.addIssue({ code: "custom", path: [path], message });
+  const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
   if (m.effective_to !== null && compareValidatedBillingInstants(m.effective_to, m.effective_from) <= 0) {
     fail("effective_to", "the mapping interval [effective_from, effective_to) must be non-empty");
   }
@@ -10669,7 +10669,7 @@ var BillingGenerationSchema = z41.discriminatedUnion("status", [
     failure_code: z41.string().min(1).max(128).meta(ops13)
   })
 ]).superRefine((g, ctx) => {
-  const fail = (path, message) => ctx.addIssue({ code: "custom", path: [path], message });
+  const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
   if (g.lifecycle !== void 0) {
     if (!g.generation_id.startsWith(`lifecycle-${g.lifecycle.kind}:`) || g.generation_id === `lifecycle-${g.lifecycle.kind}:`) {
       fail("generation_id", "lifecycle generation namespace must match the payload kind");
@@ -10758,7 +10758,7 @@ var BillingCoverageCheckpointSchema = z41.discriminatedUnion("state", [
     last_observed_at: isoDateTime2().nullable().meta(ops13)
   })
 ]).superRefine((c, ctx) => {
-  const fail = (path, message) => ctx.addIssue({ code: "custom", path: [path], message });
+  const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
   if (c.state !== "unavailable" && c.earliest_complete_at !== null && compareValidatedBillingInstants(c.covered_through, c.earliest_complete_at) < 0) {
     fail("covered_through", "coverage cannot end before it begins");
   }
@@ -11783,8 +11783,8 @@ var AnalyticsCatalogConceptSchema = z48.object({
 }).meta(meta6("AnalyticsCatalogConcept"));
 var AnalyticsCatalogConceptValidatedSchema = AnalyticsCatalogConceptSchema.superRefine(
   (concept, ctx) => {
-    const problem = (path, code, message) => {
-      ctx.addIssue({ code: "custom", path, params: { code }, message });
+    const problem = (path, code, message2) => {
+      ctx.addIssue({ code: "custom", path, params: { code }, message: message2 });
     };
     const duplicates = (names) => {
       const seen = /* @__PURE__ */ new Set();
@@ -18223,7 +18223,7 @@ var ANALYTICS_VALIDATION_CODES = [
   "LEGACY_STOCK_CONCEPT_NEEDS_ATTENTION",
   "RENDER_ENCODING_INVALID"
 ];
-var issue = (code, path, message, extra) => ({ code, path, message, ...extra });
+var issue = (code, path, message2, extra) => ({ code, path, message: message2, ...extra });
 function queryFields(query) {
   const fields2 = /* @__PURE__ */ new Set([...query.metrics, ...query.group_by ?? []]);
   if (query.time) fields2.add(query.time.dimension);
@@ -20436,19 +20436,19 @@ function jsonPlainViolation(value, depth = 1) {
   return `${typeof value} is not a JSON value`;
 }
 function refineMessage(tier2) {
-  return (message, ctx) => {
-    if (!message.userId && !message.anonymousId) {
+  return (message2, ctx) => {
+    if (!message2.userId && !message2.anonymousId) {
       ctx.addIssue({
         code: "custom",
         path: ["userId"],
         message: "Segment messages must carry userId, anonymousId, or both"
       });
     }
-    const problem = jsonPlainViolation(message);
+    const problem = jsonPlainViolation(message2);
     if (problem) {
       ctx.addIssue({ code: "custom", path: [], message: `message is not JSON-plain: ${problem}` });
     }
-    if (tier2 !== "input" && message.type === "group" && message.context?.groupId !== void 0 && message.context.groupId !== message.groupId) {
+    if (tier2 !== "input" && message2.type === "group" && message2.context?.groupId !== void 0 && message2.context.groupId !== message2.groupId) {
       ctx.addIssue({
         code: "custom",
         path: ["context", "groupId"],
@@ -20728,8 +20728,8 @@ function resolvePrimaryContact(bindings, scope3, resolvedAt) {
   if (contacts.size > 1) return unresolved("ambiguous_binding");
   return { status: "resolved", binding: atNewest[0], resolved_at: resolvedAt };
 }
-function applyPrimaryContactEnrichment(message, resolution, authenticatedTenantId) {
-  if (message.userId) return { outcome: "preserved", message };
+function applyPrimaryContactEnrichment(message2, resolution, authenticatedTenantId) {
+  if (message2.userId) return { outcome: "preserved", message: message2 };
   const fail = (reason2) => ({
     outcome: "unresolved",
     code: PRIMARY_CONTACT_UNRESOLVED_CODE,
@@ -20737,15 +20737,15 @@ function applyPrimaryContactEnrichment(message, resolution, authenticatedTenantI
   });
   if (resolution.status === "unresolved") return fail(resolution.reason);
   const { binding: binding2 } = resolution;
-  const accountId = message.context?.groupId;
+  const accountId = message2.context?.groupId;
   if (binding2.tenant_id !== authenticatedTenantId || accountId === void 0 || binding2.account_id !== accountId) {
     return fail("out_of_scope");
   }
-  const context = message.context ?? {};
+  const context = message2.context ?? {};
   return {
     outcome: "enriched",
     message: {
-      ...message,
+      ...message2,
       userId: binding2.contact_user_id,
       context: {
         ...context,
@@ -20949,7 +20949,7 @@ var StripeCustomerInventorySchema = IdField.merge(TenantIdField).merge(Timestamp
   dirty: z66.boolean().default(false).describe("A webhook landed after the last observation; the next pass refetches this customer.").meta(priv),
   last_run_generation: z66.number().int().min(0).default(0).meta(priv)
 }).strict().superRefine((row3, ctx) => {
-  const fail = (field2, message) => ctx.addIssue({ code: "custom", path: [field2], message });
+  const fail = (field2, message2) => ctx.addIssue({ code: "custom", path: [field2], message: message2 });
   checkScopeColumns(row3, ctx);
   if (row3.user_link_status === "linked" !== (row3.rt_user_id !== null)) {
     fail("rt_user_id", "Only a linked customer carries an RT user id.");
@@ -21084,7 +21084,7 @@ var StripeDiscoveryRunSchema = IdField.merge(TenantIdField).merge(TimestampField
   last_complete_items: z66.number().int().min(0).nullable().default(null).meta(priv),
   last_complete_binding_fingerprint: z66.string().min(1).max(255).nullable().default(null).meta(priv)
 }).strict().superRefine((row3, ctx) => {
-  const fail = (field2, message) => ctx.addIssue({ code: "custom", path: [field2], message });
+  const fail = (field2, message2) => ctx.addIssue({ code: "custom", path: [field2], message: message2 });
   checkScopeColumns(row3, ctx);
   if (row3.population_key !== stripeDiscoveryPopulationKey(row3.population)) {
     fail("population_key", "population_key must be derived from the declared population.");
@@ -21938,7 +21938,7 @@ var BILLING_MIRROR_LOCAL_FIELDS = ["observed_at", "last_synced_at", "mirror_vers
 var GAP_REASONS = new Set(BillingCoverageGapReasonSchema.options);
 var UNAVAILABLE_REASONS = new Set(BillingCoverageUnavailableReasonSchema.options);
 function checkCommon(row3, ctx) {
-  const fail = (path, message) => ctx.addIssue({ code: "custom", path: [path], message });
+  const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
   const reasons = row3.coverage_reasons;
   if (new Set(reasons).size !== reasons.length) fail("coverage_reasons", "coverage reasons are distinct");
   if (row3.coverage_state === "complete" && reasons.length > 0) fail("coverage_reasons", "complete coverage names no reason");
@@ -22002,7 +22002,7 @@ var priceTermShape = {
 };
 var BillingMirrorPriceTermSchema = z70.strictObject(priceTermShape).superRefine((row3, ctx) => {
   checkCommon(row3, ctx);
-  const fail = (path, message) => ctx.addIssue({ code: "custom", path: [path], message });
+  const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
   if (row3.interval === null !== (row3.interval_count === null)) fail("interval_count", "interval and interval_count are both set or both null");
   if (row3.interval === null && row3.usage_type !== null) fail("usage_type", "a one-time term has no usage type");
   if (row3.interval !== null && row3.usage_type === null) fail("usage_type", "a recurring term names its usage type");
@@ -22282,7 +22282,7 @@ var checkoutSessionShape = {
 };
 var BillingMirrorCheckoutSessionSchema = z70.strictObject(checkoutSessionShape).superRefine((row3, ctx) => {
   checkCommon(row3, ctx);
-  const fail = (path, message) => ctx.addIssue({ code: "custom", path: [path], message });
+  const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
   if (row3.mode !== "subscription" && row3.subscription_provider_id !== null) fail("subscription_provider_id", "only a subscription-mode checkout creates a subscription");
   if (row3.mode === "subscription" && row3.completed_at !== null && row3.subscription_provider_id === null) {
     fail("subscription_provider_id", "a completed subscription-mode checkout names its subscription");
@@ -22409,7 +22409,7 @@ function productionBillingMirrorObservationState(entity, value) {
 }
 var IDENTITY_FIELDS = ["tenant_id", "provider", "provider_id"];
 function checkObservation(row3, ctx) {
-  const fail = (path, message) => ctx.addIssue({ code: "custom", path, message });
+  const fail = (path, message2) => ctx.addIssue({ code: "custom", path, message: message2 });
   const failState = (issues) => {
     for (const issue3 of issues) fail(["state", ...issue3.path], issue3.message);
   };
@@ -22634,7 +22634,7 @@ var MrrMovementDailyRowSchema = z71.strictObject({
   unattributed: z71.boolean().meta(ops17),
   ...rowVersion
 }).superRefine((row3, ctx) => {
-  const fail = (path, message) => ctx.addIssue({ code: "custom", path: [path], message });
+  const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
   if (row3.delta !== row3.closing - row3.opening) fail("delta", "delta is closing \u2212 opening");
   if (row3.churn_cause !== null !== (row3.account_kind === "churn")) fail("churn_cause", "exactly the account-churn rows carry a churn cause");
   if (row3.account_kind === "churn" && row3.account_closing !== 0) fail("account_kind", "an account churns only by reaching zero");
@@ -22685,7 +22685,7 @@ var MrrTenantStateRowSchema = z71.strictObject({
   updated_at: instant4().meta(ops17),
   mirror_version: rowVersion.mirror_version
 }).superRefine((row3, ctx) => {
-  const fail = (path, message) => ctx.addIssue({ code: "custom", path: [path], message });
+  const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
   if (row3.calculation_lease_token === null !== (row3.calculation_lease_expires_at === null)) {
     fail("calculation_lease_expires_at", "a lease requires both its token and expiry");
   }
@@ -22730,7 +22730,7 @@ var MrrPolicySwitchRowSchema = z71.strictObject({
   /** Retained with the switch after superseded stock expires; null means unknown legacy provenance. */
   annotation_provenance: AnalyticsAnnotationChangeSchema.nullable().default(null).meta(ops17)
 }).superRefine((row3, ctx) => {
-  const fail = (path, message) => ctx.addIssue({ code: "custom", path: [path], message });
+  const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
   const policyChanged = row3.from_policy_version !== row3.to_policy_version;
   const calendarChanged = row3.from_calendar_version !== row3.to_calendar_version;
   if (!policyChanged && !calendarChanged) fail("to_policy_version", "a switch changes the series version");
@@ -22771,7 +22771,7 @@ var OperatorEventRequestRowSchema = z71.strictObject({
   requested_at: instant4().meta(ops17),
   processed_at: instant4().nullable().meta(ops17)
 }).superRefine((row3, ctx) => {
-  const fail = (path, message) => ctx.addIssue({ code: "custom", path: [path], message });
+  const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
   if (row3.status === "sent" !== (row3.processed_at !== null)) fail("processed_at", "processed_at is set exactly when the request was sent");
   if (row3.status === "failed" && row3.last_error === null) fail("last_error", "a failed request says why");
   if (row3.status === "pending" && row3.attempts >= OPERATOR_EVENT_MAX_ATTEMPTS) fail("attempts", "a pending request has attempts left");
@@ -22865,7 +22865,7 @@ var subjectColumns = {
   outcome_polarity: z72.literal("adverse").nullable().optional().meta(ops18)
 };
 function checkSubject(row3, ctx) {
-  const fail = (path, message) => ctx.addIssue({ code: "custom", path: [path], message });
+  const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
   const movement = row3.subject_kind === "movement";
   const inactivity = row3.subject_kind === "account_inactivity";
   const named8 = row3.billing_scope_key != null && row3.billing_scope_key !== "production";
@@ -22927,7 +22927,7 @@ var AttributionTouchRowSchema = z72.strictObject({
   subscription_id: z72.string().min(1).max(255).nullable().meta(fin13)
 }).superRefine((row3, ctx) => {
   checkSubject(row3, ctx);
-  const fail = (path, message) => ctx.addIssue({ code: "custom", path: [path], message });
+  const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
   const inactivity = row3.subject_kind === "account_inactivity";
   if (inactivity !== (row3.movement_kind === null) || inactivity !== (row3.movement_direction === null)) fail("movement_kind", "only inactivity has no monetary kind or direction");
   if (inactivity && (row3.subscription_kind !== null || row3.subscription_id !== null || row3.lineage !== "threshold_crossing")) fail("lineage", "inactivity has threshold lineage and no subscription");
@@ -23006,7 +23006,7 @@ var AttributionCreditRowSchema = z72.strictObject({
   settled_reason: AttributionSettledReasonSchema.nullable().meta(ops18)
 }).superRefine((row3, ctx) => {
   checkSubject(row3, ctx);
-  const fail = (path, message) => ctx.addIssue({ code: "custom", path: [path], message });
+  const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
   const credited = row3.status === "credited";
   const inactivity = row3.subject_kind === "account_inactivity";
   if ((credited && !inactivity) !== (row3.amount_minor !== null)) fail("amount_minor", "exactly credited monetary subjects carry an amount");
@@ -23045,9 +23045,9 @@ var AttributionCreditRowSchema = z72.strictObject({
   ["tenant_id", "subject_kind", "subject_id"],
   ["tenant_id", "movement_kind", "status", "subject_at"]
 ]));
-function memberKeysOf(text) {
+function memberKeysOf(text2) {
   try {
-    const value = JSON.parse(text);
+    const value = JSON.parse(text2);
     return Array.isArray(value) && value.every((key4) => typeof key4 === "string" && key4 !== "") ? value : null;
   } catch {
     return null;
@@ -23078,7 +23078,7 @@ var AttributionRunRowSchema = z72.strictObject({
   ran_at: instant5().meta(ops18)
 }).superRefine((row3, ctx) => {
   checkSubject(row3, ctx);
-  const fail = (path, message) => ctx.addIssue({ code: "custom", path: [path], message });
+  const fail = (path, message2) => ctx.addIssue({ code: "custom", path: [path], message: message2 });
   const members = memberKeysOf(row3.member_keys);
   if (members === null) fail("member_keys", "member_keys is a JSON array of subject ids");
   else if (row3.environment_scope === "environment_billing" && (members.length === 0 || members.some((member) => !/^mrrsrc1:[a-f0-9]{64}$/.test(member)) || new Set(members).size !== members.length || (members.length === 1 ? members[0] !== row3.subject_id : members.includes(row3.subject_id)))) fail("member_keys", "a named subject names itself or its distinct source-qualified pair members");
@@ -23195,8 +23195,8 @@ var trialOrder = (properties, ctx) => {
     ctx.addIssue({ code: "custom", path: ["properties", "trial_end_date"], message: "trial_end_date precedes trial_start_date" });
   }
 };
-var personIdentity = (message, ctx) => {
-  if (!message.userId && !message.anonymousId) {
+var personIdentity = (message2, ctx) => {
+  if (!message2.userId && !message2.anonymousId) {
     ctx.addIssue({ code: "custom", path: ["userId"], message: "Segment messages must carry userId, anonymousId, or both" });
   }
 };
@@ -23224,20 +23224,20 @@ function rtMember(name) {
     properties: (required.size > 0 ? z73.looseObject(props) : z73.looseObject(props).optional()).meta(Unrestricted35)
   }).meta({ anyOf: PERSON_IDENTITY_ANY_OF2 });
 }
-var refineB2B = (message, ctx) => {
-  personIdentity(message, ctx);
-  trialOrder(message.properties, ctx);
+var refineB2B = (message2, ctx) => {
+  personIdentity(message2, ctx);
+  trialOrder(message2.properties, ctx);
 };
 var SegmentB2BTrackEventSchema = z73.discriminatedUnion("event", B2B_SEGMENT_EVENT_NAMES.map(segmentMember)).superRefine(refineB2B).meta(external("SegmentB2BTrackEvent"));
 var RevturbineB2BTrackEventSchema = z73.discriminatedUnion("event", B2B_SEGMENT_EVENT_NAMES.map(rtMember)).superRefine(refineB2B).meta(external("RevturbineB2BTrackEvent"));
 var issueText = (error2) => error2.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`);
-function validateB2BTrack(message, profile = "revturbine") {
-  const event = message?.event;
+function validateB2BTrack(message2, profile = "revturbine") {
+  const event = message2?.event;
   if (typeof event !== "string" || canonicalB2BEventName(event) !== event) return { ok: false, reason: "not_b2b_event" };
-  const segment = SegmentB2BTrackEventSchema.safeParse(message);
+  const segment = SegmentB2BTrackEventSchema.safeParse(message2);
   if (!segment.success) return { ok: false, reason: "segment_violation", issues: issueText(segment.error) };
   if (profile === "segment") return { ok: true, profile, event };
-  const rt = RevturbineB2BTrackEventSchema.safeParse(message);
+  const rt = RevturbineB2BTrackEventSchema.safeParse(message2);
   if (!rt.success) return { ok: false, reason: "rt_requirement", event, issues: issueText(rt.error) };
   return { ok: true, profile, event };
 }
@@ -23385,8 +23385,8 @@ var SandboxWebhookDispatchSchema = z74.object({
   generation_id: SandboxWebhookReplayEnvelopeSchema.shape.generation_id,
   credential_revision: SandboxWebhookReplayEnvelopeSchema.shape.credential_revision,
   event_id: z74.string().min(1).max(255).meta(privateField4)
-}).strict().superRefine((message, ctx) => {
-  if (!message.billing_source.environment_id || message.billing_source.environment_id === "production" || message.tenant_id !== message.billing_source.tenant_id || message.billing_scope_key !== billingStorageScopeKey(message.billing_source)) {
+}).strict().superRefine((message2, ctx) => {
+  if (!message2.billing_source.environment_id || message2.billing_source.environment_id === "production" || message2.tenant_id !== message2.billing_source.tenant_id || message2.billing_scope_key !== billingStorageScopeKey(message2.billing_source)) {
     ctx.addIssue({ code: "custom", message: "Dispatch must name one retained sandbox source" });
   }
 }).meta(transient15("SandboxWebhookDispatch"));
@@ -23443,7 +23443,7 @@ var WebhookDeliverySchema = IdField.merge(TenantIdField).merge(TimestampFields).
   replay_count: attempts(),
   last_replayed_at: optionalTime3()
 }).strict().superRefine((receipt, ctx) => {
-  const fail = (field2, message) => ctx.addIssue({ code: "custom", path: [field2], message });
+  const fail = (field2, message2) => ctx.addIssue({ code: "custom", path: [field2], message: message2 });
   if (receipt.envelope?.version === 2) {
     if (receipt.tenant_id !== receipt.envelope.billing_source.tenant_id || receipt.billing_scope_key !== receipt.envelope.billing_scope_key) {
       fail("envelope", "Receipt tenant and stored partition must match retained sandbox authority.");
@@ -26644,7 +26644,7 @@ var metadata5 = (id14) => ({
   ...DataClassification.Operational,
   "x-revturbine-schema-persistence": SchemaPersistence.Transient
 });
-var issue2 = (ctx, message) => ctx.addIssue({ code: "custom", message });
+var issue2 = (ctx, message2) => ctx.addIssue({ code: "custom", message: message2 });
 var bytes = (value) => new TextEncoder().encode(canonicalizeJson(value)).byteLength;
 var bounded = (max) => (value, ctx) => {
   if (bytes(value) > max) issue2(ctx, `canonical control/result exceeds ${max} bytes`);
@@ -27598,7 +27598,7 @@ var IdentityLineageSchema = z91.object({
 // scaffold/src/core/auth/scoped-ingest-key-schema.ts
 import { z as z92 } from "zod";
 
-// node_modules/zod-openapi/dist/components-DiNDbisK.mjs
+// ../rl5-feedback-schema/node_modules/.pnpm/zod-openapi@5.4.6_zod@4.4.3/node_modules/zod-openapi/dist/components-DiNDbisK.mjs
 import { globalRegistry } from "zod/v4/core";
 import { globalRegistry as globalRegistry$1, object, registry, toJSONSchema as toJSONSchema$1 } from "zod/v4";
 var isAnyZodType = (schema) => typeof schema === "object" && schema !== null && "_zod" in schema;
@@ -28915,13 +28915,13 @@ var KINDS = [
   { list: "plan_variations", objectType: "plan_variation", label: "plan variation" },
   { list: "addon_variations", objectType: "addon_variation", label: "add-on variation" }
 ];
-function finding(code, target, message) {
+function finding(code, target, message2) {
   const entry = getCatalogEntry(code);
   return {
     code,
     severity: entry?.severity ?? "warning",
     targetRef: { studio: "plans-entitlements", ...target },
-    message,
+    message: message2,
     ...entry?.specRef ? { specRef: entry.specRef } : {}
   };
 }
@@ -29099,6 +29099,45 @@ var ValidationFindingSchema = z94.object({
   "x-revturbine-schema-persistence": SchemaPersistence.Transient,
   "x-revturbine-schema-exposure": SchemaExposure.External
 });
+
+// scaffold/src/user/models/feedback.ts
+import { z as z95 } from "zod";
+var text = (max) => z95.string().trim().min(1).max(max);
+var message = text(4e3).refine((value) => !/(?:`{3}|~{3})/.test(value), {
+  message: "Describe the problem without a fenced code block."
+});
+var effect = z95.enum(["blocked", "worked-around", "slowed-down"]);
+var cliReport = z95.strictObject({
+  source: z95.literal("cli"),
+  message,
+  reason: z95.enum(["worked-around", "sources-disagree", "had-to-guess", "unclear-error", "missing-capability"]).optional(),
+  effect: effect.optional(),
+  about: text(256).optional(),
+  where: text(256).optional(),
+  sdk_status: text(256).optional(),
+  slots: z95.tuple([z95.int().nonnegative(), z95.int().nonnegative()]).optional(),
+  goal: text(512).optional(),
+  email: z95.email().max(254).optional(),
+  cli_version: text(64),
+  schema_version: text(64),
+  sdk_version: text(64).nullable(),
+  os: text(32),
+  agent: text(32).nullable(),
+  recent_commands: z95.array(z95.strictObject({
+    command: text(128),
+    exit_code: z95.int().min(0).max(255)
+  })).max(20)
+});
+var dashboardReport = z95.strictObject({
+  source: z95.literal("dashboard"),
+  goal: message,
+  message,
+  effect: effect.optional(),
+  page: z95.string().max(512).regex(/^\/(?!\/)[^?#\s]*$/),
+  app_version: text(128)
+});
+var FeedbackReportSchema = z95.discriminatedUnion("source", [cliReport, dashboardReport]);
+var FeedbackReceiptSchema = z95.strictObject({ reference: text(64) });
 export {
   ACCOUNT_CREATION_PENDING_REASONS,
   ACCOUNT_CREATION_SOURCES,
@@ -29636,6 +29675,8 @@ export {
   FeatureFlagSchema,
   FeatureFlagValueSchema,
   FeatureGateTriggerPayloadSchema,
+  FeedbackReceiptSchema,
+  FeedbackReportSchema,
   FieldDefinitionSchema,
   FlagValueTypeSchema,
   FreeTrialRuleSchema,

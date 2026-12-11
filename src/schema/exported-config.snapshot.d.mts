@@ -18,3 +18,8 @@ export const PlaybookSchema: ParseSurface;
 export const RevTurbineConfigSchema: ParseSurface;
 /** @deprecated legacy alias of RevTurbineConfigSchema (plan 104). */
 export const ExportedConfigSchema: ParseSurface;
+
+export const FeedbackReportSchema: ParseSurface;
+export const FeedbackReceiptSchema: {
+  safeParse(value: unknown): { success: true; data: { reference: string } } | { success: false };
+};

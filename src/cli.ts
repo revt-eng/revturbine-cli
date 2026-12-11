@@ -38,6 +38,7 @@ import { getCredential, normalizeBaseUrl, removeCredential, resolveConfigDir } f
 import { deviceLogin } from './lib/device-auth';
 import { signup } from './lib/signup';
 import { trackEvent, shouldTrackCommandExecution } from './lib/track';
+import { submitFeedback, type FeedbackOptions } from './lib/feedback';
 import { diffExportedConfig, formatDiff } from './lib/config-diff';
 import { pruneQuery } from './lib/prune';
 import { fetchValidation, formatFindings as renderFindings, hasBlockingFindings, type ValidationFinding } from './lib/config-validate';
@@ -711,23 +712,48 @@ function formatFindings(findings: ReadonlyArray<ValidationFinding>): string {
 
 // Keep each run separate so simultaneous CLI processes cannot overwrite one
 // another. Only Commander-declared names reach disk, even on a usage error.
+const knownCommands = new Set(['unknown', 'version']);
 function observeRun(command: Command, parents: string[] = []) {
+  if (parents.length) knownCommands.add(parents.join(' '));
   command.hook('preSubcommand', (_parent, child) => {
     currentCommand = [...parents, child.name()].join(' ');
   });
   for (const child of command.commands) observeRun(child, [...parents, child.name()]);
 }
 
+function runHistoryDirectory(): string {
+  return path.join(process.env.REVTURBINE_CONFIG_DIR || path.join(homedir(), '.revturbine'), 'recent-runs');
+}
+
+function historyNames(dir: string): string[] {
+  return readdirSync(dir).filter(file => /^\d{13}-[0-9a-f-]{36}\.json$/.test(file)).sort();
+}
+
+// Treat previously written history as untrusted. Report only known commands and exit codes.
+function recentCommands(): { command: string; exit_code: number }[] {
+  const dir = runHistoryDirectory();
+  if (!existsSync(dir)) return [];
+  try {
+    return historyNames(dir).slice(-5).flatMap(file => {
+      try {
+        const row = JSON.parse(readFileSync(path.join(dir, file), 'utf8'));
+        if (!row || !knownCommands.has(row.command) || !Number.isInteger(row.exit_code) || row.exit_code < 0 || row.exit_code > 255) return [];
+        return [{ command: String(row.command), exit_code: Number(row.exit_code) }];
+      } catch { return []; }
+    });
+  } catch { return []; }
+}
+
 let currentCommand = 'unknown';
 function recordRun(exitCode: number) {
   try {
-    const dir = path.join(process.env.REVTURBINE_CONFIG_DIR || path.join(homedir(), '.revturbine'), 'recent-runs');
+    const dir = runHistoryDirectory();
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     const time = new Date();
     const name = time.getTime() + '-' + randomUUID() + '.json';
     const run = { command: currentCommand, exit_code: exitCode, rule_codes: [...reportedRules], time: time.toISOString() };
     writeFileSync(path.join(dir, name), JSON.stringify(run), { mode: 0o600, flag: 'wx' });
-    const files = readdirSync(dir).filter(file => /^\d{13}-[0-9a-f-]{36}\.json$/.test(file)).sort();
+    const files = historyNames(dir);
     for (const stale of files.slice(0, -20)) {
       try { unlinkSync(path.join(dir, stale)); } catch { /* A simultaneous run may have pruned it. */ }
     }
@@ -761,6 +787,34 @@ program
   .option(NO_LOCAL_FLAG, "Ignore the repo-pinned CLI and run this installation")
   .showHelpAfterError()
   .addHelpText('after', HELP_AFTER);
+
+program.command('feedback <message>')
+  .description('Send RevTurbine a report and get a reference.')
+  .option('--reason <reason>', 'worked-around, sources-disagree, had-to-guess, unclear-error or missing-capability')
+  .option('--effect <effect>', 'blocked, worked-around or slowed-down')
+  .option('--about <subject>', 'Command, skill or documentation page')
+  .option('--where <names>', 'File and function names only')
+  .option('--sdk-status <status>', 'SDK start-up status')
+  .option('--slots <unmounted,untargeted>', 'Two nonnegative counts separated by a comma')
+  .option('--goal <goal>', 'What you are building')
+  .option('--email <email>', 'Optional reply address')
+  .option('-u, --url <url>', 'RevTurbine instance URL', DEFAULT_URL)
+  .action(async (message: string, options: FeedbackOptions & { url: string }) => {
+    const connection = connect(options.url, undefined, () => {});
+    const stored = getCredential(connection.url);
+    if (stored) registerSecrets([stored.token]);
+    const context = {
+      cli_version: pkgVersion, schema_version: SCHEMA_VERSION, sdk_version: findInstalledSdk(process.cwd()) ?? null,
+      os: process.platform, agent: detectHarness(process.env).agentId, recent_commands: recentCommands(),
+    };
+    const send = connection.hasToken ? (body: string) => fetch(connection.url + '/api/feedback', {
+      method: 'POST', headers: connection.headers, body, redirect: 'error', signal: AbortSignal.timeout(10000),
+    }) : undefined;
+    const result = await submitFeedback(message, options, context, send, process.env.REVTURBINE_FEEDBACK === 'off');
+    if (result.code === EXIT.OK) process.stdout.write(result.text + '\n');
+    else diagRaw(result.text);
+    process.exitCode = result.code;
+  });
 
 // ── Set up ───────────────────────────────────────────────────────────────────
 
