@@ -8,12 +8,13 @@ const context = { cli_version: '1', schema_version: '2', sdk_version: null, agen
 it('sends one redacted report and returns its reference', async () => {
   registerSecrets(['fixture-private-token']);
   const send = vi.fn<(body: string) => Promise<Response>>().mockResolvedValue(Response.json({ reference: 'FB-123' }));
-  const result = await submitFeedback('Got fixture-private-token', { slots: '2,0' }, context, send, false);
+  const result = await submitFeedback('Got fixture-private-token', { slots: '2,0' }, { ...context, sdk_version: '1.0.0+fixture-private-token' }, send, false);
   expect(result).toEqual({ code: 0, text: 'Thanks for your feedback. Reference FB-123' });
   expect(send).toHaveBeenCalledTimes(1);
   const body = JSON.parse(send.mock.calls[0][0]);
   expect(body.message).toBe('Got <redacted>');
   expect(body.slots).toEqual([2, 0]);
+  expect(body.sdk_version).toBe('1.0.0+<redacted>');
   expect(body.recent_commands).toEqual(context.recent_commands);
 });
 

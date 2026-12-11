@@ -38,7 +38,8 @@ export async function submitFeedback(
     const issue = result.error.issues[0];
     return { code: EXIT.USAGE, text: 'Invalid ' + issue.path.join('.') + '. ' + issue.message };
   }
-  const body = JSON.stringify(result.data);
+  // Also scrub automatically discovered version labels and command metadata.
+  const body = JSON.stringify(result.data, (_key, value) => typeof value === 'string' ? redact(value) : value);
   const fallback = body + '\n' + contact;
   if (disabled) return { code: EXIT.OK, text: fallback };
   if (!send) return { code: EXIT.AUTH, text: fallback };
