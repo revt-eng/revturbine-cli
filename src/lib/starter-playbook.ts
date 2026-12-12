@@ -30,8 +30,8 @@
 import { PlaybookSchema } from '../schema/exported-config.snapshot.mjs';
 import { evaluate as evaluateOffline } from '../schema/validators.snapshot.mjs';
 
-/** Written at the target repo root; referenced by the SDK provider and `validate`. */
-export const STARTER_PLAYBOOK_FILENAME = 'revturbine.playbook.json';
+// Its own module, so `init` can name the file without loading the schema (src/cli.ts).
+export { STARTER_PLAYBOOK_FILENAME } from './starter-playbook-filename';
 
 export const STARTER_PLAYBOOK = {
   artifact_type: 'playbook',

@@ -29,9 +29,17 @@ import { spawn, spawnSync } from 'node:child_process';
 import { Command, CommanderError } from 'commander';
 import { z } from 'zod';
 
-import { RevTurbineConfigSchema } from './schema/exported-config.snapshot.mjs';
-import { evaluate as evaluateOffline } from './schema/validators.snapshot.mjs';
 import { SCHEMA_VERSION } from './schema/version';
+
+// Loaded only by the commands that use them. Building the vendored schema takes seconds of CPU at
+// import time, which every other command, --version included, would otherwise pay on each run. The
+// bundle stays one file: esbuild initialises a module imported this way when the import runs.
+const loadSchema = () => import('./schema/exported-config.snapshot.mjs');
+const loadValidators = () => import('./schema/validators.snapshot.mjs');
+const loadOfflineSchema = () => import('./lib/offline-schema');
+const loadOfflineCheck = () => import('./lib/offline-config-check');
+const loadStarter = () => import('./lib/starter-playbook');
+const loadEvaluateLocal = () => import('./lib/evaluate-local');
 import { getCredential, normalizeBaseUrl, removeCredential, resolveConfigDir } from './lib/credentials';
 import { deviceLogin } from './lib/device-auth';
 import { signup } from './lib/signup';
@@ -48,7 +56,6 @@ import {
 import { resolveActiveDraft } from './lib/drafts';
 import { classifyRefusal, classifyToken, formatAuthentication, formatRefusal, parseRefusalEnvelope, type Refusal } from './lib/whoami';
 import { parseDecisionContext } from './lib/evaluate-context';
-import { evaluateLocal, resolvePlacementComponentType } from './lib/evaluate-local';
 import { createIngestKey, listIngestKeys, revokeIngestKey, formatIngestKeyLine } from './lib/ingest-keys';
 import {
   MAX_EVENTS_PER_BATCH,
@@ -59,12 +66,10 @@ import {
   summarize,
 } from './lib/events-ingest';
 import { DELEGATION_ENV, NO_LOCAL_FLAG, planDelegation, skewNotice } from './lib/delegate';
-import { schemaForConfig } from './lib/offline-schema';
 import { CUSTOMER_RESOURCES, CUSTOMER_RESOURCE_TYPES, confirmedCatalogPage, linkInput, listItems, objectInput, positivePage, provisioningPath, type CustomerResource } from './lib/customer-provisioning';
 import { confirmDownloadEnvironment, environmentItem, environmentPriceLinksPath, environmentRefusal, environmentSummary, exportPath, priceLinksItem, validEnvironmentHandle } from './lib/environments';
-import { checkOfflineConfig, offlineAdvisories } from './lib/offline-config-check';
 import { declaredSdk, detectPackageManager, detectStack, installArgs, integrationFileReason, newProjectManifest, planInstall, planStarter } from './lib/init';
-import { STARTER_PLAYBOOK, STARTER_PLAYBOOK_FILENAME, validatePlaybook } from './lib/starter-playbook';
+import { STARTER_PLAYBOOK_FILENAME } from './lib/starter-playbook-filename';
 import { detectHarness, finalOutputLines, isAgentId, skillsAddArgs, SKILLS_SOURCE, SUPPORTED_AGENTS, type SkillsOutcome } from './lib/init-skills';
 import { generateHandleTypes } from './lib/handles-codegen';
 import { classFromStatus, diag, diagRaw, DIFF_EXIT, DRY_RUN_EXIT, diffExitCode, emit, EXIT, fail, isNetworkError, redact, registerSecrets } from './lib/output';
@@ -172,7 +177,7 @@ function loadConfig(file: string): unknown {
  * server/SDK are the strict-reject tier. The pure decision lives in
  * `checkOfflineConfig`; this wrapper only does the IO (diag/diagRaw).
  */
-function verifyConfig(file: string): unknown | null {
+async function verifyConfig(file: string): Promise<unknown | null> {
   const parsed = loadConfig(file);
   const header = readPlaybookHeader(parsed);
 
@@ -189,6 +194,7 @@ function verifyConfig(file: string): unknown | null {
     throw err;
   }
 
+  const { checkOfflineConfig } = await loadOfflineCheck();
   const check = checkOfflineConfig(parsed);
   if (!check.ok) {
     diag(`✗ ${file}: schema validation FAILED:`);
@@ -882,6 +888,7 @@ program
     if (playbookAdded) {
       // REQ-7: validate in-process, before writing — never leave a config on
       // disk that `revturbine validate` would immediately reject.
+      const { STARTER_PLAYBOOK, validatePlaybook } = await loadStarter();
       const check = validatePlaybook(STARTER_PLAYBOOK);
       if (!check.ok) {
         fail(
@@ -1116,8 +1123,9 @@ program
   .command('schema')
   .description('Emit the bundled RevTurbineConfig JSON schema for an agent to author against.')
   .option('--json', 'Accepted for symmetry; output is always JSON')
-  .action(() => {
+  .action(async () => {
     try {
+      const { RevTurbineConfigSchema } = await loadSchema();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const jsonSchema = (z as any).toJSONSchema(RevTurbineConfigSchema, { unrepresentable: 'any' });
       emit({ schema_version: SCHEMA_VERSION, schema: jsonSchema }, true);
@@ -1208,6 +1216,7 @@ program
       // the file-computable subset of the same catalog the server runs.
       // `validate --draft` remains the authoritative full-catalog check.
       let blockedFiles = 0;
+      const [{ schemaForConfig }, { evaluate: evaluateOffline }, { offlineAdvisories }] = await Promise.all([loadOfflineSchema(), loadValidators(), loadOfflineCheck()]);
       for (const file of files) {
         const raw = loadConfig(file);
         // Shape-aware: a canonical Playbook is not described by the legacy
@@ -1354,7 +1363,7 @@ program
       diag(`✓ Wrote report ${file}`);
     };
 
-    const config = verifyConfig(configFile);
+    const config = await verifyConfig(configFile);
     if (config === null) {
       writeReport(reportForOfflineFailure());
       fail(EXIT.VALIDATION, `Fix the issues above in ${configFile}, then re-run.`);
@@ -1467,7 +1476,7 @@ program
     let conn: Connection;
     let playbookVersionId: string;
     if (sel.kind === 'file') {
-      const config = verifyConfig(sel.path);
+      const config = await verifyConfig(sel.path);
       if (config === null) fail(EXIT.VALIDATION, `Fix the issues above in ${sel.path}, then re-run.`);
       conn = connect(opts.url, uploadTenantFor(opts.url, config, opts.tenantId));
       diag(`Staging ${sel.path} as the open draft …`);
@@ -1682,6 +1691,7 @@ program
       // `--component-type`, or deprecated `--surface-type`) resolves the
       // slot-keyed getPlacement decision
       // (plan 147 TASK-17) from the fetched Playbook's `placement_slots`.
+      const { evaluateLocal, resolvePlacementComponentType } = await loadEvaluateLocal();
       const componentType = resolvePlacementComponentType(opts);
       const wantsSlot = Boolean(opts.slot || componentType);
       if (opts.entitlement && wantsSlot) {
