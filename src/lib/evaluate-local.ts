@@ -22,7 +22,8 @@
  * probe); a failed/404 response is ignored by the SDK and never affects
  * decisions. Nothing here posts a user context to any server.
  */
-import { initRevTurbine } from '@revturbine/sdk/headless';
+// Type-only here: importing the SDK costs over a second, so evaluateLocal loads it when it runs.
+import type { initRevTurbine } from '@revturbine/sdk/headless';
 import type { UsageEntryInput } from './evaluate-context';
 
 type SessionOptions = Parameters<typeof initRevTurbine>[0];
@@ -138,6 +139,7 @@ export async function evaluateLocal(
 
   // The config is operator-supplied JSON already validated server-side at
   // export; the SDK re-validates/normalizes it at the localRuntime boundary.
+  const { initRevTurbine } = await import('@revturbine/sdk/headless');
   const session = await initRevTurbine({
     user,
     localRuntime: {
