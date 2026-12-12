@@ -142,6 +142,16 @@ describe('postBatch', () => {
     expect(r.result).toMatchObject({ accepted: 2, request_id: 'req-1' });
   });
 
+  it('reports the batch position and reason for a quarantined event', async () => {
+    const issue = { index: 1, event_name: 'payment_failed', reason: 'schema_violation', detail: 'billing_ref is required' };
+    const fetchImpl = async () => Response.json({ accepted: 1, quarantined: 1, quarantine_issues: [issue] }, { status: 202 });
+    const response = await postBatch('https://x.test', headers, [ev(), ev()], fetchImpl);
+    if (!response.result) throw Error('missing batch result');
+    const summary = summarize([response.result], 2);
+    expect(summary.results[0].quarantine_issues).toEqual([issue]);
+    expect(formatSummary(summary)).toContain('batch 1, events[1] "payment_failed": "schema_violation" "billing_ref is required"');
+  });
+
   it('returns a non-2xx rather than throwing', async () => {
     const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ error: 'ingest_scope_required' }), { status: 403 }));
     const r = await postBatch('https://x.test', headers, [ev()], fetchImpl as unknown as typeof fetch);

@@ -38,6 +38,7 @@ export interface BatchResult {
   accepted: number;
   quarantined: number;
   dropped_unscoped: number;
+  quarantine_issues?: Array<{ index: number; event_name: string; reason: string; detail: string | null }>;
   rejected: Array<{ index: number; issues: unknown }>;
   request_id: string | null;
 }
@@ -158,6 +159,14 @@ function readResult(json: Record<string, unknown>): BatchResult {
     accepted: num(json.accepted),
     quarantined: num(json.quarantined),
     dropped_unscoped: num(json.dropped_unscoped),
+    ...(Array.isArray(json.quarantine_issues) ? {
+      quarantine_issues: json.quarantine_issues.flatMap(issue => {
+        if (!issue || !Number.isSafeInteger(issue.index) || issue.index < 0 ||
+            typeof issue.event_name !== 'string' || typeof issue.reason !== 'string' ||
+            (issue.detail !== null && typeof issue.detail !== 'string')) return [];
+        return [{ index: issue.index, event_name: issue.event_name, reason: issue.reason, detail: issue.detail }];
+      }),
+    } : {}),
     rejected: Array.isArray(json.rejected)
       ? (json.rejected as Array<{ index: number; issues: unknown }>)
       : [],
@@ -208,7 +217,13 @@ export function formatSummary(summary: IngestSummary): string {
     `ingested ${summary.accepted}/${summary.events} event(s) in ${summary.batches} batch(es)`,
   ];
   if (summary.quarantined > 0) {
-    lines.push(`  quarantined: ${summary.quarantined} (payload failed its platform contract)`);
+    lines.push(`  quarantined: ${summary.quarantined}`);
+    summary.results.forEach((batch, index) => {
+      for (const issue of batch.quarantine_issues ?? []) {
+        const label = `batch ${index + 1}, events[${issue.index}] ${JSON.stringify(issue.event_name)}`;
+        lines.push(`    ${label}: ${JSON.stringify(issue.reason)}${issue.detail ? ' ' + JSON.stringify(issue.detail) : ''}`);
+      }
+    });
   }
   if (summary.rejected > 0) {
     lines.push(`  rejected: ${summary.rejected} (malformed on the wire)`);
