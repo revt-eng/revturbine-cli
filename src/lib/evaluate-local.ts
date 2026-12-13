@@ -131,7 +131,7 @@ export async function evaluateLocal(
   config: unknown,
   input: EvaluateLocalInput,
 ): Promise<EvaluateLocalResult> {
-  const user: Record<string, unknown> = { id: input.userId };
+  const user: { id: string } & Record<string, unknown> = { id: input.userId };
   if (input.planHandle) user.plan_handle = input.planHandle;
   if (input.traits && Object.keys(input.traits).length > 0) user.custom = input.traits;
   if (input.usage) user.usage = input.usage;
