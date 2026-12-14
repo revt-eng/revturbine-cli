@@ -24789,10 +24789,14 @@ var headerFields = {
   schema_version: true,
   tenant_id: true
 };
+var SdkUiPathActionTypeSchema = ContentUiPathSchema.shape.action_type.exclude(["custom"]).meta(publicContract("SdkUiPathActionType"));
+var RuntimeUiPathActionTypeSchema = z81.enum(ContentUiPathSchema.shape.action_type.options).meta(publicContract("RuntimeUiPathActionType"));
 var SdkContentUiPathSchema = ContentUiPathSchema.extend({
-  action_type: ContentUiPathSchema.shape.action_type.exclude(["custom"]).meta({ ...ContentUiPathSchema.shape.action_type.meta() })
+  action_type: SdkUiPathActionTypeSchema.meta({ ...ContentUiPathSchema.shape.action_type.meta() })
 }).meta(publicContract("SdkContentUiPath"));
-var RuntimeContentUiPathSchema = z81.object(ContentUiPathSchema.shape).meta(publicContract("RuntimeContentUiPath"));
+var RuntimeContentUiPathSchema = ContentUiPathSchema.extend({
+  action_type: RuntimeUiPathActionTypeSchema.meta({ ...ContentUiPathSchema.shape.action_type.meta() })
+}).meta(publicContract("RuntimeContentUiPath"));
 var legacyBody = publicModel(PlaybookBodySchema, bodyFields, "SdkPlaybookBody").extend({
   content_ui_paths: z81.array(SdkContentUiPathSchema).meta({ ...PlaybookBodySchema.shape.content_ui_paths.meta() }),
   placement_payloads: z81.array(SdkConfigStandalonePlacementPayloadSchema).optional().meta({ ...PlaybookBodySchema.shape.placement_payloads.meta() }),
@@ -31219,6 +31223,7 @@ export {
   RuntimePromotionSnapshotSchema,
   RuntimeStudioPayloadCapsSchema,
   RuntimeStudioPayloadSchema,
+  RuntimeUiPathActionTypeSchema,
   SDK_AUTOMATIC_NON_EMITTED_NAMES,
   SDK_CLIENT_EVENT_NAMES,
   SDK_META_EVENT_NAMES,
@@ -31339,6 +31344,7 @@ export {
   SdkTenantConfigSchema,
   SdkTrackEventSchema,
   SdkTrialInstanceSchema,
+  SdkUiPathActionTypeSchema,
   SdkUserContextInputSchema,
   SdkUserContextSnapshotSchema,
   SdkWebhookDeliverySchema,
