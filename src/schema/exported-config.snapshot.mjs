@@ -24707,14 +24707,41 @@ var legacyPayloadFields = {
 };
 var SdkPlacementPayloadSchema = publicModel(PlacementPayloadSchema, legacyPayloadFields, "SdkPlacementPayload").extend({ max_period_unit: CapPeriodSchema.default("session") }).meta(publicContract("SdkPlacementPayload"));
 var placementFields = { category: true, id: true, name: true, objective: true, order: true, payloads: true, trigger: true, slot_default: true };
-var SdkConfigPlacementItemSchema = publicModel(RevTurbineConfigPlacementItemSchema, placementFields, "SdkConfigPlacementItem");
-var SdkPlaybookPlacementItemSchema = publicModel(RevTurbineConfigPlacementItemSchema, placementFields, "SdkPlaybookPlacementItem");
-var SdkExportedConfigPlacementItemSchema = publicModel(RevTurbineConfigPlacementItemSchema, placementFields, "SdkExportedConfigPlacementItem");
+var SdkPeriodCapSchema = RevTurbineConfigPeriodCapSchema.extend({
+  period: RevTurbineConfigPeriodCapSchema.shape.period.exclude(["episode"]).meta({ ...RevTurbineConfigPeriodCapSchema.shape.period.meta() })
+}).meta(publicContract("SdkPeriodCap"));
+var SdkStudioPayloadCapsSchema = RevTurbineConfigStudioPayloadCapsSchema.extend({
+  max_per_period: SdkPeriodCapSchema.optional().meta({ ...RevTurbineConfigStudioPayloadCapsSchema.shape.max_per_period.meta() })
+}).meta(publicContract("SdkStudioPayloadCaps"));
+var SdkStudioPayloadSchema = RevTurbineConfigStudioPayloadSchema.extend({
+  caps: SdkStudioPayloadCapsSchema.optional().meta({ ...RevTurbineConfigStudioPayloadSchema.shape.caps.meta() })
+}).meta(publicContract("SdkStudioPayload"));
+var SdkConfigStandalonePlacementPayloadSchema = RevTurbineConfigPlacementPayloadItemSchema.extend({
+  caps: SdkStudioPayloadCapsSchema.optional().meta({ ...RevTurbineConfigPlacementPayloadItemSchema.shape.caps.meta() })
+}).meta(publicContract("SdkConfigStandalonePlacementPayload"));
+var RuntimePeriodCapSchema = z81.object(RevTurbineConfigPeriodCapSchema.shape).meta(publicContract("RuntimePeriodCap"));
+var RuntimeStudioPayloadCapsSchema = RevTurbineConfigStudioPayloadCapsSchema.extend({
+  max_per_period: RuntimePeriodCapSchema.optional().meta({ ...RevTurbineConfigStudioPayloadCapsSchema.shape.max_per_period.meta() })
+}).meta(publicContract("RuntimeStudioPayloadCaps"));
+var RuntimeStudioPayloadSchema = RevTurbineConfigStudioPayloadSchema.extend({
+  caps: RuntimeStudioPayloadCapsSchema.optional().meta({ ...RevTurbineConfigStudioPayloadSchema.shape.caps.meta() })
+}).meta(publicContract("RuntimeStudioPayload"));
+var RuntimeConfigStandalonePlacementPayloadSchema = RevTurbineConfigPlacementPayloadItemSchema.extend({
+  caps: RuntimeStudioPayloadCapsSchema.optional().meta({ ...RevTurbineConfigPlacementPayloadItemSchema.shape.caps.meta() })
+}).meta(publicContract("RuntimeConfigStandalonePlacementPayload"));
+var legacyPlacementItem = publicModel(RevTurbineConfigPlacementItemSchema, placementFields, "SdkConfigPlacementItem").extend({
+  payloads: z81.array(SdkStudioPayloadSchema).meta({ ...RevTurbineConfigPlacementItemSchema.shape.payloads.meta() })
+});
+var SdkConfigPlacementItemSchema = legacyPlacementItem.meta(publicContract("SdkConfigPlacementItem"));
+var SdkPlaybookPlacementItemSchema = legacyPlacementItem.meta(publicContract("SdkPlaybookPlacementItem"));
+var SdkExportedConfigPlacementItemSchema = legacyPlacementItem.meta(publicContract("SdkExportedConfigPlacementItem"));
 var RuntimePlacementItemSchema = publicModel(
   RevTurbineConfigPlacementItemSchema,
   { ...placementFields, qualifier: true, moment: true },
   "RuntimePlacementItem"
-);
+).extend({
+  payloads: z81.array(RuntimeStudioPayloadSchema).meta({ ...RevTurbineConfigPlacementItemSchema.shape.payloads.meta() })
+}).meta(publicContract("RuntimePlacementItem"));
 var slotFields = { description: true, id: true, label: true, placement_handle: true, surface_type: true, template: true };
 var SdkConfigPlacementSlotSchema = publicModel(RevTurbineConfigPlacementSlotsItemSchema, slotFields, "SdkConfigPlacementSlot");
 var RuntimePlacementSlotSchema = publicModel(RevTurbineConfigPlacementSlotsItemSchema, slotFields, "RuntimePlacementSlot");
@@ -24762,7 +24789,13 @@ var headerFields = {
   schema_version: true,
   tenant_id: true
 };
+var SdkContentUiPathSchema = ContentUiPathSchema.extend({
+  action_type: ContentUiPathSchema.shape.action_type.exclude(["custom"]).meta({ ...ContentUiPathSchema.shape.action_type.meta() })
+}).meta(publicContract("SdkContentUiPath"));
+var RuntimeContentUiPathSchema = z81.object(ContentUiPathSchema.shape).meta(publicContract("RuntimeContentUiPath"));
 var legacyBody = publicModel(PlaybookBodySchema, bodyFields, "SdkPlaybookBody").extend({
+  content_ui_paths: z81.array(SdkContentUiPathSchema).meta({ ...PlaybookBodySchema.shape.content_ui_paths.meta() }),
+  placement_payloads: z81.array(SdkConfigStandalonePlacementPayloadSchema).optional().meta({ ...PlaybookBodySchema.shape.placement_payloads.meta() }),
   entitlement_rules: z81.array(SdkConfigEntitlementRuleSchema).meta({ ...PlaybookBodySchema.shape.entitlement_rules.meta() }),
   placements: z81.array(SdkConfigPlacementItemSchema).optional().meta({ ...PlaybookBodySchema.shape.placements.meta() }),
   placement_slots: z81.array(SdkConfigPlacementSlotSchema).optional().meta({ ...PlaybookBodySchema.shape.placement_slots.meta() })
@@ -24779,6 +24812,8 @@ var RuntimePlaybookBodySchema = publicModel(
   { ...bodyFields, environments: true },
   "RuntimePlaybookBody"
 ).extend({
+  content_ui_paths: z81.array(RuntimeContentUiPathSchema).meta({ ...PlaybookBodySchema.shape.content_ui_paths.meta() }),
+  placement_payloads: z81.array(RuntimeConfigStandalonePlacementPayloadSchema).optional().meta({ ...PlaybookBodySchema.shape.placement_payloads.meta() }),
   entitlement_rules: z81.array(RuntimeEntitlementRuleSchema).meta({ ...PlaybookBodySchema.shape.entitlement_rules.meta() }),
   placements: z81.array(RuntimePlacementItemSchema).optional().meta({ ...PlaybookBodySchema.shape.placements.meta() }),
   placement_slots: z81.array(RuntimePlacementSlotSchema).optional().meta({ ...PlaybookBodySchema.shape.placement_slots.meta() })
@@ -28490,7 +28525,7 @@ var IdentityLineageSchema = z96.object({
 // scaffold/src/core/auth/scoped-ingest-key-schema.ts
 import { z as z97 } from "zod";
 
-// ../rl5-signup-cohorts/node_modules/.pnpm/zod-openapi@5.4.6_zod@4.4.3/node_modules/zod-openapi/dist/components-DiNDbisK.mjs
+// ../rl5-sdk-playbook-compat/node_modules/.pnpm/zod-openapi@5.4.6_zod@4.4.3/node_modules/zod-openapi/dist/components-DiNDbisK.mjs
 import { globalRegistry } from "zod/v4/core";
 import { globalRegistry as globalRegistry$1, object, registry, toJSONSchema as toJSONSchema$1 } from "zod/v4";
 var isAnyZodType = (schema) => typeof schema === "object" && schema !== null && "_zod" in schema;
@@ -31172,13 +31207,18 @@ export {
   RoleSchema,
   RollbackReceiptSchema,
   RuleVisibilitySchema,
+  RuntimeConfigStandalonePlacementPayloadSchema,
+  RuntimeContentUiPathSchema,
   RuntimeEntitlementRuleSchema,
+  RuntimePeriodCapSchema,
   RuntimePlacementDecisionOutputSchema,
   RuntimePlacementItemSchema,
   RuntimePlacementSlotSchema,
   RuntimePlaybookBodySchema,
   RuntimePlaybookSchema,
   RuntimePromotionSnapshotSchema,
+  RuntimeStudioPayloadCapsSchema,
+  RuntimeStudioPayloadSchema,
   SDK_AUTOMATIC_NON_EMITTED_NAMES,
   SDK_CLIENT_EVENT_NAMES,
   SDK_META_EVENT_NAMES,
@@ -31262,6 +31302,8 @@ export {
   SdkConfigPlacementItemSchema,
   SdkConfigPlacementSlotSchema,
   SdkConfigShapeSchema,
+  SdkConfigStandalonePlacementPayloadSchema,
+  SdkContentUiPathSchema,
   SdkCustomerAccountSchema,
   SdkCustomerSchema,
   SdkDeliveryPlaybookSchema,
@@ -31276,6 +31318,7 @@ export {
   SdkMrrMovementDailyRowSchema,
   SdkMrrPolicySwitchRowSchema,
   SdkMrrTenantStateRowSchema,
+  SdkPeriodCapSchema,
   SdkPlacementDecisionOutputSchema,
   SdkPlacementPayloadSchema,
   SdkPlacementSchema,
@@ -31290,6 +31333,8 @@ export {
   SdkRevturbineProducerEventContextSchema,
   SdkStripeSubscriptionEvidenceSchema,
   SdkStripeSubscriptionItemSchema,
+  SdkStudioPayloadCapsSchema,
+  SdkStudioPayloadSchema,
   SdkSurfaceSlotSchema,
   SdkTenantConfigSchema,
   SdkTrackEventSchema,
