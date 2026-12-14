@@ -113,16 +113,22 @@ are gone.
   Release branches from it and opens its PR into it, not into `main`.
 - The PR runs the PR gate at check level L1 (`verify` and `Packed CLI smoke`):
   typecheck, lint, schema consistency, every test, build and the
-  packed-consumer checks. Backlog merges the PR once L1 passes and the item's QA
-  run accepts it; do not merge it yourself.
+  packed-consumer checks. Do not merge it yourself. Backlog's automation is off
+  (`BACKLOG_AUTOMATION=off`), so nothing runs or merges a story PR on its own:
+  when yours is green, report it on the Release channel or to Kent rather than
+  wait.
 - The PR gate also starts by hand (`workflow_dispatch` on a branch): `verify`
   and `Packed CLI smoke` on that branch's head, with no pull request. Their
   check names end in `(on demand)`, `Release exhaustive` does not run, and the
   result is never a push run's, so the publish gate does not read it.
-- Only Backlog merges the Release branch onward to `main`.
+- Only `backlog_rl_advance` merges the Release branch onward to `main`. An
+  agent drives the Release by calling Backlog's release commands
+  (revturbine-backlog `docs/release-commands.md`).
 
 The push-only `Release exhaustive` job (named `Iteration exhaustive` until
-2026-11-16) is the release evidence for the exact merge SHA on `main`. Backlog
+2026-11-16) runs on the exact merge SHA on `main`. It is not the Release's
+gate: a Release is certified by revturbine-deployment's `certify.yml`
+(commit status `revturbine-deployment/certify`). Backlog still
 matches on that name across repositories; rename it only together with
 Backlog. A story merge into the Release branch does not
 complete release verification.
