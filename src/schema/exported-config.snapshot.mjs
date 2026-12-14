@@ -24674,7 +24674,11 @@ var SdkPlacementSchema = publicModel(PlacementSchema, {
   trial_type: true,
   trigger_type: true,
   slot_default: true
-}, "SdkPlacement");
+}, "SdkPlacement").extend({
+  // Preserve the released row constructor while thresholds and trial stages
+  // remain available on the current placement and runtime models.
+  qualifier: PlacementSchema.shape.qualifier.unwrap().extract(["none_always_on", "overage_vs_upgrade", "time_bound", "payment_failed", "payment_at_risk"]).optional().meta({ ...PlacementSchema.shape.qualifier.meta() })
+}).meta(publicContract("SdkPlacement"));
 var legacyPayloadFields = {
   anchor_id: true,
   base_sequence: true,
@@ -28529,7 +28533,7 @@ var IdentityLineageSchema = z96.object({
 // scaffold/src/core/auth/scoped-ingest-key-schema.ts
 import { z as z97 } from "zod";
 
-// ../rl5-sdk-playbook-compat/node_modules/.pnpm/zod-openapi@5.4.6_zod@4.4.3/node_modules/zod-openapi/dist/components-DiNDbisK.mjs
+// ../rl5-sdk-model-compat/node_modules/.pnpm/zod-openapi@5.4.6_zod@4.4.3/node_modules/zod-openapi/dist/components-DiNDbisK.mjs
 import { globalRegistry } from "zod/v4/core";
 import { globalRegistry as globalRegistry$1, object, registry, toJSONSchema as toJSONSchema$1 } from "zod/v4";
 var isAnyZodType = (schema) => typeof schema === "object" && schema !== null && "_zod" in schema;
