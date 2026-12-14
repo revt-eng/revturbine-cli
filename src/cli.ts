@@ -19,8 +19,10 @@
  *   revturbine <command> --help
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { homedir } from 'node:os';
+import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline/promises';
@@ -29,16 +31,15 @@ import { spawn, spawnSync } from 'node:child_process';
 import { Command, CommanderError } from 'commander';
 import { z } from 'zod';
 
-import { RevTurbineConfigSchema } from './schema/exported-config.snapshot.mjs';
-import { evaluate as evaluateOffline } from './schema/validators.snapshot.mjs';
 import { SCHEMA_VERSION } from './schema/version';
 import { getCredential, normalizeBaseUrl, removeCredential, resolveConfigDir } from './lib/credentials';
 import { deviceLogin } from './lib/device-auth';
 import { signup } from './lib/signup';
 import { trackEvent, shouldTrackCommandExecution } from './lib/track';
+import type { FeedbackOptions } from './lib/feedback';
 import { diffExportedConfig, formatDiff } from './lib/config-diff';
 import { pruneQuery } from './lib/prune';
-import { fetchValidation, formatFindings, hasBlockingFindings, type ValidationFinding } from './lib/config-validate';
+import { fetchValidation, formatFindings as renderFindings, hasBlockingFindings, type ValidationFinding } from './lib/config-validate';
 import {
   assertSupportedFormat,
   describePlaybookHeader,
@@ -47,8 +48,8 @@ import {
 } from './lib/playbook-header';
 import { resolveActiveDraft } from './lib/drafts';
 import { classifyRefusal, classifyToken, formatAuthentication, formatRefusal, parseRefusalEnvelope, type Refusal } from './lib/whoami';
-import { parseDecisionContext } from './lib/evaluate-context';
 import { evaluateLocal, resolvePlacementComponentType } from './lib/evaluate-local';
+import { parseDecisionContext } from './lib/evaluate-context';
 import { createIngestKey, listIngestKeys, revokeIngestKey, formatIngestKeyLine } from './lib/ingest-keys';
 import {
   MAX_EVENTS_PER_BATCH,
@@ -59,12 +60,9 @@ import {
   summarize,
 } from './lib/events-ingest';
 import { DELEGATION_ENV, NO_LOCAL_FLAG, planDelegation, skewNotice } from './lib/delegate';
-import { schemaForConfig } from './lib/offline-schema';
 import { CUSTOMER_RESOURCES, CUSTOMER_RESOURCE_TYPES, confirmedCatalogPage, linkInput, listItems, objectInput, positivePage, provisioningPath, type CustomerResource } from './lib/customer-provisioning';
 import { confirmDownloadEnvironment, environmentItem, environmentPriceLinksPath, environmentRefusal, environmentSummary, exportPath, priceLinksItem, validEnvironmentHandle } from './lib/environments';
-import { checkOfflineConfig, offlineAdvisories } from './lib/offline-config-check';
-import { declaredSdk, detectPackageManager, detectStack, installArgs, integrationFileReason, newProjectManifest, planInstall, planStarter } from './lib/init';
-import { STARTER_PLAYBOOK, STARTER_PLAYBOOK_FILENAME, validatePlaybook } from './lib/starter-playbook';
+import { declaredSdk, detectPackageManager, detectStack, installArgs, integrationFileReason, newProjectManifest, planInstall, planStarter, STARTER_PLAYBOOK_FILENAME } from './lib/init';
 import { detectHarness, finalOutputLines, isAgentId, skillsAddArgs, SKILLS_SOURCE, SUPPORTED_AGENTS, type SkillsOutcome } from './lib/init-skills';
 import { generateHandleTypes } from './lib/handles-codegen';
 import { classFromStatus, diag, diagRaw, DIFF_EXIT, DRY_RUN_EXIT, diffExitCode, emit, EXIT, fail, isNetworkError, redact, registerSecrets } from './lib/output';
@@ -172,7 +170,7 @@ function loadConfig(file: string): unknown {
  * server/SDK are the strict-reject tier. The pure decision lives in
  * `checkOfflineConfig`; this wrapper only does the IO (diag/diagRaw).
  */
-function verifyConfig(file: string): unknown | null {
+async function verifyConfig(file: string): Promise<unknown | null> {
   const parsed = loadConfig(file);
   const header = readPlaybookHeader(parsed);
 
@@ -189,6 +187,7 @@ function verifyConfig(file: string): unknown | null {
     throw err;
   }
 
+  const { checkOfflineConfig } = await import('./lib/offline-config-check');
   const check = checkOfflineConfig(parsed);
   if (!check.ok) {
     diag(`✗ ${file}: schema validation FAILED:`);
@@ -694,6 +693,69 @@ Full reference: ${DOCS_URL}
 `;
 
 const program = new Command();
+const reportedRules = new Set<string>();
+const structuralRuleCodes = new Set<string>(Object.values(z.ZodIssueCode));
+
+function formatFindings(findings: ReadonlyArray<ValidationFinding>): string {
+  for (const { code } of findings) {
+    // A server finding may contain arbitrary text. Keep identifiers only.
+    if (reportedRules.size < 64 && (structuralRuleCodes.has(code) || code === 'cli/unknown-field' || /^VAL-[A-Z]{2,12}-[0-9]{1,4}$/.test(code))) {
+      reportedRules.add(code);
+    }
+  }
+  return renderFindings(findings);
+}
+
+// Keep each run separate so simultaneous CLI processes cannot overwrite one
+// another. Only Commander-declared names reach disk, even on a usage error.
+const knownCommands = new Set(['unknown']);
+function observeRun(command: Command, parents: string[] = []) {
+  if (parents.length) knownCommands.add(parents.join(' '));
+  command.hook('preSubcommand', (_parent, child) => {
+    currentCommand = [...parents, child.name()].join(' ');
+  });
+  for (const child of command.commands) observeRun(child, [...parents, child.name()]);
+}
+
+function runHistoryDirectory(): string {
+  return path.join(process.env.REVTURBINE_CONFIG_DIR || path.join(homedir(), '.revturbine'), 'recent-runs');
+}
+
+function historyNames(dir: string): string[] {
+  return readdirSync(dir).filter(file => /^\d{13}-[0-9a-f-]{36}\.json$/.test(file)).sort();
+}
+
+// Treat previously written history as untrusted. Report only known commands and exit codes.
+function recentCommands(): { command: string; exit_code: number }[] {
+  const dir = runHistoryDirectory();
+  if (!existsSync(dir)) return [];
+  try {
+    return historyNames(dir).slice(-5).flatMap(file => {
+      try {
+        const row = JSON.parse(readFileSync(path.join(dir, file), 'utf8'));
+        if (!row || !knownCommands.has(row.command) || !Number.isInteger(row.exit_code) || row.exit_code < 0 || row.exit_code > 255) return [];
+        return [{ command: String(row.command), exit_code: Number(row.exit_code) }];
+      } catch { return []; }
+    });
+  } catch { return []; }
+}
+
+let currentCommand = 'unknown';
+function recordRun(exitCode: number) {
+  try {
+    const dir = runHistoryDirectory();
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const time = new Date();
+    const name = time.getTime() + '-' + randomUUID() + '.json';
+    const run = { command: currentCommand, exit_code: exitCode, rule_codes: [...reportedRules], time: time.toISOString() };
+    writeFileSync(path.join(dir, name), JSON.stringify(run), { mode: 0o600, flag: 'wx' });
+    const files = historyNames(dir);
+    for (const stale of files.slice(0, -20)) {
+      try { unlinkSync(path.join(dir, stale)); } catch { /* A simultaneous run may have pruned it. */ }
+    }
+  } catch { /* Optional local history must not change a command's exit status. */ }
+}
+
 
 /** Exit status for an uncaught error; `diff --exit-code` moves it off 1. */
 let unexpectedExit: number = EXIT.UNEXPECTED;
@@ -721,6 +783,35 @@ program
   .option(NO_LOCAL_FLAG, "Ignore the repo-pinned CLI and run this installation")
   .showHelpAfterError()
   .addHelpText('after', HELP_AFTER);
+
+program.command('feedback <message>')
+  .description('Send RevTurbine a report and get a reference.')
+  .option('--reason <reason>', 'worked-around, sources-disagree, had-to-guess, unclear-error or missing-capability')
+  .option('--effect <effect>', 'blocked, worked-around or slowed-down')
+  .option('--about <subject>', 'Command, skill or documentation page')
+  .option('--where <names>', 'File and function names only')
+  .option('--sdk-status <status>', 'SDK start-up status')
+  .option('--slots <unmounted,untargeted>', 'Two nonnegative counts separated by a comma')
+  .option('--goal <goal>', 'What you are building')
+  .option('--email <email>', 'Optional reply address')
+  .option('-u, --url <url>', 'RevTurbine instance URL', DEFAULT_URL)
+  .action(async (message: string, options: FeedbackOptions & { url: string }) => {
+    const connection = connect(options.url, undefined, () => {});
+    const stored = getCredential(connection.url);
+    if (stored) registerSecrets([stored.token]);
+    const context = {
+      cli_version: pkgVersion, schema_version: SCHEMA_VERSION, sdk_version: findInstalledSdk(process.cwd()) ?? null,
+      os: process.platform, agent: detectHarness(process.env).agentId, recent_commands: recentCommands(),
+    };
+    const send = connection.hasToken ? (body: string) => fetch(connection.url + '/api/feedback', {
+      method: 'POST', headers: connection.headers, body, redirect: 'error', signal: AbortSignal.timeout(10000),
+    }) : undefined;
+    const { submitFeedback } = await import('./lib/feedback');
+    const result = await submitFeedback(message, options, context, send, process.env.REVTURBINE_FEEDBACK === 'off');
+    if (result.code === EXIT.OK) process.stdout.write(result.text + '\n');
+    else diagRaw(result.text);
+    process.exitCode = result.code;
+  });
 
 // ── Set up ───────────────────────────────────────────────────────────────────
 
@@ -882,6 +973,7 @@ program
     if (playbookAdded) {
       // REQ-7: validate in-process, before writing — never leave a config on
       // disk that `revturbine validate` would immediately reject.
+      const { STARTER_PLAYBOOK, validatePlaybook } = await import('./lib/starter-playbook');
       const check = validatePlaybook(STARTER_PLAYBOOK);
       if (!check.ok) {
         fail(
@@ -1116,8 +1208,9 @@ program
   .command('schema')
   .description('Emit the bundled RevTurbineConfig JSON schema for an agent to author against.')
   .option('--json', 'Accepted for symmetry; output is always JSON')
-  .action(() => {
+  .action(async () => {
     try {
+      const { RevTurbineConfigSchema } = await import('./schema/exported-config.snapshot.mjs');
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const jsonSchema = (z as any).toJSONSchema(RevTurbineConfigSchema, { unrepresentable: 'any' });
       emit({ schema_version: SCHEMA_VERSION, schema: jsonSchema }, true);
@@ -1207,6 +1300,9 @@ program
       // error_draft findings) plus the vendored shared semantic engine —
       // the file-computable subset of the same catalog the server runs.
       // `validate --draft` remains the authoritative full-catalog check.
+      const { schemaForConfig } = await import('./lib/offline-schema');
+      const { evaluate: evaluateOffline } = await import('./schema/validators.snapshot.mjs');
+      const { offlineAdvisories } = await import('./lib/offline-config-check');
       let blockedFiles = 0;
       for (const file of files) {
         const raw = loadConfig(file);
@@ -1354,7 +1450,7 @@ program
       diag(`✓ Wrote report ${file}`);
     };
 
-    const config = verifyConfig(configFile);
+    const config = await verifyConfig(configFile);
     if (config === null) {
       writeReport(reportForOfflineFailure());
       fail(EXIT.VALIDATION, `Fix the issues above in ${configFile}, then re-run.`);
@@ -1467,7 +1563,7 @@ program
     let conn: Connection;
     let playbookVersionId: string;
     if (sel.kind === 'file') {
-      const config = verifyConfig(sel.path);
+      const config = await verifyConfig(sel.path);
       if (config === null) fail(EXIT.VALIDATION, `Fix the issues above in ${sel.path}, then re-run.`);
       conn = connect(opts.url, uploadTenantFor(opts.url, config, opts.tenantId));
       diag(`Staging ${sel.path} as the open draft …`);
@@ -1772,7 +1868,7 @@ const generateCmd = program
 generateCmd
   .command('types')
   .description(
-    'Generate a TypeScript module of Playbook handles — entitlements (namespaced by type), plans, segments, surface-template ids, and ui-path action types — for type-safe call sites.',
+    'Generate a TypeScript module of Playbook handles — entitlements (namespaced by type), plans, segments, surface-template ids, ui-path action types and moment names — for type-safe call sites.',
   )
   .argument('[file...]', 'Path to a Playbook file')
   .option('--draft', "The tenant's open draft")
@@ -2360,7 +2456,8 @@ const COMMAND_EXAMPLES: Record<string, string> = {
     '',
     'The generated module exports `Entitlements` (handles namespaced by',
     'entitlement type) and the `EntitlementHandle` union for can()/gate()',
-    'call sites. Its header records the exact command to regenerate it.',
+    'call sites. Use Moments and MomentName for moment() calls.',
+    'Its header records the exact command to regenerate it.',
   ].join('\n'),
   upload: [
     '',
@@ -2488,6 +2585,10 @@ function applyExitOverride(cmd: Command): void {
   }
 }
 
+// The delegated child records its own invocation. Explicit process.exit paths
+// and normal returns both pass through this synchronous exit listener.
+observeRun(program);
+
 // Node's fetch ignores HTTP(S)_PROXY; opt in when one is set (BUG-821). Done
 // after delegation so a delegated child installs it once, in its own process.
 // Loaded lazily so the no-proxy path never pays for (or evaluates) undici.
@@ -2520,11 +2621,13 @@ if (process.argv.includes('-V') || process.argv.includes('--version')) {
   // Commander copies exitOverride to a subcommand only when it is created, so
   // set it on every command now that all of them exist (BUG-1436).
   applyExitOverride(program);
+  process.once('exit', recordRun);
   try {
     await program.parseAsync(process.argv);
   } catch (err) {
     if (err instanceof CommanderError) {
       if (err.code === 'commander.helpDisplayed' || err.code === 'commander.version' || err.code === 'commander.help') {
+        process.off('exit', recordRun);
         process.exit(0);
       }
       process.exit(EXIT.USAGE);

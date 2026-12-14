@@ -15,7 +15,7 @@ import { HEADERS_ENV, parseExtraHeaders, resolveAuth, TOKEN_ENV } from './env-au
  * emit their own (`cli_signed_in`/`cli_signed_up`) or are local-only
  * (`logout`). Offline runs are already excluded by the `hasUrl` gate below.
  */
-export const CLI_UNTRACKED_COMMANDS = new Set(['login', 'signup', 'logout']);
+export const CLI_UNTRACKED_COMMANDS = new Set(['login', 'signup', 'logout', 'feedback']);
 
 /**
  * Whether a completed command should emit `cli_command_executed`. Requires an

@@ -87,6 +87,7 @@ describe('generateHandleTypes', () => {
 // ── Plan 174 TASK-11 — additional static-handle families ─────────────────────
 
 import {
+  extractMomentNames,
   extractPlanHandles,
   extractSegmentHandles,
   extractSurfaceTemplateIds,
@@ -158,6 +159,21 @@ describe('additional handle families (plan 174 TASK-11)', () => {
     const empty = generateHandleTypes({ entitlements: [] }, OPTS);
     expect(empty.ts).toContain('export type PlanHandle = never;');
     expect(empty.ts).toContain('export type SegmentHandle = never;');
+  });
+
+  it('generates sorted, unique literal types only for authored named moments', () => {
+    const config = { placements: [
+      { moment: { type: 'named', names: ['saved', 'checkout.done', 'saved'] } },
+      { moment: { type: 'any_safe' } },
+      { moment: { type: 'named', names: ['__proto__', 'note\nadded'] } },
+      {},
+    ] };
+    expect(extractMomentNames(config)).toEqual(['__proto__', 'checkout.done', 'note\nadded', 'saved']);
+    const { ts } = generateHandleTypes(config, OPTS);
+    expect(ts).toContain("['__proto__']: '__proto__'");
+    expect(ts).toContain("'note\\nadded': 'note\\nadded'");
+    expect(ts).toContain('export type MomentName =');
+    expect(generateHandleTypes({}, OPTS).ts).toContain('export type MomentName = never;');
   });
 
   it('tolerates non-config input across every extractor', () => {

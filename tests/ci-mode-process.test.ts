@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildSync } from 'esbuild';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingHttpHeaders } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -44,14 +44,25 @@ beforeAll(() => {
 
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-type Seen = { url: string; headers: IncomingHttpHeaders };
-type Mode = { exportStatus?: number; exportBody?: unknown };
+type Seen = { url: string; headers: IncomingHttpHeaders; body?: string };
+type Mode = { feedbackStatus?: number; exportStatus?: number; exportBody?: unknown };
 
 async function withServer(mode: Mode, check: (url: string, dir: string, seen: Seen[]) => Promise<void>) {
   const dir = mkdtempSync(path.join(root, 'case-'));
   const seen: Seen[] = [];
   const server = createServer((req, res) => {
     seen.push({ url: req.url ?? '', headers: req.headers });
+    if (req.url === '/app/api/feedback') {
+      const entry = seen[seen.length - 1];
+      let body = '';
+      req.on('data', chunk => { body += chunk; });
+      req.on('end', () => {
+        entry.body = body;
+        res.writeHead(mode.feedbackStatus ?? 201, { 'Content-Type': 'application/json' })
+          .end(JSON.stringify({ reference: 'FB-123' }));
+      });
+      return;
+    }
     if (req.url === '/app/api/events') { res.writeHead(204).end(); return; }
     if (req.url?.startsWith('/app/api/config/export')) {
       // An error body that echoes the request's secrets back must still never be printed.
@@ -105,6 +116,77 @@ function expectNoSecrets(out: { stdout: string; stderr: string }) {
     expect(out.stderr).not.toContain(s);
   }
 }
+
+it('keeps only known command metadata in the global run history for successes and failures', async () => {
+  const project = mkdtempSync(path.join(root, 'project-'));
+  const home = mkdtempSync(path.join(root, 'home-'));
+  mkdirSync(path.join(project, '.revturbine'));
+  const env = { ...ciEnv, HOME: home, USERPROFILE: home, REVTURBINE_CONFIG_DIR: '' };
+  const file = 'private-customer-file.json';
+  writeFileSync(path.join(project, file), JSON.stringify({ ...playbook, private_customer_field: ENV_TOKEN }));
+  const ok = await run(['validate', file], project, env);
+  const unknown = await run(['private-customer-command'], project, env);
+  expect(ok.code, ok.stderr).toBe(0);
+  expect(unknown.code).toBe(2);
+  expect(existsSync(path.join(project, '.revturbine', 'recent-runs'))).toBe(false);
+  const history = path.join(home, '.revturbine', 'recent-runs');
+  const records = readdirSync(history).sort().map(name => JSON.parse(readFileSync(path.join(history, name), 'utf8')));
+  expect(records).toEqual([
+    { command: 'validate', exit_code: 0, rule_codes: expect.arrayContaining(['cli/unknown-field']), time: expect.any(String) },
+    { command: 'unknown', exit_code: 2, rule_codes: [], time: expect.any(String) },
+  ]);
+  const serialized = JSON.stringify(records);
+  for (const value of [...SECRETS, file, 'private_customer_field', 'private-customer-command']) {
+    expect(serialized).not.toContain(value);
+  }
+}, 30_000);
+
+it('bounds the explicit config history across concurrent invocations', async () => {
+  const dir = mkdtempSync(path.join(root, 'concurrent-'));
+  const history = path.join(dir, 'recent-runs');
+  mkdirSync(history);
+  for (let i = 0; i < 20; i++) {
+    writeFileSync(path.join(history, (1600000000000 + i) + '-00000000-0000-4000-8000-000000000000.json'), '{}');
+  }
+  const results = await Promise.all([run(['validate'], dir, {}), run(['schema'], dir, {})]);
+  expect(results.map(result => result.code)).toEqual([2, 0]);
+  const files = readdirSync(history).sort();
+  expect(files).toHaveLength(20);
+  expect(files[0]).toMatch(/^1600000000002-/);
+  expect(files.slice(-2).map(name => JSON.parse(readFileSync(path.join(history, name), 'utf8')).command).sort())
+    .toEqual(['schema', 'validate']);
+}, 30_000);
+
+it('sends one feedback report, redacts stored and supplied credentials, and ignores forged history', async () => {
+  await withServer({}, async (url, dir, seen) => {
+    const history = path.join(dir, 'recent-runs');
+    mkdirSync(history);
+    writeFileSync(path.join(history, '1600000000000-00000000-0000-4000-8000-000000000000.json'),
+      JSON.stringify({ command: 'private-customer-handle', exit_code: 0 }));
+    await run(['validate', 'same.json'], dir, {});
+    const out = await run(['feedback', 'An unclear error ' + ENV_TOKEN + ' ' + STORED_TOKEN + ' ' + BYPASS,
+      '--slots', '2,1', '--url', url], dir, ciEnv);
+    expect(out.code, out.stderr).toBe(0);
+    expect(out.stdout.trim()).toBe('Thanks for your feedback. Reference FB-123');
+    expect(seen.map(row => row.url)).toEqual(['/app/api/feedback']);
+    expect(seen[0].headers.authorization).toBe('Bearer ' + ENV_TOKEN);
+    for (const value of [...SECRETS, 'private-customer-handle']) expect(seen[0].body).not.toContain(value);
+    expect(JSON.parse(seen[0].body!)).toMatchObject({ source: 'cli', slots: [2, 1],
+      recent_commands: [{ command: 'validate', exit_code: 0 }] });
+  });
+}, 30_000);
+
+it('sends nothing when feedback is off or a signed-in report contains a code fence', async () => {
+  await withServer({}, async (url, dir, seen) => {
+    const off = await run(['feedback', 'A gap', '--url', url], dir, { ...ciEnv, REVTURBINE_FEEDBACK: 'off' });
+    expect(off.code).toBe(0);
+    expect(off.stdout).toContain('https://revturbine.com/contact');
+    const invalid = await run(['feedback', '~~~js\nexample\n~~~', '--url', url], dir, ciEnv);
+    expect(invalid.code).toBe(2);
+    expect(invalid.stderr).toContain('fenced code block');
+    expect(seen).toHaveLength(0);
+  });
+}, 30_000);
 
 describe('CI mode (REVTURBINE_TOKEN + REVTURBINE_HTTP_HEADERS)', () => {
   it('env token wins over the stored credential, sends no x-tenant-id, and adds the headers to every request', async () => {

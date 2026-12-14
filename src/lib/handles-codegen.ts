@@ -59,11 +59,19 @@ export function extractEntitlementHandles(config: unknown): HandlesByType {
 
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
-const quote = (s: string): string => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+const quote = (value: string): string => {
+  const escaped = value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+    .replace(/\r/g, '\\r').replace(/\n/g, '\\n')
+    .replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+  return `'${escaped}'`;
+};
 
 /** Object-literal key: bare when a valid identifier, quoted otherwise (handles
  * may legally contain dots — HANDLE_PATTERN allows `[a-z0-9._]`). */
-const key = (s: string): string => (IDENTIFIER.test(s) ? s : quote(s));
+const key = (s: string): string => {
+  if (s === '__proto__') return "['__proto__']";
+  return IDENTIFIER.test(s) ? s : quote(s);
+};
 
 export interface RenderOptions {
   /** Human description of where the config came from (selector or file). */
@@ -155,6 +163,16 @@ export function extractSegmentHandles(config: unknown): string[] {
   return collectStrings(
     config.segments.map((s) => (isRecord(s) ? (nonEmptyString(s.handle) ?? s.id) : null)),
   );
+}
+
+/** Named app moments authored on placements in the selected Playbook. */
+export function extractMomentNames(config: unknown): string[] {
+  if (!isRecord(config) || !Array.isArray(config.placements)) return [];
+  return collectStrings(config.placements.flatMap(placement => {
+    if (!isRecord(placement) || !isRecord(placement.moment)) return [];
+    const { type, names } = placement.moment;
+    return type === 'named' && Array.isArray(names) ? names : [];
+  }));
 }
 
 /**
@@ -249,6 +267,12 @@ export function generateHandleTypes(config: unknown, opts: RenderOptions): Handl
     constName: 'UiPathActionTypes',
     typeName: 'UiPathActionType',
     values: extractUiPathActionTypes(config),
+  });
+  renderFlatFamily(lines, {
+    doc: 'Authored moment names for moment() calls.',
+    constName: 'Moments',
+    typeName: 'MomentName',
+    values: extractMomentNames(config),
   });
   lines.push('');
   return { byType, handles, ts: lines.join('\n') };

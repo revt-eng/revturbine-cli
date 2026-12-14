@@ -64,16 +64,19 @@ const standalone = {
   }],
 };
 
+const fixedIgnored = ['caps.max_per_period', 'remind_later_minutes'];
+const gatedIgnored = [...fixedIgnored, 'caps.cooldown_days'];
+
 const cases = [
-  { name: 'fixed caps and unknown plan', config: playbook('fixed', ['missing'], activeSettings), ignored: 3, unmatched: 1 },
-  { name: 'access gate caps and reachable plan', config: playbook('gated', ['free'], activeSettings), ignored: 3, unmatched: 0 },
-  { name: 'standalone portable payload', config: standalone, ignored: 3, unmatched: 1 },
-  { name: 'nonempty filter with empty catalog', config: { ...playbook('retention', ['missing']), plans: [] }, ignored: 0, unmatched: 1 },
-  { name: 'ordinary category settings and reachable plan', config: playbook('retention', ['free'], activeSettings), ignored: 0, unmatched: 0 },
-  { name: 'fixed zero windows and wildcard plans', config: playbook('fixed', [], { caps: { cooldown_days: 0 }, remind_later_minutes: 0 }), ignored: 0, unmatched: 0 },
-  { name: 'inherited settings and reachable plan', config: playbook('gated', ['free'], { caps: {}, remind_later_minutes: null }), ignored: 0, unmatched: 0 },
-  { name: 'absent settings and wildcard plans', config: playbook('fixed', []), ignored: 0, unmatched: 0 },
-  { name: 'partially reachable filter', config: playbook('retention', ['missing', 'free']), ignored: 0, unmatched: 0 },
+  { name: 'fixed caps and unknown plan', config: playbook('fixed', ['missing'], activeSettings), ignored: fixedIgnored, unmatched: 1 },
+  { name: 'access gate caps and reachable plan', config: playbook('gated', ['free'], activeSettings), ignored: gatedIgnored, unmatched: 0 },
+  { name: 'standalone portable payload', config: standalone, ignored: fixedIgnored, unmatched: 1 },
+  { name: 'nonempty filter with empty catalog', config: { ...playbook('retention', ['missing']), plans: [] }, ignored: [], unmatched: 1 },
+  { name: 'ordinary category settings and reachable plan', config: playbook('retention', ['free'], activeSettings), ignored: [], unmatched: 0 },
+  { name: 'fixed zero windows and wildcard plans', config: playbook('fixed', [], { caps: { cooldown_days: 0 }, remind_later_minutes: 0 }), ignored: [], unmatched: 0 },
+  { name: 'inherited settings and reachable plan', config: playbook('gated', ['free'], { caps: {}, remind_later_minutes: null }), ignored: [], unmatched: 0 },
+  { name: 'absent settings and wildcard plans', config: playbook('fixed', []), ignored: [], unmatched: 0 },
+  { name: 'partially reachable filter', config: playbook('retention', ['missing', 'free']), ignored: [], unmatched: 0 },
 ];
 
 function run(args: string[]) {
@@ -91,16 +94,15 @@ describe('shared placement warnings in the offline CLI (also installed npm tarba
     const before = hash();
     const result = run(['validate', file]);
     expect(result.status, result.stdout + result.stderr).toBe(0);
-    expect(result.stdout.match(/\[warning\] VAL-PLC-06:/g) ?? []).toHaveLength(ignored);
+    const ignoredFindings = result.stdout.split('\n').filter(line => line.includes('[warning] VAL-PLC-06:'));
+    expect(ignoredFindings).toHaveLength(ignored.length);
     expect(result.stdout.match(/\[warning\] VAL-PLC-07:/g) ?? []).toHaveLength(unmatched);
-    if (ignored) {
-      expect(result.stdout).toContain('caps.max_per_period');
-      expect(result.stdout).toContain('caps.cooldown_days');
-      expect(result.stdout).toContain('remind_later_minutes');
-      expect(result.stdout).toMatch(/ignored.*Remove the setting/);
+    for (const field of ignored) {
+      expect(ignoredFindings.some(line => line.includes(`sets ${field}, which is ignored`))).toBe(true);
     }
+    if (ignored.length) expect(result.stdout).toMatch(/ignored.*Remove the setting/);
     if (unmatched) expect(result.stdout).toContain("Use an existing plan's unique_handle or clear the plan filter");
-    if (!ignored && !unmatched) expect(result.stdout.trim()).toBe('No validation findings.');
+    if (!ignored.length && !unmatched) expect(result.stdout.trim()).toBe('No validation findings.');
     expect(result.stderr).toContain(`offline, canonical shape, schema ${SCHEMA_VERSION}`);
     expect(result.stderr).not.toMatch(/VAL-PLC-0[67]/);
     expect(existsSync(networkAttempt)).toBe(false);
