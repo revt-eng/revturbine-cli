@@ -131,10 +131,12 @@ export async function evaluateLocal(
   config: unknown,
   input: EvaluateLocalInput,
 ): Promise<EvaluateLocalResult> {
-  const user: Record<string, unknown> = { id: input.userId };
-  if (input.planHandle) user.plan_handle = input.planHandle;
-  if (input.traits && Object.keys(input.traits).length > 0) user.custom = input.traits;
-  if (input.usage) user.usage = input.usage;
+  const user = {
+    id: input.userId,
+    ...(input.planHandle ? { plan_handle: input.planHandle } : {}),
+    ...(input.traits && Object.keys(input.traits).length > 0 ? { custom: input.traits } : {}),
+    ...(input.usage ? { usage: input.usage } : {}),
+  } satisfies SessionOptions['user'];
 
   // The config is operator-supplied JSON already validated server-side at
   // export; the SDK re-validates/normalizes it at the localRuntime boundary.
