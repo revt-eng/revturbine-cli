@@ -69,7 +69,7 @@ There is deliberately **no cross-repo drift check here.** This repo is public an
 
 ## Publishing
 
-**Releasing = merging a version bump to `main`.** `publish-on-main.yml` sees the changed `package.json`, publishes to public npm directly (`npm publish --access public --provenance`, repo-level `NPM_TOKEN`), then pushes the matching `v<version>` tag with the default `GITHUB_TOKEN` as a **record**. Publish-then-tag is deliberate: nothing downstream is tag-triggered anymore, so no cross-workflow PAT is needed — this repo is public, and the org `REVTURBINE_GIT_TOKEN` is withheld from public repos by design (the old tag-first flow "skipped cleanly" on the missing secret and silently stranded 0.15.0–0.16.2 unpublished until hand-tagged, 2026-08-11). The publish step is idempotent against the registry: re-runs and unrelated `package.json` edits publish nothing and only self-heal a missing tag. It runs no checks of its own: its `gate` job waits for the PR gate's push run on the same commit (`scripts/gate-result.mjs`) and the publish happens only when that run succeeded, `verify` and both packed-CLI smoke jobs included. A gate run that failed publishes nothing; fix the gate or re-run its failed jobs, then re-run `publish-on-main.yml`. When the gate never judged the commit (its jobs were cancelled because a later push took their place in the queue, there is no gate run, or the API could not be read), the workflow runs the gate's two checks itself (`fallback-verify`, `fallback-smoke`: the same shared workflow and inputs as `pr-gate.yml`) and publishes on those.
+**Releasing = a raised version reaching `main`.** Nobody bumps by hand: before certify pins `integration`, revturbine-deployment's `version.yml` opens a patch-bump PR into `integration` when anything published (`src/`, `package.json`, the lockfile) changed since the last release, and merges it on green; promote then fast-forwards `main` and dispatches `publish-on-main.yml`. Nothing is pushed to `main` directly, or the next promotion would refuse. `publish-on-main.yml` sees the changed `package.json`, publishes to public npm directly (`npm publish --access public --provenance`, repo-level `NPM_TOKEN`), then pushes the matching `v<version>` tag with the default `GITHUB_TOKEN` as a **record**. Publish-then-tag is deliberate: nothing downstream is tag-triggered anymore, so no cross-workflow PAT is needed — this repo is public, and the org `REVTURBINE_GIT_TOKEN` is withheld from public repos by design (the old tag-first flow "skipped cleanly" on the missing secret and silently stranded 0.15.0–0.16.2 unpublished until hand-tagged, 2026-08-11). The publish step is idempotent against the registry: re-runs and unrelated `package.json` edits publish nothing and only self-heal a missing tag. It runs no checks of its own: its `gate` job waits for the PR gate's push run on the same commit (`scripts/gate-result.mjs`) and the publish happens only when that run succeeded, `verify` and both packed-CLI smoke jobs included. A gate run that failed publishes nothing; fix the gate or re-run its failed jobs, then re-run `publish-on-main.yml`. When the gate never judged the commit (its jobs were cancelled because a later push took their place in the queue, there is no gate run, or the API could not be read), the workflow runs the gate's two checks itself (`fallback-verify`, `fallback-smoke`: the same shared workflow and inputs as `pr-gate.yml`) and publishes on those.
 
 **Never hand-publish** — the CI automation token bypasses npm 2FA, which a local `npm publish` does not. `release.yml` (tag-triggered) remains the manual escape hatch, and runs its own `npm run verify`: hand-push a `v<version>` tag at the version-bump commit to publish a version missing from npm.
 
@@ -113,16 +113,22 @@ are gone.
   Release branches from it and opens its PR into it, not into `main`.
 - The PR runs the PR gate at check level L1 (`verify` and `Packed CLI smoke`):
   typecheck, lint, schema consistency, every test, build and the
-  packed-consumer checks. Backlog merges the PR once L1 passes and the item's QA
-  run accepts it; do not merge it yourself.
+  packed-consumer checks. Do not merge it yourself. Backlog's automation is off
+  (`BACKLOG_AUTOMATION=off`), so nothing runs or merges a story PR on its own:
+  when yours is green, report it on the Release channel or to Kent rather than
+  wait.
 - The PR gate also starts by hand (`workflow_dispatch` on a branch): `verify`
   and `Packed CLI smoke` on that branch's head, with no pull request. Their
   check names end in `(on demand)`, `Release exhaustive` does not run, and the
   result is never a push run's, so the publish gate does not read it.
-- Only Backlog merges the Release branch onward to `main`.
+- Only `backlog_rl_advance` merges the Release branch onward to `main`. An
+  agent drives the Release by calling Backlog's release commands
+  (revturbine-backlog `docs/release-commands.md`).
 
 The push-only `Release exhaustive` job (named `Iteration exhaustive` until
-2026-11-16) is the release evidence for the exact merge SHA on `main`. Backlog
+2026-11-16) runs on the exact merge SHA on `main`. It is not the Release's
+gate: a Release is certified by revturbine-deployment's `certify.yml`
+(commit status `revturbine-deployment/certify`). Backlog still
 matches on that name across repositories; rename it only together with
 Backlog. A story merge into the Release branch does not
 complete release verification.

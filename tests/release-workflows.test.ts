@@ -1,8 +1,9 @@
 /**
- * BUG-1189 / ST-1453 TASK-5 — a scaffold schema publish ends in a CLI patch
- * release with no human step. The behaviour itself runs in GitHub Actions; this
- * pins the wiring so a refactor cannot silently cut the chain:
- * snapshot merge (version.ts changes) -> patch bump on main -> publish-on-main.
+ * A raised version reaches main and is published with no human step. The CLI's
+ * version is raised on integration before certify (revturbine-deployment
+ * version.yml, which replaced snapshot-patch-release.yml's bump pushed to main);
+ * promote fast-forwards main and dispatches publish-on-main. The behaviour runs
+ * in GitHub Actions; this pins the wiring so a refactor cannot silently cut it.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -21,32 +22,10 @@ const expectNarrowedToken = (text: string) => {
   expect(text).toContain('repositories: ${{ github.event.repository.name }}');
 };
 
-describe('snapshot -> patch release chain', () => {
-  const snapshot = workflow('snapshot-patch-release.yml');
+describe('publish-on-main publishes a raised version', () => {
   const publish = workflow('publish-on-main.yml');
 
-  it('starts when a merged snapshot changes the bundled schema version on main', () => {
-    expect(snapshot).toMatch(/branches: \[main\]/);
-    expect(snapshot).toContain("- 'src/schema/version.ts'");
-  });
-
-  it('only bumps when the current version is already on npm, and touches package files only', () => {
-    expect(snapshot).toContain('PUBLISHED=$(node scripts/npm-published.mjs @revturbine/cli "$VERSION")');
-    expect(snapshot).not.toMatch(/^ *if npm view/m);
-    expect(snapshot).toContain('npm version patch --no-git-tag-version');
-    expect(snapshot).toContain('git add package.json package-lock.json');
-    expect(snapshot).toContain('npm install --global --ignore-scripts "npm@$NPM_VERSION"');
-  });
-
-  it('pushes the bump with the push App, not a PAT, so the push starts publish-on-main', () => {
-    // EP-1747 phase 7: only the bypass Apps may push to main without a pull request.
-    expectNarrowedToken(snapshot);
-    expect(snapshot).toContain("app-id: ${{ vars.CI_PUSH_APP_ID }}");
-    expect(snapshot).toMatch(/^ {4}environment: ci-push$/m);
-    expect([...snapshot.matchAll(/\$\{\{\s*secrets\.(\w+)/g)].map(m => m[1])).toEqual(['CI_PUSH_APP_PRIVATE_KEY']);
-    expect(snapshot).not.toContain('REVTURBINE_GIT_TOKEN }}');
-    expect(snapshot).toContain('push origin HEAD:main');
-    expect(snapshot).not.toContain('gh workflow run publish-on-main.yml');
+  it('starts when package.json changes on main, or by hand (promote dispatches it)', () => {
     expect(publish).toMatch(/^ {2}push:\r?\n {4}branches: \[main\]\r?\n {4}paths:\r?\n {6}- 'package\.json'/m);
     expect(publish).toMatch(/^ {2}workflow_dispatch:/m);
   });
