@@ -1,5 +1,5 @@
 // GENERATED — do not edit by hand.
-// Vendored ExportedConfigSchema snapshot bundled from @revt-eng/schema@0.1.564
+// Vendored ExportedConfigSchema snapshot bundled from @revt-eng/schema@0.1.565
 // (revturbine-scaffold/src/core/zod/index.ts). Regenerate with:
 //   node scripts/generate-schema-snapshot.mjs
 
@@ -28533,7 +28533,7 @@ var IdentityLineageSchema = z96.object({
 // scaffold/src/core/auth/scoped-ingest-key-schema.ts
 import { z as z97 } from "zod";
 
-// ../rl5-sdk-model-compat/node_modules/.pnpm/zod-openapi@5.4.6_zod@4.4.3/node_modules/zod-openapi/dist/components-DiNDbisK.mjs
+// node_modules/zod-openapi/dist/components-DiNDbisK.mjs
 import { globalRegistry } from "zod/v4/core";
 import { globalRegistry as globalRegistry$1, object, registry, toJSONSchema as toJSONSchema$1 } from "zod/v4";
 var isAnyZodType = (schema) => typeof schema === "object" && schema !== null && "_zod" in schema;
