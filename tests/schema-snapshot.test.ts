@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { ExportedConfigSchema } from '../src/schema/exported-config.snapshot.mjs';
+import * as snapshot from '../src/schema/exported-config.snapshot.mjs';
 import { SCHEMA_VERSION } from '../src/schema/version';
+
+const { ExportedConfigSchema } = snapshot;
 
 /**
  * The public CLI validates configs offline against the vendored, version-stamped
@@ -12,6 +14,16 @@ import { SCHEMA_VERSION } from '../src/schema/version';
  * tested a schema-resolution path that no longer exists.)
  */
 describe('vendored ExportedConfigSchema snapshot', () => {
+  it('exports only the schemas the CLI uses', () => {
+    expect(Object.keys(snapshot).sort()).toEqual([
+      'ExportedConfigSchema',
+      'FeedbackReceiptSchema',
+      'FeedbackReportSchema',
+      'PlaybookSchema',
+      'RevTurbineConfigSchema',
+    ]);
+  });
+
   it('exposes a stamped schema version', () => {
     expect(SCHEMA_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });

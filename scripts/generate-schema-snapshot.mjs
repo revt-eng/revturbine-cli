@@ -4,10 +4,9 @@
  *
  * The public `revturbine-cli` repo MUST validate configs with zero access to
  * the private `@revt-eng/schema` package or the `revturbine-scaffold` source.
- * This script bundles scaffold's canonical Zod entry (`src/core/zod/index.ts`,
- * published as `@revt-eng/schema/zod`) into a single self-contained ESM file
- * checked into the repo at `src/schema/exported-config.snapshot.mjs`, plus a
- * `SCHEMA_VERSION` stamp recording the scaffold package version it came from.
+ * This script bundles the canonical Playbook and feedback schemas used by
+ * the CLI into `src/schema/exported-config.snapshot.mjs` and records their
+ * Scaffold package version in `SCHEMA_VERSION`.
  *
  * `zod` is left external — it is a normal runtime dependency of the CLI, pinned
  * to the same version scaffold uses (4.4.3). The snapshot therefore imports
@@ -33,11 +32,11 @@ function arg(name, fallback) {
 const scaffoldDir = path.resolve(
   arg('--scaffold-dir', path.resolve(repoRoot, '..', 'revturbine-scaffold')),
 );
-const zodEntry = path.join(scaffoldDir, 'src', 'core', 'zod', 'index.ts');
+const configEntry = path.join(scaffoldDir, 'src', 'config', 'models', 'schema.ts');
 const pkgPath = path.join(scaffoldDir, 'package.json');
 
-if (!existsSync(zodEntry)) {
-  console.error(`[generate-schema] scaffold zod entry not found: ${zodEntry}`);
+if (!existsSync(configEntry)) {
+  console.error(`[generate-schema] scaffold config schema not found: ${configEntry}`);
   console.error('  Pass --scaffold-dir <path-to-revturbine-scaffold>.');
   process.exit(1);
 }
@@ -107,12 +106,19 @@ const scaffoldDependencyPaths = [path.join(repoRoot, 'node_modules')];
 
 const banner = `// GENERATED — do not edit by hand.
 // Vendored ExportedConfigSchema snapshot bundled from @revt-eng/schema@${version}
-// (revturbine-scaffold/src/core/zod/index.ts). Regenerate with:
+// Canonical Playbook and feedback schemas. Regenerate with:
 //   node scripts/generate-schema-snapshot.mjs
 `;
 
 await build({
-  entryPoints: [zodEntry],
+  stdin: {
+    contents: [
+      'export { PlaybookSchema, RevTurbineConfigSchema, RevTurbineConfigSchema as ExportedConfigSchema } from "./src/config/models/schema";',
+      'export { FeedbackReceiptSchema, FeedbackReportSchema } from "./src/user/models/feedback";',
+    ].join('\n'),
+    resolveDir: scaffoldDir,
+    loader: 'ts',
+  },
   bundle: true,
   format: 'esm',
   platform: 'node',
