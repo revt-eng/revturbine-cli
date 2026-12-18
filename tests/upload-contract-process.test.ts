@@ -86,7 +86,7 @@ type Reply = { status: number; body: unknown };
 type Seen = { method: string; url: string; body: string };
 
 async function withServer(
-  replies: { import?: Reply; drafts?: unknown; changes?: unknown },
+  replies: { import?: Reply; drafts?: unknown; changes?: unknown; validation?: unknown; deploy?: unknown },
   check: (url: string, dir: string, seen: Seen[]) => Promise<void>,
 ) {
   const dir = mkdtempSync(path.join(root, 'case-'));
@@ -100,6 +100,9 @@ async function withServer(
       const reply = (status: number, body: unknown) => res.writeHead(status, json).end(JSON.stringify(body));
       if (req.url?.startsWith('/app/api/config/import')) return reply(replies.import?.status ?? 200, replies.import?.body ?? { ok: true });
       if (req.url === '/app/api/optimization/drafts') return reply(200, replies.drafts ?? { active: null });
+      if (req.url === '/app/api/config/validate') return reply(200, replies.validation ?? { findings: [] });
+      if (req.url === '/app/api/playbook-versions/pv_stripe/deploy') return reply(200, replies.deploy ?? {});
+      if (/^\/app\/api\/playbook-versions\/pv_stripe\/(submit|approve)$/.test(req.url ?? '')) return reply(200, {});
       if (req.url?.includes('/changes')) return reply(200, replies.changes ?? { impact: {}, changes: [] });
       if (req.url?.includes('/archive')) return reply(200, { ok: true });
       if (req.url?.startsWith('/app/api/config/export')) return reply(200, basePlaybook);
@@ -291,6 +294,42 @@ describe('upload success: nested unknown fields and notes (AC-18, AC-19, AC-7)',
       const out = await run(['upload', 'bad.json', '--url', url, '--report', 'out.json'], dir);
       expect(out.code, out.stderr).toBe(4);
       expect(readReport(dir).rejected.kind).toBe('offline_validation');
+    });
+  }, 30_000);
+});
+
+describe('paid Stripe price launch findings', () => {
+  it('validates an unlinked paid file offline without a Stripe launch finding', async () => {
+    await withServer({}, async (url, dir, seen) => {
+      writeFileSync(path.join(dir, 'paid.json'), JSON.stringify({
+        ...basePlaybook,
+        plan_variations: [{ handle: 'pro-monthly', plan_handle: 'pro', billing_period: 'monthly',
+          currency: 'usd', price_amount: 25, price_source: 'static', pricing_model: 'flat' }],
+      }));
+      const result = await run(['validate', 'paid.json', '--url', url], dir);
+      expect(result.code, result.stdout + result.stderr).toBe(0);
+      expect(result.stdout + result.stderr).not.toContain('VAL-PLN-09');
+      expect(seen).toEqual([]);
+    });
+  }, 30_000);
+
+  it('prints the hosted finding and sends force only when explicitly requested', async () => {
+    await withServer({
+      drafts: { active: { id: 'pv_stripe', status: 'draft' } },
+      validation: { findings: [{ code: 'VAL-PLN-09', severity: 'error_launch',
+        message: 'Connect Stripe before launching a Playbook with paid prices.', targetRef: {} }] },
+      deploy: { forced: true },
+    }, async (url, dir, seen) => {
+      const ordinary = await run(['launch', '--draft', '--url', url], dir);
+      expect(ordinary.code, ordinary.stderr).toBe(4);
+      expect(ordinary.stderr).toContain('Connect Stripe');
+      expect(seen.some(({ url }) => url.includes('/playbook-versions/'))).toBe(false);
+
+      const forced = await run(['launch', '--draft', '--force', '--url', url], dir);
+      expect(forced.code, forced.stderr).toBe(0);
+      expect(forced.stderr).toContain('--force: overriding 1 launch-gate finding(s)');
+      expect(seen.filter(({ url }) => url.includes('/playbook-versions/')).map(({ url, body }) => [url.split('/').at(-1), JSON.parse(body)]))
+        .toEqual([['submit', {}], ['approve', {}], ['deploy', { force: true }]]);
     });
   }, 30_000);
 });
