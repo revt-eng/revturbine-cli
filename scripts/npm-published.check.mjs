@@ -70,7 +70,6 @@ function decide(script, stub) {
 }
 
 for (const [file, step, output] of [
-  ['snapshot-patch-release.yml', 'Decide whether a patch release is needed', 'release'],
   ['publish-on-main.yml', 'Resolve version state against the registry', 'published'],
 ]) {
   test(`${file}: published is true, E404 is false, and any other npm error fails the step`, { skip: process.platform === 'win32' }, () => {

@@ -2,8 +2,8 @@
 // Check level L1 for the CLI, run in CI by the shared check-level workflow (.github/workflows/ci-level.yml,
 // EP-1747) after it sets up Node, the pinned npm and `npm ci`. The same steps the PR gate's jobs ran, in order:
 //
-//   npm run ci:l1        (job `verify`) PR gate workflow checks, release workflow script checks (EP-1747 phase
-//                        5), line endings (BL-0216), typecheck, lint,
+//   npm run ci:l1        (job `verify`) release workflow script checks (EP-1747 phase 5),
+//                        line endings (BL-0216), typecheck, lint,
 //                        schema consistency, every test, build. Every event runs the same steps: the
 //                        targeted-tests mode for iteration/ pull requests went with Iterations (EP-1747).
 //   npm run ci:l1:smoke  (job `Packed CLI smoke`, Node 22.13.0 and 24) build, pack, install the tarball into a
@@ -44,12 +44,10 @@ function step(label, [command, args], options = {}) {
 }
 
 function verify() {
-  step('PR gate workflow checks', [process.execPath, ['--test', 'scripts/pr-gate.check.mjs']]);
-  // EP-1747 phase 5: the Release prerelease and pin scripts behind release-prerelease.yml and release-pin.yml.
-  // And scripts/gate-result.mjs, which publish-on-main.yml uses to wait for this gate's push run on the commit,
-  // and scripts/npm-published.mjs, which that workflow and snapshot-patch-release.yml use to ask npm for the current version.
+  // scripts/gate-result.mjs, which publish-on-main.yml uses to wait for this gate's push run on the commit,
+  // and scripts/npm-published.mjs, which that workflow uses to ask npm for the current version.
   // And scripts/release-pins.check.mjs: a workflow that pushes, publishes or mints a token names every action by commit.
-  step('Release workflow script checks', [process.execPath, ['--test', 'scripts/release-prerelease.check.mjs', 'scripts/release-pin.check.mjs', 'scripts/gate-result.check.mjs', 'scripts/npm-published.check.mjs', 'scripts/release-pins.check.mjs']]);
+  step('Release workflow script checks', [process.execPath, ['--test', 'scripts/gate-result.check.mjs', 'scripts/npm-published.check.mjs', 'scripts/release-pins.check.mjs']]);
   step('Line-ending check (BL-0216)', [process.execPath, ['scripts/check-line-endings.mjs', '--all']]);
   step('npm run typecheck', npm(['run', 'typecheck']));
   step('npm run lint', npm(['run', 'lint']));

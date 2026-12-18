@@ -45,6 +45,10 @@ const base = {
   plans: [{ unique_handle: 'free', name: 'Free', tier_position: 0, sort_order: 0 }],
   entitlements: [], entitlement_rules: [], segments: [], content_ui_paths: [], surface_templates: [],
 };
+const catchAllGate = {
+  id: 'catch-all', name: 'Catch-all', category: 'gated', order: 1,
+  trigger: { type: 'entitlement_gate', entitlement_handle: 'all' }, payloads: [],
+};
 const activeSettings = { caps: { max_per_period: { count: 1, period: 'day' }, cooldown_days: 7 }, remind_later_minutes: 60 };
 
 function playbook(category: string, planIds: string[], settings: Record<string, unknown> = {}) {
@@ -52,7 +56,7 @@ function playbook(category: string, planIds: string[], settings: Record<string, 
     id: 'placement', name: 'Placement', category, order: 0,
     trigger: { type: 'surface_render', slot_id: 'test-slot' },
     payloads: [{ id: 'payload', target: { plan_ids: planIds, segment_chips: [] }, surfaces: [], ...settings }],
-  }] };
+  }, catchAllGate] };
 }
 
 const standalone = {
@@ -64,8 +68,8 @@ const standalone = {
   }],
 };
 
-const fixedIgnored = ['caps.max_per_period', 'remind_later_minutes'];
-const gatedIgnored = [...fixedIgnored, 'caps.cooldown_days'];
+const fixedIgnored = ['caps.max_per_period'];
+const gatedIgnored = [...fixedIgnored, 'caps.cooldown_days', 'remind_later_minutes'];
 
 const cases = [
   { name: 'fixed caps and unknown plan', config: playbook('fixed', ['missing'], activeSettings), ignored: fixedIgnored, unmatched: 1 },
