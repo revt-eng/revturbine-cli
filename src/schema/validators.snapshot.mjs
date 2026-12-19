@@ -289,6 +289,12 @@ var CATALOG = {
     message: "This placement listens for a CTA click, but the CTA does not target it.",
     specRef: "config-validation.md CHK-32"
   },
+  "VAL-PLC-25": {
+    id: "VAL-PLC-25",
+    severity: "error_launch",
+    message: "An Open RT placement button must target a Fixed dialog placement on the overlay.",
+    specRef: "config-validation.md CHK-37"
+  },
   "VAL-PLC-CHANNEL-01": {
     id: "VAL-PLC-CHANNEL-01",
     severity: "error_draft",
@@ -2108,6 +2114,7 @@ var SEMANTIC_RULE_CODES = [
   "VAL-PLC-22",
   "VAL-PLC-23",
   "VAL-PLC-24",
+  "VAL-PLC-25",
   "VAL-PLC-CHANNEL-01",
   "VAL-PLC-CHANNEL-02",
   "VAL-PLC-CHANNEL-03",
@@ -2707,11 +2714,21 @@ function checkPlacementChains(graph) {
   const targets = /* @__PURE__ */ new Set();
   const templates = customTemplates(graph);
   const uiPaths = ctaPathDefinitions(graph);
+  const dialogTargets = /* @__PURE__ */ new Set();
   for (const { payload, placement } of placementPayloads(graph)) {
+    if (!placement || placement.category !== "fixed" || placementSlotId(placement) !== OVERLAY_SLOT) continue;
+    if (Array.isArray(payload.surface_slot_ids) && payload.surface_slot_ids.length > 0 && !payload.surface_slot_ids.includes(OVERLAY_SLOT)) continue;
+    const templateIds = Array.isArray(payload.surfaces) && payload.surfaces.length > 0 ? payload.surfaces.filter(isRecord).map((surface) => surface.template_id) : [payload.surface_template_id];
+    if (templateIds.some((id) => typeof id === "string" && templateComponentType(id, templates) === "modal")) {
+      dialogTargets.add(placement);
+    }
+  }
+  const findings = [];
+  for (const { payload, placement, path } of placementPayloads(graph)) {
     if (!placement || !Array.isArray(payload.surfaces)) continue;
     const handle = placement.handle ?? placement.id;
     if (typeof handle !== "string") continue;
-    for (const surface of payload.surfaces) {
+    for (const [surfaceIndex, surface] of payload.surfaces.entries()) {
       if (!isRecord(surface) || typeof surface.template_id !== "string") continue;
       const componentType = templateComponentType(surface.template_id, templates);
       if (!isInAppComponentType(componentType)) continue;
@@ -2721,15 +2738,25 @@ function checkPlacementChains(graph) {
       const reached = sources.get(moment) ?? /* @__PURE__ */ new Set();
       sources.set(moment, reached);
       for (const cta of ctas) {
-        if (cta.path.type !== "open_rt_placement" || typeof cta.path.placement_handle !== "string") continue;
-        const target = handles.get(cta.path.placement_handle);
+        if (cta.path.type !== "open_rt_placement") continue;
+        const targetHandle = cta.path.placement_handle;
+        const target = typeof targetHandle === "string" ? handles.get(targetHandle) : void 0;
+        if (!target || target === placement || !dialogTargets.has(target)) {
+          findings.push(finding2("VAL-PLC-25", {
+            object_type: "placement_payload",
+            object_id: String(payload.payload_id ?? payload.id ?? ""),
+            field: "ctas",
+            path: [...path, "surfaces", surfaceIndex, "ctas"],
+            studio: "placements"
+          }, { detail: !target ? "The button does not name an existing placement." : "The target must be a separate Fixed placement with a modal payload eligible for the overlay." }));
+        }
         if (!target) continue;
         reached.add(target);
         targets.add(target);
       }
     }
   }
-  return placements.flatMap((placement, index) => {
+  return findings.concat(placements.flatMap((placement, index) => {
     const target = {
       object_type: "placement",
       object_id: String(placement.id ?? placement.handle ?? ""),
@@ -2749,7 +2776,7 @@ function checkPlacementChains(graph) {
         path: [...target.path, "names", nameIndex]
       }, { detail: `No CTA that emits '${name}' targets this placement.` })] : [];
     });
-  });
+  }));
 }
 function checkEmailChannelSlots(graph) {
   const slots = graph.placement_slots ?? graph.surface_slots ?? [];
@@ -2782,8 +2809,9 @@ function checkEmailChannelSlots(graph) {
     }
     emailSlots.set(slotHandle, accepted);
   }
-  if (!hasEmailChannel) return findings;
   for (const { payload, placement, path } of placementPayloads(graph)) {
+    const authoredDelivery = payload.email_delivery != null;
+    if (!hasEmailChannel && !authoredDelivery) continue;
     const surfaces = Array.isArray(payload.surfaces) ? payload.surfaces : [];
     const surfaceTemplates = surfaces.flatMap((surface) => isRecord(surface) && typeof surface.template_id === "string" ? [surface.template_id] : []);
     const slots2 = Array.isArray(payload.surface_slot_ids) ? payload.surface_slot_ids.filter((slot) => typeof slot === "string") : [];
@@ -2791,7 +2819,7 @@ function checkEmailChannelSlots(graph) {
     const targetSlots = slots2.length > 0 ? slots2 : legacySlot ? [legacySlot] : [];
     const hasEmailSurface = surfaceTemplates.some((id) => templateComponentType(id, templates) === "email");
     const channelSlots = targetSlots.filter((id) => emailSlots.has(id));
-    if (!hasEmailSurface && channelSlots.length === 0) continue;
+    if (!authoredDelivery && !hasEmailSurface && channelSlots.length === 0) continue;
     const target = {
       object_type: "placement_payload",
       object_id: String(payload.payload_id ?? payload.id ?? ""),
@@ -2801,7 +2829,7 @@ function checkEmailChannelSlots(graph) {
     };
     if (!channelSlots.length || targetSlots.some((id) => {
       const accepted = emailSlots.get(id);
-      if (!accepted) return hasEmailSurface;
+      if (!accepted) return authoredDelivery || hasEmailSurface;
       return surfaceTemplates.length === 0 || surfaceTemplates.some((template) => !accepted.includes(template));
     })) findings.push(finding2("VAL-PLC-CHANNEL-02", target));
     if (channelSlots.length && !PlacementEmailDeliverySchema.safeParse(payload.email_delivery).success) {
@@ -2892,7 +2920,10 @@ function checkPlacementAuthoring(graph) {
       if (cooldown === 0 && surfaces.some((surface) => {
         if (!isRecord(surface) || typeof surface.template_id !== "string") return false;
         const componentType = templateComponentType(surface.template_id, templates);
-        if (!namedMoment2 && componentType === "modal" && surface.template_id !== "modal_blocking") return true;
+        const fields = isRecord(surface.fields) ? surface.fields : {};
+        const modalType = typeof fields.modal_type === "string" ? fields.modal_type : fields.style;
+        const blockingModal = surface.template_id === "modal_blocking" || typeof modalType === "string" && modalType.toLowerCase() === "blocking";
+        if (!namedMoment2 && componentType === "modal" && !blockingModal) return true;
         return isInAppComponentType(componentType) && resolveCtas(authoredSurfaceCtas(surface), { componentType, uiPaths }).some((cta) => cta.path.type === "dismiss" || cta.role === "dismiss");
       })) {
         findings.push(finding2("VAL-PLC-20", {
