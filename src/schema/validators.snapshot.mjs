@@ -2893,7 +2893,10 @@ function checkPlacementAuthoring(graph) {
       if (cooldown === 0 && surfaces.some((surface) => {
         if (!isRecord(surface) || typeof surface.template_id !== "string") return false;
         const componentType = templateComponentType(surface.template_id, templates);
-        if (!namedMoment2 && componentType === "modal" && surface.template_id !== "modal_blocking") return true;
+        const fields = isRecord(surface.fields) ? surface.fields : {};
+        const modalType = typeof fields.modal_type === "string" ? fields.modal_type : fields.style;
+        const blockingModal = surface.template_id === "modal_blocking" || typeof modalType === "string" && modalType.toLowerCase() === "blocking";
+        if (!namedMoment2 && componentType === "modal" && !blockingModal) return true;
         return isInAppComponentType(componentType) && resolveCtas(authoredSurfaceCtas(surface), { componentType, uiPaths }).some((cta) => cta.path.type === "dismiss" || cta.role === "dismiss");
       })) {
         findings.push(finding2("VAL-PLC-20", {
