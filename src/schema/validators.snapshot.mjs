@@ -2782,8 +2782,9 @@ function checkEmailChannelSlots(graph) {
     }
     emailSlots.set(slotHandle, accepted);
   }
-  if (!hasEmailChannel) return findings;
   for (const { payload, placement, path } of placementPayloads(graph)) {
+    const authoredDelivery = payload.email_delivery != null;
+    if (!hasEmailChannel && !authoredDelivery) continue;
     const surfaces = Array.isArray(payload.surfaces) ? payload.surfaces : [];
     const surfaceTemplates = surfaces.flatMap((surface) => isRecord(surface) && typeof surface.template_id === "string" ? [surface.template_id] : []);
     const slots2 = Array.isArray(payload.surface_slot_ids) ? payload.surface_slot_ids.filter((slot) => typeof slot === "string") : [];
@@ -2791,7 +2792,7 @@ function checkEmailChannelSlots(graph) {
     const targetSlots = slots2.length > 0 ? slots2 : legacySlot ? [legacySlot] : [];
     const hasEmailSurface = surfaceTemplates.some((id) => templateComponentType(id, templates) === "email");
     const channelSlots = targetSlots.filter((id) => emailSlots.has(id));
-    if (!hasEmailSurface && channelSlots.length === 0) continue;
+    if (!authoredDelivery && !hasEmailSurface && channelSlots.length === 0) continue;
     const target = {
       object_type: "placement_payload",
       object_id: String(payload.payload_id ?? payload.id ?? ""),
@@ -2801,7 +2802,7 @@ function checkEmailChannelSlots(graph) {
     };
     if (!channelSlots.length || targetSlots.some((id) => {
       const accepted = emailSlots.get(id);
-      if (!accepted) return hasEmailSurface;
+      if (!accepted) return authoredDelivery || hasEmailSurface;
       return surfaceTemplates.length === 0 || surfaceTemplates.some((template) => !accepted.includes(template));
     })) findings.push(finding2("VAL-PLC-CHANNEL-02", target));
     if (channelSlots.length && !PlacementEmailDeliverySchema.safeParse(payload.email_delivery).success) {
