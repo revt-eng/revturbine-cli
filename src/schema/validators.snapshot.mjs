@@ -319,6 +319,18 @@ var CATALOG = {
     message: "Set a positive per-payload cap with an out-of-app period for this channel slot.",
     specRef: "channels-and-out-of-app-delivery.md \xA73"
   },
+  "VAL-PLC-CHANNEL-05": {
+    id: "VAL-PLC-CHANNEL-05",
+    severity: "error_draft",
+    message: "Choose a qualifier for this scheduled Other Conversion placement, such as None \u2013 always on.",
+    specRef: "placements.md \xA73.6"
+  },
+  "VAL-PLC-CHANNEL-06": {
+    id: "VAL-PLC-CHANNEL-06",
+    severity: "warning",
+    message: "This scheduled email will not send on its schedule because its placement waits for a named app moment.",
+    specRef: "placement-decision-rules.md \xA71, channels-and-out-of-app-delivery.md \xA74"
+  },
   "VAL-PLC-07": {
     id: "VAL-PLC-07",
     severity: "warning",
@@ -548,50 +560,226 @@ var PlacementEmailDeliverySchema = z3.discriminatedUnion("message_type", [
   z3.strictObject({ message_type: z3.literal("transactional"), notice: EmailServiceNoticeSchema })
 ]).meta({ ...metadata, id: "PlacementEmailDelivery" });
 
-// scaffold/src/core/common.ts
+// scaffold/src/placements/models/moment.ts
 import { z as z4 } from "zod";
+var reserved = /* @__PURE__ */ new Set(["payment_failed", "trial_expired", "feature_gated", "user_state_update", "timer"]);
+var namedMoment = z4.string().trim().min(1).refine((name) => !reserved.has(name), {
+  message: "Choose an app moment. Billing changes, access attempts, state updates and timers are handled separately."
+});
+var PlacementMomentSchema = z4.discriminatedUnion("type", [
+  z4.strictObject({ type: z4.literal("any_safe") }),
+  z4.strictObject({
+    type: z4.literal("named"),
+    names: z4.array(namedMoment).min(1).refine((names) => new Set(names).size === names.length, {
+      message: "Each named moment must appear only once."
+    })
+  })
+]);
+var PayloadCapPeriodSchema = z4.enum(["session", "day", "week", "month", "lifetime", "episode"]);
+var PlacementQualifierSchema = z4.enum([
+  "none_always_on",
+  "overage_vs_upgrade",
+  "time_bound",
+  "payment_failed",
+  "payment_at_risk",
+  "usage_threshold",
+  "credit_threshold",
+  "seat_threshold",
+  "trial_started",
+  "trial_progress",
+  "trial_ending",
+  "trial_ended",
+  "trial_converted"
+]);
+var PlacementMomentSourceSchema = z4.enum(["app", "revturbine"]).meta({
+  id: "PlacementMomentSource",
+  "x-revturbine-schema-persistence": SchemaPersistence.Transient,
+  "x-revturbine-schema-exposure": SchemaExposure.Internal
+});
+var DiscoveredPlacementMomentsSchema = z4.array(z4.strictObject({
+  moment: z4.string().min(1),
+  source: PlacementMomentSourceSchema,
+  first_seen: z4.iso.datetime(),
+  last_seen: z4.iso.datetime(),
+  placements_using: z4.int().nonnegative()
+})).meta({
+  id: "DiscoveredPlacementMoments",
+  "x-revturbine-schema-persistence": SchemaPersistence.Transient,
+  "x-revturbine-schema-exposure": SchemaExposure.Internal
+});
+
+// scaffold/src/placements/models/channel-slot.ts
+import { z as z5 } from "zod";
+
+// scaffold/src/core/facets.ts
+var SchemaContext = {
+  Playbook: "playbook",
+  Branding: "branding",
+  Billing: "billing",
+  Metering: "metering",
+  CustomerOperations: "customer_operations",
+  EventIngestion: "event_ingestion"
+};
+var SchemaSource = {
+  Customer: "customer",
+  Stripe: "stripe",
+  CodeConstant: "code-constant",
+  Runtime: "runtime"
+};
+var SCHEMA_CONTEXT_META_KEY = "x-revturbine-context";
+var SCHEMA_IN_CONFIG_META_KEY = "x-revturbine-in-config";
+var SCHEMA_SDK_INPUT_META_KEY = "x-revturbine-sdk-input";
+var SCHEMA_SOURCE_META_KEY = "x-revturbine-source";
+var SCHEMA_DEPRECATION_META_KEY = "x-revturbine-deprecation";
+var SCHEMA_TRANSIENT_META_KEY = "x-revturbine-transient";
+var DEFAULT_SOURCE_BY_CONTEXT = {
+  [SchemaContext.Playbook]: SchemaSource.Customer,
+  [SchemaContext.Branding]: SchemaSource.Customer,
+  [SchemaContext.Billing]: SchemaSource.Stripe,
+  [SchemaContext.Metering]: SchemaSource.Customer,
+  [SchemaContext.CustomerOperations]: SchemaSource.Runtime,
+  [SchemaContext.EventIngestion]: SchemaSource.Runtime
+};
+function schemaFacets(context, options) {
+  return {
+    [SCHEMA_CONTEXT_META_KEY]: context,
+    [SCHEMA_IN_CONFIG_META_KEY]: options.inConfig ?? context === SchemaContext.Playbook,
+    [SCHEMA_SDK_INPUT_META_KEY]: options.sdkInput,
+    [SCHEMA_SOURCE_META_KEY]: options.source ?? DEFAULT_SOURCE_BY_CONTEXT[context]
+  };
+}
+function schemaDeprecation(declaration) {
+  return {
+    deprecated: true,
+    [SCHEMA_DEPRECATION_META_KEY]: {
+      since: declaration.since,
+      replacement: declaration.replacement,
+      remove_after: declaration.removeAfter,
+      reason: declaration.reason
+    }
+  };
+}
+function schemaTransient(declaration) {
+  return {
+    [SCHEMA_TRANSIENT_META_KEY]: {
+      since: declaration.since,
+      reason: declaration.reason
+    }
+  };
+}
+function getSchemaDeprecation(schema) {
+  const meta = schema.meta();
+  if (meta?.deprecated !== true) return void 0;
+  const value = meta[SCHEMA_DEPRECATION_META_KEY];
+  if (!value || typeof value !== "object") return void 0;
+  const declaration = value;
+  if (typeof declaration.since !== "string" || typeof declaration.replacement !== "string" || typeof declaration.remove_after !== "string" || typeof declaration.reason !== "string") {
+    return void 0;
+  }
+  return {
+    since: declaration.since,
+    replacement: declaration.replacement,
+    removeAfter: declaration.remove_after,
+    reason: declaration.reason
+  };
+}
+
+// scaffold/src/placements/models/channel-slot.ts
 var { Unrestricted } = DataClassification;
-var { Transient, Persisted } = SchemaPersistence;
-var { Internal, External } = SchemaExposure;
-var PaginationParamsSchema = z4.object({
-  page: z4.coerce.number().int().min(1).default(1).meta(Unrestricted),
-  per_page: z4.coerce.number().int().min(1).max(100).default(25).meta(Unrestricted)
+var { Transient } = SchemaPersistence;
+var { External } = SchemaExposure;
+var PlaybookEmailChannelSlotSchema = z5.strictObject({
+  kind: z5.literal("email").meta(Unrestricted),
+  template_ids: z5.array(z5.string().min(1)).min(1).meta(Unrestricted),
+  schedule: z5.strictObject({
+    interval_minutes: z5.number().int().min(1).meta(Unrestricted)
+  }).meta(Unrestricted)
+}).meta({
+  id: "PlaybookEmailChannelSlot",
+  "x-revturbine-schema-persistence": Transient,
+  "x-revturbine-schema-exposure": External,
+  ...schemaFacets(SchemaContext.Playbook, { sdkInput: false })
+});
+
+// scaffold/src/placements/models/schema.ts
+import { z as z10 } from "zod";
+
+// scaffold/src/core/environment/product-key-environment.ts
+import { z as z6 } from "zod";
+
+// scaffold/src/core/environment/name.ts
+var PRODUCTION_ENVIRONMENT_NAME = "production";
+var RESERVED_ENVIRONMENT_NAMES = /* @__PURE__ */ new Set([
+  PRODUCTION_ENVIRONMENT_NAME,
+  "default",
+  "simulation",
+  "local",
+  "live",
+  "test"
+]);
+var ENVIRONMENT_NAME_PATTERN = /^[a-z][a-z0-9-]{1,31}$/;
+function environmentNameProblem(name) {
+  if (RESERVED_ENVIRONMENT_NAMES.has(name)) return `'${name}' is a reserved name`;
+  if (!ENVIRONMENT_NAME_PATTERN.test(name)) {
+    return `'${name}' is not a valid name: use 2 to 32 lower-case letters, digits or hyphens, starting with a letter`;
+  }
+  return null;
+}
+
+// scaffold/src/core/environment/product-key-environment.ts
+var ProductKeyEnvironmentIdSchema = z6.string().regex(ENVIRONMENT_NAME_PATTERN).refine(
+  (name) => name === PRODUCTION_ENVIRONMENT_NAME || environmentNameProblem(name) === null,
+  { message: "Name production or a valid non-reserved environment." }
+).meta({
+  id: "ProductKeyEnvironmentId",
+  "x-revturbine-schema-persistence": SchemaPersistence.Transient,
+  "x-revturbine-schema-exposure": SchemaExposure.Internal
+});
+
+// scaffold/src/core/common.ts
+import { z as z7 } from "zod";
+var { Unrestricted: Unrestricted2 } = DataClassification;
+var { Transient: Transient2, Persisted } = SchemaPersistence;
+var { Internal, External: External2 } = SchemaExposure;
+var PaginationParamsSchema = z7.object({
+  page: z7.coerce.number().int().min(1).default(1).meta(Unrestricted2),
+  per_page: z7.coerce.number().int().min(1).max(100).default(25).meta(Unrestricted2)
 }).meta(
   {
     id: "PaginationParams",
-    "x-revturbine-schema-persistence": Transient,
-    "x-revturbine-schema-exposure": External
+    "x-revturbine-schema-persistence": Transient2,
+    "x-revturbine-schema-exposure": External2
   }
 );
-var TimestampFields = z4.object({
-  created_at: z4.string().datetime().meta({ ...Unrestricted, readOnly: true }),
-  updated_at: z4.string().datetime().meta({ ...Unrestricted, readOnly: true })
+var TimestampFields = z7.object({
+  created_at: z7.string().datetime().meta({ ...Unrestricted2, readOnly: true }),
+  updated_at: z7.string().datetime().meta({ ...Unrestricted2, readOnly: true })
 }).meta(
   {
     id: "null",
-    "x-revturbine-schema-persistence": Transient,
-    "x-revturbine-schema-exposure": External
+    "x-revturbine-schema-persistence": Transient2,
+    "x-revturbine-schema-exposure": External2
   }
 );
-var IdField = z4.object({
-  id: z4.string().min(1).meta({ ...Unrestricted, readOnly: true })
+var IdField = z7.object({
+  id: z7.string().min(1).meta({ ...Unrestricted2, readOnly: true })
 }).meta(
   {
     id: "null",
-    "x-revturbine-schema-persistence": Transient,
-    "x-revturbine-schema-exposure": External
+    "x-revturbine-schema-persistence": Transient2,
+    "x-revturbine-schema-exposure": External2
   }
 );
-var TenantIdField = z4.object({
-  tenant_id: z4.string().min(1, "tenant_id is required").meta({ ...Unrestricted, readOnly: true })
+var TenantIdField = z7.object({
+  tenant_id: z7.string().min(1, "tenant_id is required").meta({ ...Unrestricted2, readOnly: true })
 }).meta(
   {
     id: "null",
-    "x-revturbine-schema-persistence": Transient,
+    "x-revturbine-schema-persistence": Transient2,
     "x-revturbine-schema-exposure": Internal
   }
 );
-var BillingCadenceSchema = z4.enum([
+var BillingCadenceSchema = z7.enum([
   "monthly",
   "annual",
   "quarterly",
@@ -600,8 +788,8 @@ var BillingCadenceSchema = z4.enum([
 ]).meta(
   {
     id: "BillingCadence",
-    "x-revturbine-schema-persistence": Transient,
-    "x-revturbine-schema-exposure": External
+    "x-revturbine-schema-persistence": Transient2,
+    "x-revturbine-schema-exposure": External2
   }
 );
 var COMPONENT_TYPE_VALUES = [
@@ -622,7 +810,7 @@ var COMPONENT_TYPE_VALUES = [
   "cli",
   "custom"
 ];
-var ComponentTypeSchema = z4.enum(COMPONENT_TYPE_VALUES).meta({ id: "ComponentType", "x-revturbine-schema-persistence": Transient, "x-revturbine-schema-exposure": External });
+var ComponentTypeSchema = z7.enum(COMPONENT_TYPE_VALUES).meta({ id: "ComponentType", "x-revturbine-schema-persistence": Transient2, "x-revturbine-schema-exposure": External2 });
 var SurfaceTypeSchema = ComponentTypeSchema;
 var DEFAULT_TEMPLATE_IDS = [
   "button",
@@ -645,7 +833,7 @@ var DEFAULT_TEMPLATE_IDS = [
   "agent_connector",
   "custom_in_app"
 ];
-var DefaultTemplateIdsSchema = z4.enum(DEFAULT_TEMPLATE_IDS).meta({ id: "DefaultTemplateIds", "x-revturbine-schema-persistence": Transient, "x-revturbine-schema-exposure": Internal });
+var DefaultTemplateIdsSchema = z7.enum(DEFAULT_TEMPLATE_IDS).meta({ id: "DefaultTemplateIds", "x-revturbine-schema-persistence": Transient2, "x-revturbine-schema-exposure": Internal });
 var DEFAULT_TEMPLATE_COMPONENT_TYPES = {
   button: "button",
   plans_page_ctas: "in_page",
@@ -697,10 +885,10 @@ function resolveComponentType(value) {
   return DEFAULT_TEMPLATE_COMPONENT_TYPES[value];
 }
 var ENTITLEMENT_STATUS_VALUES = ["allowed", "limited", "denied"];
-var PresentationOutcomeSchema = z4.enum(["presented", "clicked", "converted", "dismissed", "reminded", "suppressed"]).meta(
-  { id: "PresentationOutcome", "x-revturbine-schema-persistence": Transient, "x-revturbine-schema-exposure": External }
+var PresentationOutcomeSchema = z7.enum(["presented", "clicked", "converted", "dismissed", "reminded", "suppressed"]).meta(
+  { id: "PresentationOutcome", "x-revturbine-schema-persistence": Transient2, "x-revturbine-schema-exposure": External2 }
 );
-var EntitlementTypeSchema = z4.enum([
+var EntitlementTypeSchema = z7.enum([
   "feature",
   "capability_tier",
   "usage_limit",
@@ -711,53 +899,53 @@ var EntitlementTypeSchema = z4.enum([
 ]).meta(
   {
     id: "EntitlementType",
-    "x-revturbine-schema-persistence": Transient,
-    "x-revturbine-schema-exposure": External
+    "x-revturbine-schema-persistence": Transient2,
+    "x-revturbine-schema-exposure": External2
   }
 );
-var CurrencySchema = z4.string().regex(/^[a-z]{3}$/, "Currency must be a lowercase ISO 4217 code").default("usd").meta(
+var CurrencySchema = z7.string().regex(/^[a-z]{3}$/, "Currency must be a lowercase ISO 4217 code").default("usd").meta(
   {
     id: "Currency",
-    "x-revturbine-schema-persistence": Transient,
-    "x-revturbine-schema-exposure": External
+    "x-revturbine-schema-persistence": Transient2,
+    "x-revturbine-schema-exposure": External2
   }
 );
-var FeatureFlagValueSchema = z4.union([
-  z4.boolean(),
-  z4.number(),
-  z4.string()
+var FeatureFlagValueSchema = z7.union([
+  z7.boolean(),
+  z7.number(),
+  z7.string()
 ]).meta(
   {
     id: "FeatureFlagValue",
-    "x-revturbine-schema-persistence": Transient,
+    "x-revturbine-schema-persistence": Transient2,
     "x-revturbine-schema-exposure": Internal
   }
 );
-var NameField = z4.string().min(1).max(200);
-var HandleField = z4.string().min(1).max(100);
-var DescriptionField = z4.string().max(500).optional();
-var MetadataField = z4.record(z4.string(), z4.unknown()).default({});
-var ThresholdPercentField = z4.number().int().min(10).max(100).multipleOf(10);
-var NullableDatetimeField = z4.string().datetime().nullable().default(null);
-var AnchorFields = z4.object({
-  environment_id: z4.string().min(1).default("production").meta({ ...Unrestricted, readOnly: true })
-}).meta({ id: "null", "x-revturbine-schema-persistence": Transient, "x-revturbine-schema-exposure": Internal });
-var VersionFields = z4.object({
+var NameField = z7.string().min(1).max(200);
+var HandleField = z7.string().min(1).max(100);
+var DescriptionField = z7.string().max(500).optional();
+var MetadataField = z7.record(z7.string(), z7.unknown()).default({});
+var ThresholdPercentField = z7.number().int().min(10).max(100).multipleOf(10);
+var NullableDatetimeField = z7.string().datetime().nullable().default(null);
+var AnchorFields = z7.object({
+  environment_id: z7.string().min(1).default("production").meta({ ...Unrestricted2, readOnly: true })
+}).meta({ id: "null", "x-revturbine-schema-persistence": Transient2, "x-revturbine-schema-exposure": Internal });
+var VersionFields = z7.object({
   // Which playbook version (the review/deploy unit — was `change_set_id`) staged
   // this ledger row; null once it is the deployed live row.
-  playbook_version_id: z4.string().nullable().default(null).meta({ ...Unrestricted, readOnly: true }),
-  is_current: z4.boolean().default(true).meta({ ...Unrestricted, readOnly: true }),
-  is_deleted: z4.boolean().default(false).meta({ ...Unrestricted, readOnly: true }),
-  delete_date: z4.string().datetime().nullable().default(null).meta({ ...Unrestricted, readOnly: true }),
+  playbook_version_id: z7.string().nullable().default(null).meta({ ...Unrestricted2, readOnly: true }),
+  is_current: z7.boolean().default(true).meta({ ...Unrestricted2, readOnly: true }),
+  is_deleted: z7.boolean().default(false).meta({ ...Unrestricted2, readOnly: true }),
+  delete_date: z7.string().datetime().nullable().default(null).meta({ ...Unrestricted2, readOnly: true }),
   // Monotonic version number within a lineage (v1, v2, v3 …); `base_sequence` is
   // the live sequence this version was forked from (null for the first version),
   // so a stale draft is detected when live has moved past it.
-  sequence: z4.number().int().min(1).default(1).meta({ ...Unrestricted, readOnly: true }),
-  base_sequence: z4.number().int().nullable().default(null).meta({ ...Unrestricted, readOnly: true })
-}).meta({ id: "null", "x-revturbine-schema-persistence": Transient, "x-revturbine-schema-exposure": Internal });
+  sequence: z7.number().int().min(1).default(1).meta({ ...Unrestricted2, readOnly: true }),
+  base_sequence: z7.number().int().nullable().default(null).meta({ ...Unrestricted2, readOnly: true })
+}).meta({ id: "null", "x-revturbine-schema-persistence": Transient2, "x-revturbine-schema-exposure": Internal });
 var AnchorBaseSchema = IdField.merge(TimestampFields).merge(TenantIdField).merge(AnchorFields).extend({
-  handle: HandleField.meta({ ...Unrestricted, readOnly: true }),
-  active: z4.boolean().default(true).meta({ ...Unrestricted, readOnly: true })
+  handle: HandleField.meta({ ...Unrestricted2, readOnly: true }),
+  active: z7.boolean().default(true).meta({ ...Unrestricted2, readOnly: true })
 });
 function makeAnchor(id) {
   return AnchorBaseSchema.meta({
@@ -766,8 +954,8 @@ function makeAnchor(id) {
     "x-revturbine-schema-exposure": Internal
   });
 }
-var SeveritySchema2 = z4.enum(["info", "warning", "critical"]).meta({ id: "Severity", "x-revturbine-schema-persistence": Transient, "x-revturbine-schema-exposure": Internal });
-var CtaActionTypeSchema = z4.enum([
+var SeveritySchema2 = z7.enum(["info", "warning", "critical"]).meta({ id: "Severity", "x-revturbine-schema-persistence": Transient2, "x-revturbine-schema-exposure": Internal });
+var CtaActionTypeSchema = z7.enum([
   "open_checkout",
   "view_plans",
   "book_demo",
@@ -785,7 +973,7 @@ var CtaActionTypeSchema = z4.enum([
   "dismiss",
   "snooze",
   "custom"
-]).meta({ id: "CtaActionType", "x-revturbine-schema-persistence": Transient, "x-revturbine-schema-exposure": External });
+]).meta({ id: "CtaActionType", "x-revturbine-schema-persistence": Transient2, "x-revturbine-schema-exposure": External2 });
 var MAX_SURFACE_CTAS = 5;
 var BUILT_IN_CTA_ROLES = [
   "upgrade",
@@ -802,8 +990,8 @@ var BUILT_IN_CTA_ROLES = [
   "dismiss"
 ];
 var CUSTOM_CTA_ROLE_PATTERN = /^[a-z][a-z0-9_]{1,31}$/;
-var CtaRoleSchema = z4.union([z4.enum(BUILT_IN_CTA_ROLES), z4.string().regex(CUSTOM_CTA_ROLE_PATTERN)]).meta({ id: "CtaRole", "x-revturbine-schema-persistence": Transient, "x-revturbine-schema-exposure": External });
-var CtaEmphasisSchema = z4.enum(["primary", "secondary", "link"]).meta({ id: "CtaEmphasis", "x-revturbine-schema-persistence": Transient, "x-revturbine-schema-exposure": External });
+var CtaRoleSchema = z7.union([z7.enum(BUILT_IN_CTA_ROLES), z7.string().regex(CUSTOM_CTA_ROLE_PATTERN)]).meta({ id: "CtaRole", "x-revturbine-schema-persistence": Transient2, "x-revturbine-schema-exposure": External2 });
+var CtaEmphasisSchema = z7.enum(["primary", "secondary", "link"]).meta({ id: "CtaEmphasis", "x-revturbine-schema-persistence": Transient2, "x-revturbine-schema-exposure": External2 });
 var LINK_CTA_ROLES = ["dismiss", "not_now", "snooze"];
 var CTA_PATH_DEFAULT_ROLES = Object.freeze({
   open_checkout: "purchase",
@@ -832,6 +1020,470 @@ var IN_APP_TEMPLATE_IDS = Object.freeze(
   Object.entries(BUILT_IN_TEMPLATE_COMPONENT_TYPES).filter(([, type]) => !OUT_OF_APP_COMPONENT_TYPES.includes(type)).map(([id]) => id).sort()
 );
 var ObjectiveField = HandleField.optional();
+
+// scaffold/src/core/identity.ts
+import { z as z8 } from "zod";
+var IdentityKind = {
+  /** Author-given, human-meaningful handle (plans, entitlements, segments, …). */
+  Named: "named",
+  /** Opaque machine-minted slug (variations, entitlement_rules, payloads, …). */
+  Minted: "minted"
+};
+var SCHEMA_IDENTITY_META_KEY = "x-revturbine-schema-identity";
+function namedIdentity(handleField = "handle") {
+  return { [SCHEMA_IDENTITY_META_KEY]: { kind: IdentityKind.Named, handleField } };
+}
+function mintedIdentity(handleField = "handle") {
+  return { [SCHEMA_IDENTITY_META_KEY]: { kind: IdentityKind.Minted, handleField } };
+}
+
+// scaffold/src/core/openapi/helpers.ts
+import { z as z9 } from "zod";
+var ListEnvelope = (itemSchema) => z9.object({
+  items: z9.array(itemSchema)
+});
+var ErrorEnvelope = z9.object({
+  error: z9.string(),
+  code: z9.string(),
+  request_id: z9.string()
+});
+var operation = (op) => op;
+var ListQueryParamsSchema = z9.object({
+  page: z9.number().int().min(1).default(1).optional(),
+  per_page: z9.number().int().min(1).max(100).default(25).optional(),
+  sort: z9.string().optional(),
+  order: z9.enum(["asc", "desc"]).default("asc").optional(),
+  include_deleted: z9.boolean().default(false).optional()
+});
+
+// scaffold/src/placements/models/schema.ts
+var { Unrestricted: Unrestricted3 } = DataClassification;
+var { Persisted: Persisted2, Transient: Transient3 } = SchemaPersistence;
+var { External: External3, Internal: Internal2 } = SchemaExposure;
+var PLAYBOOK_SDK_FACETS = schemaFacets(SchemaContext.Playbook, { sdkInput: true });
+var PENDING_PLAYBOOK_FACETS = schemaFacets(SchemaContext.Playbook, {
+  inConfig: false,
+  sdkInput: false
+});
+var EMBEDDED_PLAYBOOK_SDK_FACETS = schemaFacets(SchemaContext.Playbook, {
+  inConfig: false,
+  sdkInput: true
+});
+var DISCOVERED_PLAYBOOK_FACETS = schemaFacets(SchemaContext.Playbook, {
+  inConfig: false,
+  sdkInput: false,
+  source: SchemaSource.Runtime
+});
+var QUALIFIERS_BY_CATEGORY = {
+  fixed: ["none_always_on"],
+  usage_limit: ["usage_threshold", "credit_threshold", "seat_threshold"],
+  usage_credit_seat: ["usage_threshold", "credit_threshold", "seat_threshold"],
+  trial: ["trial_started", "trial_progress", "trial_ending", "trial_ended", "trial_converted"],
+  trials: ["trial_started", "trial_progress", "trial_ending", "trial_ended", "trial_converted"],
+  other_conversion: ["none_always_on", "overage_vs_upgrade", "time_bound"],
+  retention: ["none_always_on", "payment_failed", "payment_at_risk"]
+};
+function qualifiersForCategory(category) {
+  return QUALIFIERS_BY_CATEGORY[category] ?? [];
+}
+function isQualifierValidForCategory(qualifier, category) {
+  return qualifiersForCategory(category).includes(qualifier);
+}
+var PlacementCategorySchema = z10.enum([
+  "fixed",
+  "gated_feature",
+  "usage_limit",
+  "trial",
+  "other_conversion",
+  "retention"
+]).meta(
+  { id: "PlacementCategory", "x-revturbine-schema-persistence": Transient3, "x-revturbine-schema-exposure": External3 }
+);
+var CapPeriodSchema = z10.enum(["session", "day", "week", "month", "lifetime"]).meta(
+  { id: "CapPeriod", "x-revturbine-schema-persistence": Transient3, "x-revturbine-schema-exposure": External3 }
+);
+var PlacementCapRuleSchema = z10.object({
+  count: z10.number().int().positive().meta(Unrestricted3),
+  period: CapPeriodSchema.meta(Unrestricted3)
+}).meta(
+  { id: "PlacementCapRule", "x-revturbine-schema-persistence": Transient3, "x-revturbine-schema-exposure": External3 }
+);
+var SurfaceTypeCapRuleSchema = z10.object({
+  surface_type: z10.string().min(1).meta(Unrestricted3),
+  rules: z10.array(PlacementCapRuleSchema).meta(Unrestricted3),
+  cooldown_ms: z10.number().int().nonnegative().optional().meta(Unrestricted3)
+}).meta(
+  {
+    id: "SurfaceTypeCapRule",
+    "x-revturbine-schema-persistence": Persisted2,
+    "x-revturbine-schema-exposure": External3,
+    ...DataClassification.Operational,
+    ...EMBEDDED_PLAYBOOK_SDK_FACETS
+  }
+);
+var CtaPathTypeSchema = z10.enum([
+  "open_checkout",
+  "view_plans",
+  "book_demo",
+  "contact_sales",
+  "complete_onboarding",
+  "invite_teammate",
+  "refer_friend",
+  "verify_work_email",
+  "update_payment_method",
+  "enable_auto_renewal",
+  "manage_subscription",
+  "switch_billing_period",
+  "extend_trial",
+  "open_rt_placement",
+  "dismiss",
+  "snooze",
+  "custom"
+]).meta(
+  { id: "CtaPathType", "x-revturbine-schema-persistence": Transient3, "x-revturbine-schema-exposure": External3 }
+);
+var PlacementSchema = IdField.merge(TimestampFields).merge(TenantIdField).merge(AnchorFields).merge(VersionFields).extend({
+  anchor_id: z10.string().min(1).meta({ ...Unrestricted3, readOnly: true }),
+  name: NameField.meta(Unrestricted3),
+  handle: HandleField.meta(Unrestricted3),
+  description: DescriptionField.meta(Unrestricted3),
+  category: PlacementCategorySchema.meta(Unrestricted3),
+  // Business objective this placement monetizes for — the analytics
+  // `objective` slice, which resolves `placement_id → objective` through a
+  // configuration snapshot (BL-0065 / worksheet G4). A reference by handle to
+  // an `objectives[]` entity (D-15; VAL-OBJ-01). Config-only: nothing in the
+  // runtime decision reads it, so it round-trips through the portable
+  // Playbook projection but never lowers into the compiled IR. See
+  // `ObjectiveField`.
+  // Nullable on the persisted entity so an editor can CLEAR the reference
+  // (a PATCH merges, so omission keeps the old value); the portable
+  // projection stays optional-only and omits it when unset.
+  objective: ObjectiveField.nullable().meta(Unrestricted3),
+  drag_order_in_category: z10.number().int().default(0).meta(Unrestricted3),
+  // Trigger config (populated based on category)
+  moment: PlacementMomentSchema.nullable().optional().meta(Unrestricted3),
+  surface_slot_id: z10.string().optional().meta(Unrestricted3),
+  entitlement_id: z10.string().optional().meta(Unrestricted3),
+  tier_threshold: z10.string().optional().meta(Unrestricted3),
+  threshold_percent: ThresholdPercentField.optional().meta(Unrestricted3),
+  trial_type: z10.enum(["free", "reverse"]).optional().meta(Unrestricted3),
+  trigger_type: z10.string().optional().meta(Unrestricted3),
+  trial_progress_percent: z10.number().min(0).max(100).optional().meta(Unrestricted3),
+  days_before_end: z10.number().int().min(0).optional().meta(Unrestricted3),
+  qualifier: PlacementQualifierSchema.optional().meta(Unrestricted3),
+  activation_window_start: z10.string().datetime().optional().meta(Unrestricted3),
+  activation_window_end: z10.string().datetime().optional().meta(Unrestricted3),
+  /**
+   * Slot default (ST-9991; placement-decision-rules.md §4.2, placements.md
+   * §3.2 "Slot default" toggle): this Fixed placement is the default for its
+   * inline slot and ranks last there. Exported as the Playbook's
+   * `placements[].slot_default`.
+   */
+  slot_default: z10.boolean().default(false).meta(Unrestricted3),
+  metadata: MetadataField.meta(Unrestricted3)
+}).meta(
+  {
+    id: "Placement",
+    "x-revturbine-schema-persistence": Persisted2,
+    "x-revturbine-schema-exposure": External3,
+    ...PLAYBOOK_SDK_FACETS,
+    ...namedIdentity()
+  }
+);
+var PlacementAnchorSchema = makeAnchor("PlacementAnchor");
+var PlacementWarningCodeSchema = z10.enum(["threshold_not_emitted"]).meta(
+  { id: "PlacementWarningCode", "x-revturbine-schema-persistence": Transient3, "x-revturbine-schema-exposure": External3 }
+);
+var PlacementWarningSchema = z10.object({
+  code: PlacementWarningCodeSchema.meta(Unrestricted3),
+  message: z10.string().min(1).meta(Unrestricted3),
+  /** Optional field path the warning relates to (e.g. `['threshold_percent']`). */
+  path: z10.array(z10.union([z10.string(), z10.number().int()])).optional().meta(Unrestricted3)
+}).meta(
+  { id: "PlacementWarning", "x-revturbine-schema-persistence": Transient3, "x-revturbine-schema-exposure": External3 }
+);
+var PlacementWriteResponseSchema = PlacementSchema.extend({
+  warnings: z10.array(PlacementWarningSchema).optional().meta(Unrestricted3)
+}).meta(
+  {
+    id: "PlacementWriteResponse",
+    "x-revturbine-schema-persistence": Transient3,
+    "x-revturbine-schema-exposure": External3
+  }
+);
+var CtaObjectSchema = z10.object({
+  label: z10.string().min(1).max(200).meta(Unrestricted3),
+  cta_path_type: CtaPathTypeSchema.meta(Unrestricted3),
+  config_fields: z10.record(z10.string(), z10.unknown()).default({}).meta(Unrestricted3),
+  /** Semantic role; overrides the path default (ST-1425 REQ-2). */
+  role: z10.string().optional().meta(Unrestricted3),
+  /** Visual emphasis; overrides the derived default (ST-1425 REQ-4). */
+  emphasis: z10.string().optional().meta(Unrestricted3)
+}).meta(
+  { id: "CtaObject", "x-revturbine-schema-persistence": Transient3, "x-revturbine-schema-exposure": External3 }
+);
+var PlacementPayloadSchema = IdField.merge(TimestampFields).merge(TenantIdField).merge(AnchorFields).merge(VersionFields).extend({
+  anchor_id: z10.string().min(1).meta({ ...Unrestricted3, readOnly: true }),
+  handle: HandleField.meta({ ...Unrestricted3, readOnly: true }),
+  placement_id: z10.string().min(1).meta(Unrestricted3),
+  drag_order: z10.number().int().default(0).meta(Unrestricted3),
+  // Plan Filter (spec §3.1.1 Target): OR within each dimension, AND across.
+  // Empty arrays = "All" (no filter). Cadence values mirror the selected
+  // plans' Plan Variations (free-form strings, e.g. 'monthly' / 'annual').
+  target_plan_ids: z10.array(z10.string()).default([]).meta(Unrestricted3),
+  target_plan_billing_cadences: z10.array(z10.string()).default([]).meta(Unrestricted3),
+  target_segments: z10.array(z10.string()).default([]).meta(Unrestricted3),
+  // Optional slot targeting (spec §3.1.1 Surface & Content): empty = "any
+  // compatible slot"; hidden for Fixed placements at the UI layer.
+  surface_slot_ids: z10.array(z10.string()).default([]).meta(Unrestricted3),
+  surface_template_id: z10.string().min(1).meta(Unrestricted3),
+  content_fields: z10.record(z10.string(), z10.unknown()).default({}).meta(Unrestricted3),
+  cta_list: z10.array(CtaObjectSchema).default([]).meta(Unrestricted3),
+  email_delivery: PlacementEmailDeliverySchema.nullable().optional().meta(Unrestricted3),
+  max_per_period: z10.number().int().min(0).nullable().default(null).meta(Unrestricted3),
+  max_period_unit: PayloadCapPeriodSchema.default("session").meta(Unrestricted3),
+  // Days a dismissed payload stays hidden. Null = no dismiss window: what
+  // the importer stores for Access Gate and Fixed payloads, which ignore
+  // the cooldown (VAL-PLC-06); other categories get 7 from the importer.
+  // BL-0518 D-2.
+  cooldown_after_dismiss_days: z10.number().int().min(0).nullable().default(null).meta(Unrestricted3),
+  // Per-payload remind-me-later (defer) window override, in minutes. Null =
+  // inherit the tenant default (`remindLaterMinutes`, 60). Plan 167 REQ-6 / Q-3.
+  remind_later_minutes: z10.number().int().min(0).nullable().default(null).meta(Unrestricted3),
+  recommendation_strategy: z10.enum(["next_tier_up", "best_value", "custom"]).optional().default("next_tier_up").meta(Unrestricted3),
+  recommendation_plan_override: z10.string().optional().meta(Unrestricted3)
+}).meta(
+  {
+    id: "PlacementPayload",
+    "x-revturbine-schema-persistence": Persisted2,
+    "x-revturbine-schema-exposure": External3,
+    ...PLAYBOOK_SDK_FACETS,
+    // KENT-REVIEW (plan 121): defaulted to Bucket 2 on (placement_id, drag_order)
+    // — a payload's ordinal within its placement. This is the strongest Bucket-3
+    // candidate (reordering a key edit would fork history); if lineage must survive
+    // reordering it should become the first Bucket-3 member with its own surrogate,
+    // which then needs a REQ-6 carve-out from the "canonical_id drops everywhere".
+    ...mintedIdentity()
+  }
+);
+var PlacementPayloadAnchorSchema = makeAnchor("PlacementPayloadAnchor");
+var SURFACE_SLOT_STATUS_VALUES = ["live", "idle"];
+var SurfaceSlotStatusSchema = z10.enum(SURFACE_SLOT_STATUS_VALUES).meta({ id: "SurfaceSlotStatus", "x-revturbine-schema-persistence": Transient3, "x-revturbine-schema-exposure": External3 });
+var SURFACE_SLOT_ROUTE_MAX_LENGTH = 512;
+var SURFACE_SLOT_NAME_MAX_LENGTH = 200;
+var SURFACE_SLOT_LABEL_MAX_LENGTH = 200;
+var SURFACE_SLOT_DESCRIPTION_MAX_LENGTH = 2e3;
+var SurfaceSlotKindSchema = z10.enum(["inline", "overlay", "gate"]);
+var SurfaceSlotSchema = IdField.merge(TimestampFields).merge(TenantIdField).merge(AnchorFields).merge(VersionFields).extend({
+  surface_slot_handle: z10.string().min(1).max(200).meta(Unrestricted3),
+  surface_type: SurfaceTypeSchema.meta(Unrestricted3),
+  surface_template_ids: z10.array(z10.string()).default([]).meta(Unrestricted3),
+  // The old field is still present in released SDK read contracts.
+  surface_slot_category: z10.enum(["fixed", "gated", "triggered"]).default("fixed").meta(Unrestricted3),
+  slot_kind: SurfaceSlotKindSchema.nullable().optional().meta({ ...Unrestricted3, readOnly: true }),
+  /** Authored email slot configuration. In-app discovery never sets this field. */
+  channel: PlaybookEmailChannelSlotSchema.nullable().optional().meta(Unrestricted3),
+  first_seen: z10.string().datetime().meta({ ...Unrestricted3, readOnly: true }),
+  last_seen: z10.string().datetime().meta({ ...Unrestricted3, readOnly: true }),
+  /**
+   * The app route the slot rendered on (D-30, BL-0207): computed by the
+   * SDK's React layer, carried on the slot events' `route` field, and
+   * persisted here by ingestion-driven discovery — never by an SDK write.
+   * A path only (`/projects/[projectId]`, `/billing/:id`): no origin, query
+   * string or fragment, identifier-like segments templated. `null` when no
+   * route was observed (non-browser producers, pre-BL-0207 SDKs).
+   */
+  route: z10.string().min(1).max(SURFACE_SLOT_ROUTE_MAX_LENGTH).nullable().optional().meta({ ...Unrestricted3, readOnly: true }),
+  /**
+   * Discovery-owned: the latest sighting's slot name; never authored
+   * (BL-0348). Carried on the slot events' `slot_name` field and persisted
+   * here by ingestion-driven discovery — the most recent non-empty sighting
+   * wins, and a sighting with no name never blanks a stored one. `null`
+   * when no sighting has named the slot. Distinct from the Playbook's
+   * authored `placement_slots[].label`, which it never feeds.
+   */
+  slot_name: z10.string().min(1).max(SURFACE_SLOT_NAME_MAX_LENGTH).nullable().optional().meta({ ...Unrestricted3, readOnly: true }),
+  /**
+   * Authored (ST-9989): the Playbook's label for the slot, its
+   * `placement_slots[].label`. A slot is defined by the customer's app and
+   * discovered; this is an annotation on it, not its configuration, and is
+   * distinct from discovery's `slot_name`, which it never overwrites.
+   * `null` when the Playbook has not labelled the slot.
+   */
+  label: z10.string().min(1).max(SURFACE_SLOT_LABEL_MAX_LENGTH).nullable().optional().meta(Unrestricted3),
+  /**
+   * Authored (ST-9989): the Playbook's description of the slot, its
+   * `placement_slots[].description`. An annotation, like `label`. `null`
+   * when the Playbook has not described the slot.
+   */
+  description: z10.string().max(SURFACE_SLOT_DESCRIPTION_MAX_LENGTH).nullable().optional().meta(Unrestricted3),
+  status: SurfaceSlotStatusSchema.default("idle").meta(Unrestricted3),
+  placement_count: z10.number().int().min(0).default(0).meta({ ...Unrestricted3, readOnly: true })
+}).meta(
+  {
+    id: "SurfaceSlot",
+    "x-revturbine-schema-persistence": Persisted2,
+    "x-revturbine-schema-exposure": External3,
+    ...DISCOVERED_PLAYBOOK_FACETS,
+    ...namedIdentity("surface_slot_handle")
+  }
+);
+var PlacementWriteSchema = toWritableSchema(PlacementSchema);
+var PayloadWriteSchema = toWritableSchema(PlacementPayloadSchema);
+var placementPaths = {
+  "/api/config/placement-moments": {
+    get: operation({
+      operationId: "listDiscoveredPlacementMoments",
+      summary: "List observed presentation moments and placements using them in the current Playbook",
+      tags: ["placements"],
+      requestParams: { query: z10.object({ environment_id: ProductKeyEnvironmentIdSchema.optional() }) },
+      responses: {
+        "200": { description: "Moments in the selected environment with shared Playbook usage.", content: { "application/json": { schema: DiscoveredPlacementMomentsSchema } } },
+        default: { description: "Error response", content: { "application/json": { schema: ErrorEnvelope } } }
+      },
+      "x-revturbine-operation": { exposure: "internal", resource: "placement-moments", schemaName: "DiscoveredPlacementMoments" }
+    })
+  },
+  "/api/placement-anchors": {
+    get: operation({
+      operationId: "listPlacementAnchors",
+      requestParams: { query: ListQueryParamsSchema },
+      summary: "List placement anchors (identity registry)",
+      tags: ["placements"],
+      responses: {
+        "200": { description: "Placement anchor list", content: { "application/json": { schema: ListEnvelope(PlacementAnchorSchema) } } },
+        default: { description: "Error response", content: { "application/json": { schema: ErrorEnvelope } } }
+      },
+      "x-revturbine-operation": { exposure: "internal", resource: "placement-anchors", persistence: { table: "placements", mode: "list" } }
+    })
+  },
+  "/api/placements": {
+    get: operation({
+      operationId: "listPlacements",
+      requestParams: { query: ListQueryParamsSchema },
+      summary: "List placements",
+      tags: ["placements"],
+      responses: { "200": { description: "Placement list", content: { "application/json": { schema: ListEnvelope(PlacementSchema) } } } },
+      "x-revturbine-operation": { exposure: "external", resource: "placements", persistence: { table: "placementVersions", mode: "list" } }
+    }),
+    post: operation({
+      operationId: "createPlacement",
+      summary: "Create placement",
+      tags: ["placements"],
+      requestBody: { required: true, content: { "application/json": { schema: toCreateSchema(PlacementSchema) } } },
+      responses: { "201": { description: "Created", content: { "application/json": { schema: PlacementWriteResponseSchema } } } },
+      "x-revturbine-operation": { exposure: "external", resource: "placements", persistence: { table: "placementVersions", mode: "create" } }
+    })
+  },
+  "/api/placements/{placementId}": {
+    get: operation({
+      operationId: "getPlacement",
+      requestParams: { path: z10.object({ placementId: z10.string() }) },
+      summary: "Get placement",
+      tags: ["placements"],
+      responses: { "200": { description: "Placement detail", content: { "application/json": { schema: PlacementSchema } } } },
+      "x-revturbine-operation": { exposure: "external", resource: "placements", persistence: { table: "placementVersions", mode: "get" } }
+    }),
+    patch: operation({
+      operationId: "updatePlacement",
+      requestParams: { path: z10.object({ placementId: z10.string() }) },
+      summary: "Update placement",
+      tags: ["placements"],
+      requestBody: { required: true, content: { "application/json": { schema: PlacementWriteSchema } } },
+      responses: { "200": { description: "Updated", content: { "application/json": { schema: PlacementWriteResponseSchema } } } },
+      "x-revturbine-operation": { exposure: "external", resource: "placements", persistence: { table: "placementVersions", mode: "update" } }
+    }),
+    delete: operation({
+      operationId: "deletePlacement",
+      requestParams: { path: z10.object({ placementId: z10.string() }) },
+      summary: "Delete placement",
+      tags: ["placements"],
+      responses: { "204": { description: "Deleted" }, default: { description: "Error", content: { "application/json": { schema: ErrorEnvelope } } } },
+      "x-revturbine-operation": { exposure: "external", resource: "placements", persistence: { table: "placementVersions", mode: "delete" } }
+    })
+  },
+  "/api/placements/{placementId}/duplicate": {
+    post: operation({
+      operationId: "duplicatePlacement",
+      requestParams: { path: z10.object({ placementId: z10.string() }) },
+      summary: "Duplicate placement",
+      tags: ["placements"],
+      responses: { "201": { description: "Duplicated", content: { "application/json": { schema: PlacementSchema } } } },
+      "x-revturbine-operation": { exposure: "external", resource: "placements", persistence: { table: "placementVersions", mode: "duplicate" } }
+    })
+  },
+  "/api/placements/reorder": {
+    post: operation({
+      operationId: "reorderPlacements",
+      summary: "Reorder placements within category",
+      tags: ["placements"],
+      requestBody: { required: true, content: { "application/json": { schema: z10.object({ category: PlacementCategorySchema, ids: z10.array(z10.string()) }) } } },
+      responses: { "200": { description: "Reordered" } },
+      "x-revturbine-operation": { exposure: "external", resource: "placements", persistence: { table: "placementVersions", mode: "reorder" } }
+    })
+  },
+  "/api/placement-payload-anchors": {
+    get: operation({
+      operationId: "listPlacementPayloadAnchors",
+      requestParams: { query: ListQueryParamsSchema },
+      summary: "List placement payload anchors (identity registry)",
+      tags: ["placements"],
+      responses: {
+        "200": { description: "Placement payload anchor list", content: { "application/json": { schema: ListEnvelope(PlacementPayloadAnchorSchema) } } },
+        default: { description: "Error response", content: { "application/json": { schema: ErrorEnvelope } } }
+      },
+      "x-revturbine-operation": { exposure: "internal", resource: "placement-payload-anchors", persistence: { table: "placementPayloads", mode: "list" } }
+    })
+  },
+  "/api/placements/{placementId}/payloads": {
+    get: operation({
+      operationId: "listPlacementPayloads",
+      requestParams: { path: z10.object({ placementId: z10.string() }), query: ListQueryParamsSchema },
+      summary: "List placement payloads",
+      tags: ["placements"],
+      responses: { "200": { description: "Payload list", content: { "application/json": { schema: ListEnvelope(PlacementPayloadSchema) } } } },
+      "x-revturbine-operation": { exposure: "external", resource: "placement-payloads", persistence: { table: "placementPayloadVersions", mode: "list" } }
+    }),
+    post: operation({
+      operationId: "createPlacementPayload",
+      requestParams: { path: z10.object({ placementId: z10.string() }) },
+      summary: "Create placement payload",
+      tags: ["placements"],
+      requestBody: { required: true, content: { "application/json": { schema: toCreateSchema(PlacementPayloadSchema) } } },
+      responses: { "201": { description: "Created", content: { "application/json": { schema: PlacementPayloadSchema } } } },
+      "x-revturbine-operation": { exposure: "external", resource: "placement-payloads", persistence: { table: "placementPayloadVersions", mode: "create" } }
+    })
+  },
+  "/api/placement-payloads/{payloadId}": {
+    patch: operation({
+      operationId: "updatePlacementPayload",
+      requestParams: { path: z10.object({ payloadId: z10.string() }) },
+      summary: "Update placement payload",
+      tags: ["placements"],
+      requestBody: { required: true, content: { "application/json": { schema: PayloadWriteSchema } } },
+      responses: { "200": { description: "Updated", content: { "application/json": { schema: PlacementPayloadSchema } } } },
+      "x-revturbine-operation": { exposure: "external", resource: "placement-payloads", persistence: { table: "placementPayloadVersions", mode: "update" } }
+    }),
+    delete: operation({
+      operationId: "deletePlacementPayload",
+      requestParams: { path: z10.object({ payloadId: z10.string() }) },
+      summary: "Delete placement payload",
+      tags: ["placements"],
+      responses: { "204": { description: "Deleted" } },
+      "x-revturbine-operation": { exposure: "external", resource: "placement-payloads", persistence: { table: "placementPayloadVersions", mode: "delete" } }
+    })
+  },
+  "/api/surface-slots": {
+    get: operation({
+      operationId: "listSurfaceSlots",
+      requestParams: { query: ListQueryParamsSchema },
+      summary: "List auto-discovered surface slots",
+      tags: ["placements"],
+      responses: { "200": { description: "Surface slot list", content: { "application/json": { schema: ListEnvelope(SurfaceSlotSchema) } } } },
+      "x-revturbine-operation": { exposure: "external", resource: "surface-slots", persistence: { table: "surfaceSlots", mode: "list" } }
+    })
+  }
+};
 
 // scaffold/src/core/record.ts
 function isRecord(value) {
@@ -991,118 +1643,6 @@ function ctaAuthoringIssues(ctas, templateId, componentType, uiPaths) {
     }
   });
   return issues;
-}
-
-// scaffold/src/placements/models/channel-slot.ts
-import { z as z5 } from "zod";
-
-// scaffold/src/core/facets.ts
-var SchemaContext = {
-  Playbook: "playbook",
-  Branding: "branding",
-  Billing: "billing",
-  Metering: "metering",
-  CustomerOperations: "customer_operations",
-  EventIngestion: "event_ingestion"
-};
-var SchemaSource = {
-  Customer: "customer",
-  Stripe: "stripe",
-  CodeConstant: "code-constant",
-  Runtime: "runtime"
-};
-var SCHEMA_CONTEXT_META_KEY = "x-revturbine-context";
-var SCHEMA_IN_CONFIG_META_KEY = "x-revturbine-in-config";
-var SCHEMA_SDK_INPUT_META_KEY = "x-revturbine-sdk-input";
-var SCHEMA_SOURCE_META_KEY = "x-revturbine-source";
-var SCHEMA_DEPRECATION_META_KEY = "x-revturbine-deprecation";
-var SCHEMA_TRANSIENT_META_KEY = "x-revturbine-transient";
-var DEFAULT_SOURCE_BY_CONTEXT = {
-  [SchemaContext.Playbook]: SchemaSource.Customer,
-  [SchemaContext.Branding]: SchemaSource.Customer,
-  [SchemaContext.Billing]: SchemaSource.Stripe,
-  [SchemaContext.Metering]: SchemaSource.Customer,
-  [SchemaContext.CustomerOperations]: SchemaSource.Runtime,
-  [SchemaContext.EventIngestion]: SchemaSource.Runtime
-};
-function schemaFacets(context, options) {
-  return {
-    [SCHEMA_CONTEXT_META_KEY]: context,
-    [SCHEMA_IN_CONFIG_META_KEY]: options.inConfig ?? context === SchemaContext.Playbook,
-    [SCHEMA_SDK_INPUT_META_KEY]: options.sdkInput,
-    [SCHEMA_SOURCE_META_KEY]: options.source ?? DEFAULT_SOURCE_BY_CONTEXT[context]
-  };
-}
-function schemaDeprecation(declaration) {
-  return {
-    deprecated: true,
-    [SCHEMA_DEPRECATION_META_KEY]: {
-      since: declaration.since,
-      replacement: declaration.replacement,
-      remove_after: declaration.removeAfter,
-      reason: declaration.reason
-    }
-  };
-}
-function schemaTransient(declaration) {
-  return {
-    [SCHEMA_TRANSIENT_META_KEY]: {
-      since: declaration.since,
-      reason: declaration.reason
-    }
-  };
-}
-function getSchemaDeprecation(schema) {
-  const meta = schema.meta();
-  if (meta?.deprecated !== true) return void 0;
-  const value = meta[SCHEMA_DEPRECATION_META_KEY];
-  if (!value || typeof value !== "object") return void 0;
-  const declaration = value;
-  if (typeof declaration.since !== "string" || typeof declaration.replacement !== "string" || typeof declaration.remove_after !== "string" || typeof declaration.reason !== "string") {
-    return void 0;
-  }
-  return {
-    since: declaration.since,
-    replacement: declaration.replacement,
-    removeAfter: declaration.remove_after,
-    reason: declaration.reason
-  };
-}
-
-// scaffold/src/placements/models/channel-slot.ts
-var { Unrestricted: Unrestricted2 } = DataClassification;
-var { Transient: Transient2 } = SchemaPersistence;
-var { External: External2 } = SchemaExposure;
-var PlaybookEmailChannelSlotSchema = z5.strictObject({
-  kind: z5.literal("email").meta(Unrestricted2),
-  template_ids: z5.array(z5.string().min(1)).min(1).meta(Unrestricted2),
-  schedule: z5.strictObject({
-    interval_minutes: z5.number().int().min(1).meta(Unrestricted2)
-  }).meta(Unrestricted2)
-}).meta({
-  id: "PlaybookEmailChannelSlot",
-  "x-revturbine-schema-persistence": Transient2,
-  "x-revturbine-schema-exposure": External2,
-  ...schemaFacets(SchemaContext.Playbook, { sdkInput: false })
-});
-
-// scaffold/src/core/environment/name.ts
-var PRODUCTION_ENVIRONMENT_NAME = "production";
-var RESERVED_ENVIRONMENT_NAMES = /* @__PURE__ */ new Set([
-  PRODUCTION_ENVIRONMENT_NAME,
-  "default",
-  "simulation",
-  "local",
-  "live",
-  "test"
-]);
-var ENVIRONMENT_NAME_PATTERN = /^[a-z][a-z0-9-]{1,31}$/;
-function environmentNameProblem(name) {
-  if (RESERVED_ENVIRONMENT_NAMES.has(name)) return `'${name}' is a reserved name`;
-  if (!ENVIRONMENT_NAME_PATTERN.test(name)) {
-    return `'${name}' is not a valid name: use 2 to 32 lower-case letters, digits or hyphens, starting with a letter`;
-  }
-  return null;
 }
 
 // scaffold/src/core/helpers.ts
@@ -1634,158 +2174,121 @@ function segmentsCanCoapply(a, b, graph) {
 }
 
 // scaffold/src/entitlements/models/schema.ts
-import { z as z8 } from "zod";
-
-// scaffold/src/core/identity.ts
-import { z as z6 } from "zod";
-var IdentityKind = {
-  /** Author-given, human-meaningful handle (plans, entitlements, segments, …). */
-  Named: "named",
-  /** Opaque machine-minted slug (variations, entitlement_rules, payloads, …). */
-  Minted: "minted"
-};
-var SCHEMA_IDENTITY_META_KEY = "x-revturbine-schema-identity";
-function namedIdentity(handleField = "handle") {
-  return { [SCHEMA_IDENTITY_META_KEY]: { kind: IdentityKind.Named, handleField } };
-}
-function mintedIdentity(handleField = "handle") {
-  return { [SCHEMA_IDENTITY_META_KEY]: { kind: IdentityKind.Minted, handleField } };
-}
-
-// scaffold/src/core/openapi/helpers.ts
-import { z as z7 } from "zod";
-var ListEnvelope = (itemSchema) => z7.object({
-  items: z7.array(itemSchema)
-});
-var ErrorEnvelope = z7.object({
-  error: z7.string(),
-  code: z7.string(),
-  request_id: z7.string()
-});
-var operation = (op) => op;
-var ListQueryParamsSchema = z7.object({
-  page: z7.number().int().min(1).default(1).optional(),
-  per_page: z7.number().int().min(1).max(100).default(25).optional(),
-  sort: z7.string().optional(),
-  order: z7.enum(["asc", "desc"]).default("asc").optional(),
-  include_deleted: z7.boolean().default(false).optional()
-});
-
-// scaffold/src/entitlements/models/schema.ts
-var { Unrestricted: Unrestricted3 } = DataClassification;
-var { Persisted: Persisted2, Transient: Transient3 } = SchemaPersistence;
-var { Internal: Internal2, External: External3 } = SchemaExposure;
-var PLAYBOOK_SDK_FACETS = schemaFacets(SchemaContext.Playbook, { sdkInput: true });
-var PENDING_PLAYBOOK_FACETS = schemaFacets(SchemaContext.Playbook, {
+import { z as z11 } from "zod";
+var { Unrestricted: Unrestricted4 } = DataClassification;
+var { Persisted: Persisted3, Transient: Transient4 } = SchemaPersistence;
+var { Internal: Internal3, External: External4 } = SchemaExposure;
+var PLAYBOOK_SDK_FACETS2 = schemaFacets(SchemaContext.Playbook, { sdkInput: true });
+var PENDING_PLAYBOOK_FACETS2 = schemaFacets(SchemaContext.Playbook, {
   inConfig: false,
   sdkInput: false
 });
-var UsagePeriodScopeSchema = z8.enum(["per_month", "per_year", "per_billing_period", "lifetime", "concurrent", "per_instance", "per_second", "per_minute", "per_hour", "per_6_hours", "per_day", "per_week"]).meta(
-  { id: "UsagePeriodScope", "x-revturbine-schema-persistence": Transient3, "x-revturbine-schema-exposure": External3 }
+var UsagePeriodScopeSchema = z11.enum(["per_month", "per_year", "per_billing_period", "lifetime", "concurrent", "per_instance", "per_second", "per_minute", "per_hour", "per_6_hours", "per_day", "per_week"]).meta(
+  { id: "UsagePeriodScope", "x-revturbine-schema-persistence": Transient4, "x-revturbine-schema-exposure": External4 }
 );
-var UsageAllocationSchema = z8.enum(["account_pool", "per_instance", "per_user", "per_user_pooled"]).meta(
-  { id: "UsageAllocation", "x-revturbine-schema-persistence": Transient3, "x-revturbine-schema-exposure": External3 }
+var UsageAllocationSchema = z11.enum(["account_pool", "per_instance", "per_user", "per_user_pooled"]).meta(
+  { id: "UsageAllocation", "x-revturbine-schema-persistence": Transient4, "x-revturbine-schema-exposure": External4 }
 );
-var EntitlementGrantStatusSchema = z8.enum(ENTITLEMENT_STATUS_VALUES).meta(
-  { id: "EntitlementGrantStatus", "x-revturbine-schema-persistence": Transient3, "x-revturbine-schema-exposure": External3 }
+var EntitlementGrantStatusSchema = z11.enum(ENTITLEMENT_STATUS_VALUES).meta(
+  { id: "EntitlementGrantStatus", "x-revturbine-schema-persistence": Transient4, "x-revturbine-schema-exposure": External4 }
 );
-var EntitlementGrantSourceSchema = z8.enum(["rule", "user_context", "override"]).meta(
-  { id: "EntitlementGrantSource", "x-revturbine-schema-persistence": Transient3, "x-revturbine-schema-exposure": External3 }
+var EntitlementGrantSourceSchema = z11.enum(["rule", "user_context", "override"]).meta(
+  { id: "EntitlementGrantSource", "x-revturbine-schema-persistence": Transient4, "x-revturbine-schema-exposure": External4 }
 );
-var EnforcementModeSchema = z8.enum(["hard_block", "block_with_upsell", "degrade", "allow_overage"]).meta(
-  { id: "EnforcementMode", "x-revturbine-schema-persistence": Transient3, "x-revturbine-schema-exposure": External3 }
+var EnforcementModeSchema = z11.enum(["hard_block", "block_with_upsell", "degrade", "allow_overage"]).meta(
+  { id: "EnforcementMode", "x-revturbine-schema-persistence": Transient4, "x-revturbine-schema-exposure": External4 }
 );
-var EntitlementGrantSchema = z8.object({
-  entitlement_id: z8.string().min(1).meta(Unrestricted3),
-  entitlement_handle: z8.string().min(1).meta(Unrestricted3),
-  status: EntitlementGrantStatusSchema.meta(Unrestricted3),
-  limit: z8.number().optional().meta(Unrestricted3),
-  used: z8.number().optional().meta(Unrestricted3),
-  allocation: UsageAllocationSchema.optional().meta(Unrestricted3),
-  enforcement: EnforcementModeSchema.optional().meta(Unrestricted3),
+var EntitlementGrantSchema = z11.object({
+  entitlement_id: z11.string().min(1).meta(Unrestricted4),
+  entitlement_handle: z11.string().min(1).meta(Unrestricted4),
+  status: EntitlementGrantStatusSchema.meta(Unrestricted4),
+  limit: z11.number().optional().meta(Unrestricted4),
+  used: z11.number().optional().meta(Unrestricted4),
+  allocation: UsageAllocationSchema.optional().meta(Unrestricted4),
+  enforcement: EnforcementModeSchema.optional().meta(Unrestricted4),
   /** How this grant was derived. */
-  source: EntitlementGrantSourceSchema.optional().meta(Unrestricted3),
+  source: EntitlementGrantSourceSchema.optional().meta(Unrestricted4),
   // ── Derivation context (populated when source = 'rule') ──
   /** The plan that activated this rule-derived grant. */
-  plan_id: z8.string().optional().meta(Unrestricted3),
+  plan_id: z11.string().optional().meta(Unrestricted4),
   /** The segment that matched for this rule-derived grant. */
-  segment_id: z8.string().optional().meta(Unrestricted3),
+  segment_id: z11.string().optional().meta(Unrestricted4),
   /** The seat type that qualified this grant (when allocation is per-seat). */
-  seat_type_id: z8.string().optional().meta(Unrestricted3),
+  seat_type_id: z11.string().optional().meta(Unrestricted4),
   /** The entitlement rule id that produced this grant. */
-  rule_id: z8.string().optional().meta(Unrestricted3)
+  rule_id: z11.string().optional().meta(Unrestricted4)
 }).meta(
   {
     id: "EntitlementGrant",
-    "x-revturbine-schema-persistence": Transient3,
-    "x-revturbine-schema-exposure": External3,
+    "x-revturbine-schema-persistence": Transient4,
+    "x-revturbine-schema-exposure": External4,
     ...DataClassification.Operational
   }
 );
-var EntitlementGrantSetSchema = z8.object({
-  account: z8.record(z8.string(), EntitlementGrantSchema).optional().meta(Unrestricted3),
-  instance: z8.record(z8.string(), EntitlementGrantSchema).optional().meta(Unrestricted3),
-  user: z8.record(z8.string(), EntitlementGrantSchema).optional().meta(Unrestricted3)
+var EntitlementGrantSetSchema = z11.object({
+  account: z11.record(z11.string(), EntitlementGrantSchema).optional().meta(Unrestricted4),
+  instance: z11.record(z11.string(), EntitlementGrantSchema).optional().meta(Unrestricted4),
+  user: z11.record(z11.string(), EntitlementGrantSchema).optional().meta(Unrestricted4)
 }).meta(
   {
     id: "EntitlementGrantSet",
-    "x-revturbine-schema-persistence": Transient3,
-    "x-revturbine-schema-exposure": External3,
+    "x-revturbine-schema-persistence": Transient4,
+    "x-revturbine-schema-exposure": External4,
     ...DataClassification.Operational
   }
 );
-var RuleVisibilitySchema = z8.enum(["public", "non_public"]).meta(
-  { id: "RuleVisibility", "x-revturbine-schema-persistence": Transient3, "x-revturbine-schema-exposure": External3 }
+var RuleVisibilitySchema = z11.enum(["public", "non_public"]).meta(
+  { id: "RuleVisibility", "x-revturbine-schema-persistence": Transient4, "x-revturbine-schema-exposure": External4 }
 );
-var EntitlementRuleTargetKindSchema = z8.enum(["plan", "plan_variation", "addon", "addon_variation"]).meta(
-  { id: "EntitlementRuleTargetKind", "x-revturbine-schema-persistence": Transient3, "x-revturbine-schema-exposure": External3 }
+var EntitlementRuleTargetKindSchema = z11.enum(["plan", "plan_variation", "addon", "addon_variation"]).meta(
+  { id: "EntitlementRuleTargetKind", "x-revturbine-schema-persistence": Transient4, "x-revturbine-schema-exposure": External4 }
 );
-var EntitlementRuleTargetSchema = z8.object({
-  kind: EntitlementRuleTargetKindSchema.meta(Unrestricted3),
-  id: z8.string().min(1).meta(Unrestricted3)
+var EntitlementRuleTargetSchema = z11.object({
+  kind: EntitlementRuleTargetKindSchema.meta(Unrestricted4),
+  id: z11.string().min(1).meta(Unrestricted4)
 }).meta(
-  { id: "EntitlementRuleTarget", "x-revturbine-schema-persistence": Transient3, "x-revturbine-schema-exposure": External3 }
+  { id: "EntitlementRuleTarget", "x-revturbine-schema-persistence": Transient4, "x-revturbine-schema-exposure": External4 }
 );
-var EntitlementRulePeriodUnitSchema = z8.enum(["month", "day", "week", "quarter", "year", "billing_period", "hour", "six_hours"]).meta(
-  { id: "EntitlementRulePeriodUnit", "x-revturbine-schema-persistence": Transient3, "x-revturbine-schema-exposure": External3 }
+var EntitlementRulePeriodUnitSchema = z11.enum(["month", "day", "week", "quarter", "year", "billing_period", "hour", "six_hours"]).meta(
+  { id: "EntitlementRulePeriodUnit", "x-revturbine-schema-persistence": Transient4, "x-revturbine-schema-exposure": External4 }
 );
 var EntitlementSchema = IdField.merge(TimestampFields).merge(TenantIdField).merge(AnchorFields).merge(VersionFields).extend({
-  anchor_id: z8.string().min(1).meta({ ...Unrestricted3, readOnly: true }),
-  name: NameField.meta(Unrestricted3),
-  handle: HandleField.refine((handle) => handle !== "all", { message: "The handle all is reserved for the catch-all Access Gate." }).meta(Unrestricted3),
-  customer_facing_description: z8.string().max(500).optional().meta(Unrestricted3),
-  type: EntitlementTypeSchema.meta(Unrestricted3),
-  unit: z8.string().max(100).optional().meta(Unrestricted3),
-  period_scope: UsagePeriodScopeSchema.optional().meta(Unrestricted3),
-  allocation: UsageAllocationSchema.optional().meta(Unrestricted3),
-  tier_definitions: z8.array(z8.object({
-    name: z8.string(),
-    handle: z8.string(),
-    description: z8.string().optional()
-  })).optional().meta(Unrestricted3),
-  sort_order: z8.number().int().default(0).meta(Unrestricted3),
-  metadata: MetadataField.meta(Unrestricted3)
+  anchor_id: z11.string().min(1).meta({ ...Unrestricted4, readOnly: true }),
+  name: NameField.meta(Unrestricted4),
+  handle: HandleField.refine((handle) => handle !== "all", { message: "The handle all is reserved for the catch-all Access Gate." }).meta(Unrestricted4),
+  customer_facing_description: z11.string().max(500).optional().meta(Unrestricted4),
+  type: EntitlementTypeSchema.meta(Unrestricted4),
+  unit: z11.string().max(100).optional().meta(Unrestricted4),
+  period_scope: UsagePeriodScopeSchema.optional().meta(Unrestricted4),
+  allocation: UsageAllocationSchema.optional().meta(Unrestricted4),
+  tier_definitions: z11.array(z11.object({
+    name: z11.string(),
+    handle: z11.string(),
+    description: z11.string().optional()
+  })).optional().meta(Unrestricted4),
+  sort_order: z11.number().int().default(0).meta(Unrestricted4),
+  metadata: MetadataField.meta(Unrestricted4)
 }).meta(
   {
     id: "Entitlement",
-    "x-revturbine-schema-persistence": Persisted2,
-    "x-revturbine-schema-exposure": External3,
-    ...PLAYBOOK_SDK_FACETS,
+    "x-revturbine-schema-persistence": Persisted3,
+    "x-revturbine-schema-exposure": External4,
+    ...PLAYBOOK_SDK_FACETS2,
     ...namedIdentity()
   }
 );
 var EntitlementAnchorSchema = makeAnchor("EntitlementAnchor");
 var EntitlementRuleSchema = IdField.merge(TimestampFields).merge(TenantIdField).merge(AnchorFields).merge(VersionFields).extend({
-  anchor_id: z8.string().min(1).meta({ ...Unrestricted3, readOnly: true }),
-  handle: HandleField.meta({ ...Unrestricted3, readOnly: true }),
-  entitlement_id: z8.string().min(1).meta(Unrestricted3),
-  targets: z8.array(EntitlementRuleTargetSchema).min(1).meta(Unrestricted3),
+  anchor_id: z11.string().min(1).meta({ ...Unrestricted4, readOnly: true }),
+  handle: HandleField.meta({ ...Unrestricted4, readOnly: true }),
+  entitlement_id: z11.string().min(1).meta(Unrestricted4),
+  targets: z11.array(EntitlementRuleTargetSchema).min(1).meta(Unrestricted4),
   // Segment scoping per spec §2.5: array of segment IDs interpreted with
   // intra-dimension OR + cross-dimension AND at evaluation time. The
   // dimensions registry resolves each ID → dimension. Empty array means
   // "match all users" (replaces the legacy 'all' sentinel).
-  segment_ids: z8.array(z8.string()).default([]).meta(Unrestricted3),
-  visibility: RuleVisibilitySchema.default("public").meta(Unrestricted3),
+  segment_ids: z11.array(z11.string()).default([]).meta(Unrestricted4),
+  visibility: RuleVisibilitySchema.default("public").meta(Unrestricted4),
   // Business objective this rule monetizes for — the analytics `objective`
   // slice, which resolves `rule_handle → objective` through a configuration
   // snapshot (BL-0065 / worksheet G4). A reference by handle to an
@@ -1795,45 +2298,45 @@ var EntitlementRuleSchema = IdField.merge(TimestampFields).merge(TenantIdField).
   // Nullable on the persisted entity so an editor can CLEAR the reference
   // (a PATCH merges, so omission keeps the old value); the portable
   // projection stays optional-only and omits it when unset.
-  objective: ObjectiveField.nullable().meta(Unrestricted3),
+  objective: ObjectiveField.nullable().meta(Unrestricted4),
   // Usage-Limit "measured over" window, rule-level (plan #55). Rate Limit
   // keeps its entitlement-level `period_scope`; this is the per-rule one.
-  period_scope: UsagePeriodScopeSchema.optional().meta(Unrestricted3),
+  period_scope: UsagePeriodScopeSchema.optional().meta(Unrestricted4),
   // Optional instance label, surfaced when `period_scope = 'per_instance'` (F-1).
-  instance: z8.string().max(100).optional().meta(Unrestricted3),
+  instance: z11.string().max(100).optional().meta(Unrestricted4),
   // Credits reset cadence ("refills every"): governs only the per-period
   // `allowance_value` refill. `billing_period` resolves at runtime to the
   // customer's Variation billing period; structural guard below. Absent means
   // one-time only — a `one_time_grant` with no recurring refill (plan 147
   // REQ-6; `on_purchase` retired from the enum).
-  reset_period: EntitlementRulePeriodUnitSchema.optional().meta(Unrestricted3),
+  reset_period: EntitlementRulePeriodUnitSchema.optional().meta(Unrestricted4),
   // Type-specific fields (populated based on entitlement type)
-  limit_value: z8.union([z8.number(), z8.literal("unlimited")]).optional().meta(Unrestricted3),
-  enforcement: EnforcementModeSchema.optional().meta(Unrestricted3),
+  limit_value: z11.union([z11.number(), z11.literal("unlimited")]).optional().meta(Unrestricted4),
+  enforcement: EnforcementModeSchema.optional().meta(Unrestricted4),
   // Usage-warning emitter (plan 138 REQ-13): the percent at which this rule
   // emits a usage-warning crossing event. 10% increments so a placement's
   // `threshold_percent` (same field type) can align with — "should match one
   // of those global values" (placement-studio-ui.md §3.4). Optional; a rule
   // with no warning threshold emits none.
-  warning_threshold_percent: ThresholdPercentField.optional().meta(Unrestricted3),
-  overage_price_ref: z8.string().optional().meta(Unrestricted3),
-  grace_period_hours: z8.number().int().min(0).optional().meta(Unrestricted3),
-  tier_value: z8.string().optional().meta(Unrestricted3),
-  rate_value: z8.number().optional().meta(Unrestricted3),
+  warning_threshold_percent: ThresholdPercentField.optional().meta(Unrestricted4),
+  overage_price_ref: z11.string().optional().meta(Unrestricted4),
+  grace_period_hours: z11.number().int().min(0).optional().meta(Unrestricted4),
+  tier_value: z11.string().optional().meta(Unrestricted4),
+  rate_value: z11.number().optional().meta(Unrestricted4),
   // One-time Grant (ST-3163, ruling Mark 2026-11-16; formerly `initial_grant`):
   // credits granted once, never repeated on a later reset. Input still accepts
   // the old name through `normalizeEntitlementRuleAliases` below; output,
   // export and generated types carry only this name.
-  one_time_grant: z8.number().optional().meta(Unrestricted3),
-  allowance_value: z8.union([z8.number(), z8.literal("unlimited")]).optional().meta(Unrestricted3),
-  rollover_enabled: z8.boolean().optional().meta(Unrestricted3),
+  one_time_grant: z11.number().optional().meta(Unrestricted4),
+  allowance_value: z11.union([z11.number(), z11.literal("unlimited")]).optional().meta(Unrestricted4),
+  rollover_enabled: z11.boolean().optional().meta(Unrestricted4),
   // Ceiling on total balance — refills clipped, add-on top-ups bypass.
   // NOT NULL JSONB at the DB level; JSON-null value means "no ceiling."
-  max_balance: z8.union([z8.number(), z8.literal("unlimited")]).nullable().default(null).meta(Unrestricted3),
-  seat_type_id: z8.string().optional().meta(Unrestricted3),
-  included_count: z8.union([z8.number().int(), z8.literal("unlimited")]).optional().meta(Unrestricted3),
-  at_limit_behavior: z8.enum(["hard_cap", "auto_upgrade_at_renewal"]).optional().meta(Unrestricted3),
-  stripe_metered_price_id: z8.string().optional().meta(Unrestricted3),
+  max_balance: z11.union([z11.number(), z11.literal("unlimited")]).nullable().default(null).meta(Unrestricted4),
+  seat_type_id: z11.string().optional().meta(Unrestricted4),
+  included_count: z11.union([z11.number().int(), z11.literal("unlimited")]).optional().meta(Unrestricted4),
+  at_limit_behavior: z11.enum(["hard_cap", "auto_upgrade_at_renewal"]).optional().meta(Unrestricted4),
+  stripe_metered_price_id: z11.string().optional().meta(Unrestricted4),
   // ── Plan 147: columns promoted from the deleted portable `type_fields` union
   // so the flat wire projection round-trips (REQ-3 persist verdicts). The wire
   // (RevTurbineConfigEntitlementRulesItemSchema) mirrors these one-to-one under
@@ -1844,25 +2347,25 @@ var EntitlementRuleSchema = IdField.merge(TimestampFields).merge(TenantIdField).
   // (`entitlement-check.ts` reads `enabled !== false`), distinct from "no rule".
   // Optional (absent = enabled) matches that evaluator semantic — replaces the
   // hard-coded `true` the export used to emit.
-  enabled: z8.boolean().optional().meta(Unrestricted3),
+  enabled: z11.boolean().optional().meta(Unrestricted4),
   // How this rule partitions usage across the identity hierarchy. Rule-level in
   // the IR (`encode.ts` maps `r.allocation`); may default from the parent
   // entitlement's `allocation` when unset.
-  allocation: UsageAllocationSchema.optional().meta(Unrestricted3),
+  allocation: UsageAllocationSchema.optional().meta(Unrestricted4),
   // Seat ceiling. null = unlimited (plan 72); the 999999 export sentinel maps
   // back to null at the compile boundary.
-  max_seats: z8.union([z8.number(), z8.literal("unlimited")]).nullable().optional().meta(Unrestricted3),
+  max_seats: z11.union([z11.number(), z11.literal("unlimited")]).nullable().optional().meta(Unrestricted4),
   // price_per_unit content-rendering fields (OQ-7: persisted-and-rendered, NOT
   // evaluated — no IR/evaluator branch). `unit` derives from the entitlement;
   // `period` maps onto the existing `period_scope` column.
-  amount_cents: z8.number().int().optional().meta(Unrestricted3),
-  currency: z8.string().optional().meta(Unrestricted3)
+  amount_cents: z11.number().int().optional().meta(Unrestricted4),
+  currency: z11.string().optional().meta(Unrestricted4)
 }).meta(
   {
     id: "EntitlementRule",
-    "x-revturbine-schema-persistence": Persisted2,
-    "x-revturbine-schema-exposure": Internal2,
-    ...PLAYBOOK_SDK_FACETS,
+    "x-revturbine-schema-persistence": Persisted3,
+    "x-revturbine-schema-exposure": Internal3,
+    ...PLAYBOOK_SDK_FACETS2,
     // Bucket 2: a rule IS its scope (entitlement + segments + targets); its
     // limit/enforcement is the mutable payload. Behaviour-only edits coalesce
     // as the same rule; a scope edit is a new rule identity (plan 121 REQ-3).
@@ -1906,39 +2409,39 @@ function refineEntitlementRuleAuthoring(rule, ctx) {
   }
 }
 var EntitlementRuleValidatedSchema = EntitlementRuleSchema.superRefine(refineEntitlementRuleAuthoring);
-var EntitlementRuleWarningCodeSchema = z8.enum(["one_time_period_mismatch"]).meta(
-  { id: "EntitlementRuleWarningCode", "x-revturbine-schema-persistence": Transient3, "x-revturbine-schema-exposure": External3 }
+var EntitlementRuleWarningCodeSchema = z11.enum(["one_time_period_mismatch"]).meta(
+  { id: "EntitlementRuleWarningCode", "x-revturbine-schema-persistence": Transient4, "x-revturbine-schema-exposure": External4 }
 );
-var EntitlementRuleWarningSchema = z8.object({
-  code: EntitlementRuleWarningCodeSchema.meta(Unrestricted3),
-  message: z8.string().min(1).meta(Unrestricted3),
+var EntitlementRuleWarningSchema = z11.object({
+  code: EntitlementRuleWarningCodeSchema.meta(Unrestricted4),
+  message: z11.string().min(1).meta(Unrestricted4),
   /** Optional dotted field path the warning relates to (e.g. `['targets']`). */
-  path: z8.array(z8.union([z8.string(), z8.number().int()])).optional().meta(Unrestricted3)
+  path: z11.array(z11.union([z11.string(), z11.number().int()])).optional().meta(Unrestricted4)
 }).meta(
-  { id: "EntitlementRuleWarning", "x-revturbine-schema-persistence": Transient3, "x-revturbine-schema-exposure": External3 }
+  { id: "EntitlementRuleWarning", "x-revturbine-schema-persistence": Transient4, "x-revturbine-schema-exposure": External4 }
 );
 var EntitlementRuleWriteResponseSchema = EntitlementRuleSchema.extend({
-  warnings: z8.array(EntitlementRuleWarningSchema).optional().meta(Unrestricted3)
+  warnings: z11.array(EntitlementRuleWarningSchema).optional().meta(Unrestricted4)
 }).meta(
   {
     id: "EntitlementRuleWriteResponse",
-    "x-revturbine-schema-persistence": Transient3,
-    "x-revturbine-schema-exposure": External3
+    "x-revturbine-schema-persistence": Transient4,
+    "x-revturbine-schema-exposure": External4
   }
 );
 var EntitlementRuleVariantSchema = IdField.merge(TimestampFields).merge(TenantIdField).merge(AnchorFields).merge(VersionFields).extend({
-  handle: HandleField.meta({ ...Unrestricted3, readOnly: true }),
-  rule_id: z8.string().min(1).meta(Unrestricted3),
-  experiment_id: z8.string().min(1).meta(Unrestricted3),
-  variant_name: z8.string().min(1).max(200).meta(Unrestricted3),
-  is_control: z8.boolean().default(false).meta(Unrestricted3),
-  override_fields: z8.record(z8.string(), z8.unknown()).default({}).meta(Unrestricted3)
+  handle: HandleField.meta({ ...Unrestricted4, readOnly: true }),
+  rule_id: z11.string().min(1).meta(Unrestricted4),
+  experiment_id: z11.string().min(1).meta(Unrestricted4),
+  variant_name: z11.string().min(1).max(200).meta(Unrestricted4),
+  is_control: z11.boolean().default(false).meta(Unrestricted4),
+  override_fields: z11.record(z11.string(), z11.unknown()).default({}).meta(Unrestricted4)
 }).meta(
   {
     id: "EntitlementRuleVariant",
-    "x-revturbine-schema-persistence": Persisted2,
-    "x-revturbine-schema-exposure": Internal2,
-    ...PENDING_PLAYBOOK_FACETS,
+    "x-revturbine-schema-persistence": Persisted3,
+    "x-revturbine-schema-exposure": Internal3,
+    ...PENDING_PLAYBOOK_FACETS2,
     ...mintedIdentity()
   }
 );
@@ -1992,7 +2495,7 @@ var entitlementPaths = {
   "/api/entitlements/{entitlementId}": {
     get: operation({
       operationId: "getEntitlement",
-      requestParams: { path: z8.object({ entitlementId: z8.string() }) },
+      requestParams: { path: z11.object({ entitlementId: z11.string() }) },
       summary: "Get entitlement",
       tags: ["entitlements"],
       responses: { "200": { description: "Entitlement detail", content: { "application/json": { schema: EntitlementSchema } } } },
@@ -2000,7 +2503,7 @@ var entitlementPaths = {
     }),
     patch: operation({
       operationId: "updateEntitlement",
-      requestParams: { path: z8.object({ entitlementId: z8.string() }) },
+      requestParams: { path: z11.object({ entitlementId: z11.string() }) },
       summary: "Update entitlement",
       tags: ["entitlements"],
       requestBody: { required: true, content: { "application/json": { schema: EntitlementWriteSchema } } },
@@ -2009,7 +2512,7 @@ var entitlementPaths = {
     }),
     delete: operation({
       operationId: "deleteEntitlement",
-      requestParams: { path: z8.object({ entitlementId: z8.string() }) },
+      requestParams: { path: z11.object({ entitlementId: z11.string() }) },
       summary: "Delete entitlement",
       tags: ["entitlements"],
       responses: { "204": { description: "Deleted" }, default: { description: "Error", content: { "application/json": { schema: ErrorEnvelope } } } },
@@ -2019,7 +2522,7 @@ var entitlementPaths = {
   "/api/entitlements/{entitlementId}/rules": {
     get: operation({
       operationId: "listEntitlementRules",
-      requestParams: { path: z8.object({ entitlementId: z8.string() }), query: ListQueryParamsSchema },
+      requestParams: { path: z11.object({ entitlementId: z11.string() }), query: ListQueryParamsSchema },
       summary: "List rules for entitlement",
       tags: ["entitlements"],
       responses: { "200": { description: "Rule list", content: { "application/json": { schema: ListEnvelope(EntitlementRuleSchema) } } } },
@@ -2027,7 +2530,7 @@ var entitlementPaths = {
     }),
     post: operation({
       operationId: "createEntitlementRule",
-      requestParams: { path: z8.object({ entitlementId: z8.string() }) },
+      requestParams: { path: z11.object({ entitlementId: z11.string() }) },
       summary: "Create entitlement rule",
       tags: ["entitlements"],
       requestBody: { required: true, content: { "application/json": { schema: toCreateSchema(EntitlementRuleSchema) } } },
@@ -2038,7 +2541,7 @@ var entitlementPaths = {
   "/api/entitlement-rules/{ruleId}": {
     patch: operation({
       operationId: "updateEntitlementRule",
-      requestParams: { path: z8.object({ ruleId: z8.string() }) },
+      requestParams: { path: z11.object({ ruleId: z11.string() }) },
       summary: "Update entitlement rule",
       tags: ["entitlements"],
       requestBody: { required: true, content: { "application/json": { schema: EntitlementRuleWriteSchema } } },
@@ -2047,7 +2550,7 @@ var entitlementPaths = {
     }),
     delete: operation({
       operationId: "deleteEntitlementRule",
-      requestParams: { path: z8.object({ ruleId: z8.string() }) },
+      requestParams: { path: z11.object({ ruleId: z11.string() }) },
       summary: "Delete entitlement rule",
       tags: ["entitlements"],
       responses: { "204": { description: "Deleted" } },
@@ -2057,7 +2560,7 @@ var entitlementPaths = {
   "/api/entitlement-rules/{ruleId}/duplicate": {
     post: operation({
       operationId: "duplicateEntitlementRule",
-      requestParams: { path: z8.object({ ruleId: z8.string() }) },
+      requestParams: { path: z11.object({ ruleId: z11.string() }) },
       summary: "Duplicate entitlement rule",
       tags: ["entitlements"],
       responses: { "201": { description: "Duplicated", content: { "application/json": { schema: EntitlementRuleWriteResponseSchema } } } },
@@ -2067,7 +2570,7 @@ var entitlementPaths = {
   "/api/entitlement-rules/{ruleId}/variants": {
     get: operation({
       operationId: "listEntitlementRuleVariants",
-      requestParams: { path: z8.object({ ruleId: z8.string() }), query: ListQueryParamsSchema },
+      requestParams: { path: z11.object({ ruleId: z11.string() }), query: ListQueryParamsSchema },
       summary: "List A/B variants for rule",
       tags: ["entitlements"],
       responses: { "200": { description: "Variant list", content: { "application/json": { schema: ListEnvelope(EntitlementRuleVariantSchema) } } } },
@@ -2075,7 +2578,7 @@ var entitlementPaths = {
     }),
     post: operation({
       operationId: "createEntitlementRuleVariant",
-      requestParams: { path: z8.object({ ruleId: z8.string() }) },
+      requestParams: { path: z11.object({ ruleId: z11.string() }) },
       summary: "Create rule A/B variant",
       tags: ["entitlements"],
       requestBody: { required: true, content: { "application/json": { schema: toCreateSchema(EntitlementRuleVariantSchema) } } },
@@ -2119,6 +2622,8 @@ var SEMANTIC_RULE_CODES = [
   "VAL-PLC-CHANNEL-02",
   "VAL-PLC-CHANNEL-03",
   "VAL-PLC-CHANNEL-04",
+  "VAL-PLC-CHANNEL-05",
+  "VAL-PLC-CHANNEL-06",
   "VAL-PLN-08",
   "VAL-TRL-04",
   "VAL-TRL-05",
@@ -2778,16 +3283,25 @@ function checkPlacementChains(graph) {
     });
   }));
 }
+function hasScheduledConversionQualifier(placement) {
+  const trigger = isRecord(placement.trigger) ? placement.trigger : void 0;
+  const triggerType = trigger ? trigger.type : placement.trigger_type;
+  const slot = trigger ? trigger.slot_id : placement.surface_slot_id;
+  if ((triggerType === "surface_render" || !trigger && triggerType == null) && typeof slot === "string" && slot) {
+    return placement.qualifier == null || placement.qualifier === "none_always_on";
+  }
+  const qualifier = trigger ? trigger.qualifier : placement.qualifier;
+  return (triggerType === "qualifier" || !trigger && triggerType == null) && typeof qualifier === "string" && isQualifierValidForCategory(qualifier, "other_conversion");
+}
 function checkEmailChannelSlots(graph) {
   const slots = graph.placement_slots ?? graph.surface_slots ?? [];
   const templates = customTemplates(graph);
   const emailSlots = /* @__PURE__ */ new Map();
   const findings = [];
-  let hasEmailChannel = false;
+  const invalidQualifiers = /* @__PURE__ */ new Set();
   for (const [index, slot] of slots.entries()) {
     const slotHandle = slot.surface_slot_handle ?? slot.id;
     if (slot.channel == null || typeof slotHandle !== "string") continue;
-    hasEmailChannel = true;
     const parsed = PlaybookEmailChannelSlotSchema.safeParse(slot.channel);
     const target = { object_type: "placement_slot", object_id: String(slot.id ?? slotHandle), studio: "placements" };
     if (!parsed.success) {
@@ -2796,22 +3310,23 @@ function checkEmailChannelSlots(graph) {
         field: "channel",
         path: ["placement_slots", index, "channel"]
       }));
-      emailSlots.set(slotHandle, []);
+      emailSlots.set(slotHandle, { templates: [], valid: false });
       continue;
     }
     const accepted = parsed.data.template_ids.filter((id) => templateComponentType(id, templates) === "email");
-    if (slot.surface_type !== "email" || accepted.length !== parsed.data.template_ids.length) {
+    const valid = slot.surface_type === "email" && accepted.length === parsed.data.template_ids.length;
+    if (!valid) {
       findings.push(finding2("VAL-PLC-CHANNEL-02", {
         ...target,
         field: "channel.template_ids",
         path: ["placement_slots", index, "channel", "template_ids"]
       }));
     }
-    emailSlots.set(slotHandle, accepted);
+    emailSlots.set(slotHandle, { templates: accepted, valid });
   }
   for (const { payload, placement, path } of placementPayloads(graph)) {
     const authoredDelivery = payload.email_delivery != null;
-    if (!hasEmailChannel && !authoredDelivery) continue;
+    if (emailSlots.size === 0 && !authoredDelivery) continue;
     const surfaces = Array.isArray(payload.surfaces) ? payload.surfaces : [];
     const surfaceTemplates = surfaces.flatMap((surface) => isRecord(surface) && typeof surface.template_id === "string" ? [surface.template_id] : []);
     const slots2 = Array.isArray(payload.surface_slot_ids) ? payload.surface_slot_ids.filter((slot) => typeof slot === "string") : [];
@@ -2819,7 +3334,10 @@ function checkEmailChannelSlots(graph) {
     const targetSlots = slots2.length > 0 ? slots2 : legacySlot ? [legacySlot] : [];
     const hasEmailSurface = surfaceTemplates.some((id) => templateComponentType(id, templates) === "email");
     const channelSlots = targetSlots.filter((id) => emailSlots.has(id));
-    if (!authoredDelivery && !hasEmailSurface && channelSlots.length === 0) continue;
+    if (!authoredDelivery && channelSlots.length === 0) continue;
+    if (channelSlots.length > 0 && placement?.category === "other_conversion" && !hasScheduledConversionQualifier(placement)) {
+      invalidQualifiers.add(placement);
+    }
     const target = {
       object_type: "placement_payload",
       object_id: String(payload.payload_id ?? payload.id ?? ""),
@@ -2827,22 +3345,46 @@ function checkEmailChannelSlots(graph) {
       path: [...path, "surface_slot_ids"],
       field: "surface_slot_ids"
     };
-    if (!channelSlots.length || targetSlots.some((id) => {
-      const accepted = emailSlots.get(id);
+    const incompatibleTarget = !channelSlots.length || targetSlots.some((id) => {
+      const accepted = emailSlots.get(id)?.templates;
       if (!accepted) return authoredDelivery || hasEmailSurface;
       return surfaceTemplates.length === 0 || surfaceTemplates.some((template) => !accepted.includes(template));
-    })) findings.push(finding2("VAL-PLC-CHANNEL-02", target));
-    if (channelSlots.length && !PlacementEmailDeliverySchema.safeParse(payload.email_delivery).success) {
+    });
+    if (incompatibleTarget) findings.push(finding2("VAL-PLC-CHANNEL-02", target));
+    const validDelivery = channelSlots.length > 0 && PlacementEmailDeliverySchema.safeParse(payload.email_delivery).success;
+    if (channelSlots.length && !validDelivery) {
       findings.push(finding2("VAL-PLC-CHANNEL-04", { ...target, path: [...path, "email_delivery"], field: "email_delivery" }));
     }
     const cap = isRecord(payload.caps) ? payload.caps.max_per_period : void 0;
-    if (channelSlots.length && (!isRecord(cap) || typeof cap.count !== "number" || !Number.isInteger(cap.count) || cap.count < 1 || !["day", "week", "month", "lifetime"].includes(String(cap.period)))) {
+    const validCap = isRecord(cap) && typeof cap.count === "number" && Number.isInteger(cap.count) && cap.count >= 1 && ["day", "week", "month", "lifetime"].includes(String(cap.period));
+    if (channelSlots.length && !validCap) {
       findings.push(finding2("VAL-PLC-CHANNEL-03", {
         ...target,
         path: [...path, "caps", "max_per_period"],
         field: "caps.max_per_period"
       }));
     }
+    if (placement && validDelivery && validCap && !incompatibleTarget && !invalidQualifiers.has(placement) && channelSlots.every((id) => emailSlots.get(id)?.valid === true)) {
+      const moment = PlacementMomentSchema.safeParse(placement.moment);
+      if (moment.success && moment.data.type === "named") {
+        const payloadName = String(payload.name ?? payload.handle ?? payload.payload_id ?? payload.id ?? "Email");
+        const placementName = String(placement.name ?? placement.handle ?? placement.id ?? "placement");
+        findings.push(finding2("VAL-PLC-CHANNEL-06", target, {
+          message: `Scheduled email '${payloadName}' will not send on its schedule. '${placementName}' waits for a named app moment.`
+        }));
+      }
+    }
+  }
+  for (const [index, placement] of (graph.placements ?? []).entries()) {
+    if (!invalidQualifiers.has(placement)) continue;
+    const qualifierPath = isRecord(placement.trigger) ? ["trigger", "qualifier"] : ["qualifier"];
+    findings.push(finding2("VAL-PLC-CHANNEL-05", {
+      object_type: "placement",
+      object_id: String(placement.id ?? placement.handle ?? ""),
+      studio: "placements",
+      field: qualifierPath.join("."),
+      path: ["placements", index, ...qualifierPath]
+    }));
   }
   return findings;
 }
@@ -3621,7 +4163,7 @@ function ruleGrantAmount(rule) {
   return "null";
 }
 function addonVariationGrantSignature(variation, rules) {
-  const keys = [variation.handle, variation.unique_handle, variation.id].filter((key) => typeof key === "string" && key.length > 0);
+  const keys = [variation.handle, variation.unique_handle, variation.anchor_id, variation.id].filter((key) => typeof key === "string" && key.length > 0);
   if (!keys.length || !rules?.length) return "";
   const pairs = /* @__PURE__ */ new Set();
   for (const rule of rules) {
@@ -3744,482 +4286,6 @@ function evaluate(graph, opts = {}) {
   if (!opts.focus) return findings;
   return findings.map((f) => spotlights(f, opts.focus) ? { ...f, spotlight: true } : f);
 }
-
-// scaffold/src/placements/models/schema.ts
-import { z as z11 } from "zod";
-
-// scaffold/src/core/environment/product-key-environment.ts
-import { z as z9 } from "zod";
-var ProductKeyEnvironmentIdSchema = z9.string().regex(ENVIRONMENT_NAME_PATTERN).refine(
-  (name) => name === PRODUCTION_ENVIRONMENT_NAME || environmentNameProblem(name) === null,
-  { message: "Name production or a valid non-reserved environment." }
-).meta({
-  id: "ProductKeyEnvironmentId",
-  "x-revturbine-schema-persistence": SchemaPersistence.Transient,
-  "x-revturbine-schema-exposure": SchemaExposure.Internal
-});
-
-// scaffold/src/placements/models/moment.ts
-import { z as z10 } from "zod";
-var reserved = /* @__PURE__ */ new Set(["payment_failed", "trial_expired", "feature_gated", "user_state_update", "timer"]);
-var namedMoment = z10.string().trim().min(1).refine((name) => !reserved.has(name), {
-  message: "Choose an app moment. Billing changes, access attempts, state updates and timers are handled separately."
-});
-var PlacementMomentSchema = z10.discriminatedUnion("type", [
-  z10.strictObject({ type: z10.literal("any_safe") }),
-  z10.strictObject({
-    type: z10.literal("named"),
-    names: z10.array(namedMoment).min(1).refine((names) => new Set(names).size === names.length, {
-      message: "Each named moment must appear only once."
-    })
-  })
-]);
-var PayloadCapPeriodSchema = z10.enum(["session", "day", "week", "month", "lifetime", "episode"]);
-var PlacementQualifierSchema = z10.enum([
-  "none_always_on",
-  "overage_vs_upgrade",
-  "time_bound",
-  "payment_failed",
-  "payment_at_risk",
-  "usage_threshold",
-  "credit_threshold",
-  "seat_threshold",
-  "trial_started",
-  "trial_progress",
-  "trial_ending",
-  "trial_ended",
-  "trial_converted"
-]);
-var PlacementMomentSourceSchema = z10.enum(["app", "revturbine"]).meta({
-  id: "PlacementMomentSource",
-  "x-revturbine-schema-persistence": SchemaPersistence.Transient,
-  "x-revturbine-schema-exposure": SchemaExposure.Internal
-});
-var DiscoveredPlacementMomentsSchema = z10.array(z10.strictObject({
-  moment: z10.string().min(1),
-  source: PlacementMomentSourceSchema,
-  first_seen: z10.iso.datetime(),
-  last_seen: z10.iso.datetime(),
-  placements_using: z10.int().nonnegative()
-})).meta({
-  id: "DiscoveredPlacementMoments",
-  "x-revturbine-schema-persistence": SchemaPersistence.Transient,
-  "x-revturbine-schema-exposure": SchemaExposure.Internal
-});
-
-// scaffold/src/placements/models/schema.ts
-var { Unrestricted: Unrestricted4 } = DataClassification;
-var { Persisted: Persisted3, Transient: Transient4 } = SchemaPersistence;
-var { External: External4, Internal: Internal3 } = SchemaExposure;
-var PLAYBOOK_SDK_FACETS2 = schemaFacets(SchemaContext.Playbook, { sdkInput: true });
-var PENDING_PLAYBOOK_FACETS2 = schemaFacets(SchemaContext.Playbook, {
-  inConfig: false,
-  sdkInput: false
-});
-var EMBEDDED_PLAYBOOK_SDK_FACETS = schemaFacets(SchemaContext.Playbook, {
-  inConfig: false,
-  sdkInput: true
-});
-var DISCOVERED_PLAYBOOK_FACETS = schemaFacets(SchemaContext.Playbook, {
-  inConfig: false,
-  sdkInput: false,
-  source: SchemaSource.Runtime
-});
-var PlacementCategorySchema = z11.enum([
-  "fixed",
-  "gated_feature",
-  "usage_limit",
-  "trial",
-  "other_conversion",
-  "retention"
-]).meta(
-  { id: "PlacementCategory", "x-revturbine-schema-persistence": Transient4, "x-revturbine-schema-exposure": External4 }
-);
-var CapPeriodSchema = z11.enum(["session", "day", "week", "month", "lifetime"]).meta(
-  { id: "CapPeriod", "x-revturbine-schema-persistence": Transient4, "x-revturbine-schema-exposure": External4 }
-);
-var PlacementCapRuleSchema = z11.object({
-  count: z11.number().int().positive().meta(Unrestricted4),
-  period: CapPeriodSchema.meta(Unrestricted4)
-}).meta(
-  { id: "PlacementCapRule", "x-revturbine-schema-persistence": Transient4, "x-revturbine-schema-exposure": External4 }
-);
-var SurfaceTypeCapRuleSchema = z11.object({
-  surface_type: z11.string().min(1).meta(Unrestricted4),
-  rules: z11.array(PlacementCapRuleSchema).meta(Unrestricted4),
-  cooldown_ms: z11.number().int().nonnegative().optional().meta(Unrestricted4)
-}).meta(
-  {
-    id: "SurfaceTypeCapRule",
-    "x-revturbine-schema-persistence": Persisted3,
-    "x-revturbine-schema-exposure": External4,
-    ...DataClassification.Operational,
-    ...EMBEDDED_PLAYBOOK_SDK_FACETS
-  }
-);
-var CtaPathTypeSchema = z11.enum([
-  "open_checkout",
-  "view_plans",
-  "book_demo",
-  "contact_sales",
-  "complete_onboarding",
-  "invite_teammate",
-  "refer_friend",
-  "verify_work_email",
-  "update_payment_method",
-  "enable_auto_renewal",
-  "manage_subscription",
-  "switch_billing_period",
-  "extend_trial",
-  "open_rt_placement",
-  "dismiss",
-  "snooze",
-  "custom"
-]).meta(
-  { id: "CtaPathType", "x-revturbine-schema-persistence": Transient4, "x-revturbine-schema-exposure": External4 }
-);
-var PlacementSchema = IdField.merge(TimestampFields).merge(TenantIdField).merge(AnchorFields).merge(VersionFields).extend({
-  anchor_id: z11.string().min(1).meta({ ...Unrestricted4, readOnly: true }),
-  name: NameField.meta(Unrestricted4),
-  handle: HandleField.meta(Unrestricted4),
-  description: DescriptionField.meta(Unrestricted4),
-  category: PlacementCategorySchema.meta(Unrestricted4),
-  // Business objective this placement monetizes for — the analytics
-  // `objective` slice, which resolves `placement_id → objective` through a
-  // configuration snapshot (BL-0065 / worksheet G4). A reference by handle to
-  // an `objectives[]` entity (D-15; VAL-OBJ-01). Config-only: nothing in the
-  // runtime decision reads it, so it round-trips through the portable
-  // Playbook projection but never lowers into the compiled IR. See
-  // `ObjectiveField`.
-  // Nullable on the persisted entity so an editor can CLEAR the reference
-  // (a PATCH merges, so omission keeps the old value); the portable
-  // projection stays optional-only and omits it when unset.
-  objective: ObjectiveField.nullable().meta(Unrestricted4),
-  drag_order_in_category: z11.number().int().default(0).meta(Unrestricted4),
-  // Trigger config (populated based on category)
-  moment: PlacementMomentSchema.nullable().optional().meta(Unrestricted4),
-  surface_slot_id: z11.string().optional().meta(Unrestricted4),
-  entitlement_id: z11.string().optional().meta(Unrestricted4),
-  tier_threshold: z11.string().optional().meta(Unrestricted4),
-  threshold_percent: ThresholdPercentField.optional().meta(Unrestricted4),
-  trial_type: z11.enum(["free", "reverse"]).optional().meta(Unrestricted4),
-  trigger_type: z11.string().optional().meta(Unrestricted4),
-  trial_progress_percent: z11.number().min(0).max(100).optional().meta(Unrestricted4),
-  days_before_end: z11.number().int().min(0).optional().meta(Unrestricted4),
-  qualifier: PlacementQualifierSchema.optional().meta(Unrestricted4),
-  activation_window_start: z11.string().datetime().optional().meta(Unrestricted4),
-  activation_window_end: z11.string().datetime().optional().meta(Unrestricted4),
-  /**
-   * Slot default (ST-9991; placement-decision-rules.md §4.2, placements.md
-   * §3.2 "Slot default" toggle): this Fixed placement is the default for its
-   * inline slot and ranks last there. Exported as the Playbook's
-   * `placements[].slot_default`.
-   */
-  slot_default: z11.boolean().default(false).meta(Unrestricted4),
-  metadata: MetadataField.meta(Unrestricted4)
-}).meta(
-  {
-    id: "Placement",
-    "x-revturbine-schema-persistence": Persisted3,
-    "x-revturbine-schema-exposure": External4,
-    ...PLAYBOOK_SDK_FACETS2,
-    ...namedIdentity()
-  }
-);
-var PlacementAnchorSchema = makeAnchor("PlacementAnchor");
-var PlacementWarningCodeSchema = z11.enum(["threshold_not_emitted"]).meta(
-  { id: "PlacementWarningCode", "x-revturbine-schema-persistence": Transient4, "x-revturbine-schema-exposure": External4 }
-);
-var PlacementWarningSchema = z11.object({
-  code: PlacementWarningCodeSchema.meta(Unrestricted4),
-  message: z11.string().min(1).meta(Unrestricted4),
-  /** Optional field path the warning relates to (e.g. `['threshold_percent']`). */
-  path: z11.array(z11.union([z11.string(), z11.number().int()])).optional().meta(Unrestricted4)
-}).meta(
-  { id: "PlacementWarning", "x-revturbine-schema-persistence": Transient4, "x-revturbine-schema-exposure": External4 }
-);
-var PlacementWriteResponseSchema = PlacementSchema.extend({
-  warnings: z11.array(PlacementWarningSchema).optional().meta(Unrestricted4)
-}).meta(
-  {
-    id: "PlacementWriteResponse",
-    "x-revturbine-schema-persistence": Transient4,
-    "x-revturbine-schema-exposure": External4
-  }
-);
-var CtaObjectSchema = z11.object({
-  label: z11.string().min(1).max(200).meta(Unrestricted4),
-  cta_path_type: CtaPathTypeSchema.meta(Unrestricted4),
-  config_fields: z11.record(z11.string(), z11.unknown()).default({}).meta(Unrestricted4),
-  /** Semantic role; overrides the path default (ST-1425 REQ-2). */
-  role: z11.string().optional().meta(Unrestricted4),
-  /** Visual emphasis; overrides the derived default (ST-1425 REQ-4). */
-  emphasis: z11.string().optional().meta(Unrestricted4)
-}).meta(
-  { id: "CtaObject", "x-revturbine-schema-persistence": Transient4, "x-revturbine-schema-exposure": External4 }
-);
-var PlacementPayloadSchema = IdField.merge(TimestampFields).merge(TenantIdField).merge(AnchorFields).merge(VersionFields).extend({
-  anchor_id: z11.string().min(1).meta({ ...Unrestricted4, readOnly: true }),
-  handle: HandleField.meta({ ...Unrestricted4, readOnly: true }),
-  placement_id: z11.string().min(1).meta(Unrestricted4),
-  drag_order: z11.number().int().default(0).meta(Unrestricted4),
-  // Plan Filter (spec §3.1.1 Target): OR within each dimension, AND across.
-  // Empty arrays = "All" (no filter). Cadence values mirror the selected
-  // plans' Plan Variations (free-form strings, e.g. 'monthly' / 'annual').
-  target_plan_ids: z11.array(z11.string()).default([]).meta(Unrestricted4),
-  target_plan_billing_cadences: z11.array(z11.string()).default([]).meta(Unrestricted4),
-  target_segments: z11.array(z11.string()).default([]).meta(Unrestricted4),
-  // Optional slot targeting (spec §3.1.1 Surface & Content): empty = "any
-  // compatible slot"; hidden for Fixed placements at the UI layer.
-  surface_slot_ids: z11.array(z11.string()).default([]).meta(Unrestricted4),
-  surface_template_id: z11.string().min(1).meta(Unrestricted4),
-  content_fields: z11.record(z11.string(), z11.unknown()).default({}).meta(Unrestricted4),
-  cta_list: z11.array(CtaObjectSchema).default([]).meta(Unrestricted4),
-  email_delivery: PlacementEmailDeliverySchema.nullable().optional().meta(Unrestricted4),
-  max_per_period: z11.number().int().min(0).nullable().default(null).meta(Unrestricted4),
-  max_period_unit: PayloadCapPeriodSchema.default("session").meta(Unrestricted4),
-  // Days a dismissed payload stays hidden. Null = no dismiss window: what
-  // the importer stores for Access Gate and Fixed payloads, which ignore
-  // the cooldown (VAL-PLC-06); other categories get 7 from the importer.
-  // BL-0518 D-2.
-  cooldown_after_dismiss_days: z11.number().int().min(0).nullable().default(null).meta(Unrestricted4),
-  // Per-payload remind-me-later (defer) window override, in minutes. Null =
-  // inherit the tenant default (`remindLaterMinutes`, 60). Plan 167 REQ-6 / Q-3.
-  remind_later_minutes: z11.number().int().min(0).nullable().default(null).meta(Unrestricted4),
-  recommendation_strategy: z11.enum(["next_tier_up", "best_value", "custom"]).optional().default("next_tier_up").meta(Unrestricted4),
-  recommendation_plan_override: z11.string().optional().meta(Unrestricted4)
-}).meta(
-  {
-    id: "PlacementPayload",
-    "x-revturbine-schema-persistence": Persisted3,
-    "x-revturbine-schema-exposure": External4,
-    ...PLAYBOOK_SDK_FACETS2,
-    // KENT-REVIEW (plan 121): defaulted to Bucket 2 on (placement_id, drag_order)
-    // — a payload's ordinal within its placement. This is the strongest Bucket-3
-    // candidate (reordering a key edit would fork history); if lineage must survive
-    // reordering it should become the first Bucket-3 member with its own surrogate,
-    // which then needs a REQ-6 carve-out from the "canonical_id drops everywhere".
-    ...mintedIdentity()
-  }
-);
-var PlacementPayloadAnchorSchema = makeAnchor("PlacementPayloadAnchor");
-var SURFACE_SLOT_STATUS_VALUES = ["live", "idle"];
-var SurfaceSlotStatusSchema = z11.enum(SURFACE_SLOT_STATUS_VALUES).meta({ id: "SurfaceSlotStatus", "x-revturbine-schema-persistence": Transient4, "x-revturbine-schema-exposure": External4 });
-var SURFACE_SLOT_ROUTE_MAX_LENGTH = 512;
-var SURFACE_SLOT_NAME_MAX_LENGTH = 200;
-var SURFACE_SLOT_LABEL_MAX_LENGTH = 200;
-var SURFACE_SLOT_DESCRIPTION_MAX_LENGTH = 2e3;
-var SurfaceSlotKindSchema = z11.enum(["inline", "overlay", "gate"]);
-var SurfaceSlotSchema = IdField.merge(TimestampFields).merge(TenantIdField).merge(AnchorFields).merge(VersionFields).extend({
-  surface_slot_handle: z11.string().min(1).max(200).meta(Unrestricted4),
-  surface_type: SurfaceTypeSchema.meta(Unrestricted4),
-  surface_template_ids: z11.array(z11.string()).default([]).meta(Unrestricted4),
-  // The old field is still present in released SDK read contracts.
-  surface_slot_category: z11.enum(["fixed", "gated", "triggered"]).default("fixed").meta(Unrestricted4),
-  slot_kind: SurfaceSlotKindSchema.nullable().optional().meta({ ...Unrestricted4, readOnly: true }),
-  /** Authored email slot configuration. In-app discovery never sets this field. */
-  channel: PlaybookEmailChannelSlotSchema.nullable().optional().meta(Unrestricted4),
-  first_seen: z11.string().datetime().meta({ ...Unrestricted4, readOnly: true }),
-  last_seen: z11.string().datetime().meta({ ...Unrestricted4, readOnly: true }),
-  /**
-   * The app route the slot rendered on (D-30, BL-0207): computed by the
-   * SDK's React layer, carried on the slot events' `route` field, and
-   * persisted here by ingestion-driven discovery — never by an SDK write.
-   * A path only (`/projects/[projectId]`, `/billing/:id`): no origin, query
-   * string or fragment, identifier-like segments templated. `null` when no
-   * route was observed (non-browser producers, pre-BL-0207 SDKs).
-   */
-  route: z11.string().min(1).max(SURFACE_SLOT_ROUTE_MAX_LENGTH).nullable().optional().meta({ ...Unrestricted4, readOnly: true }),
-  /**
-   * Discovery-owned: the latest sighting's slot name; never authored
-   * (BL-0348). Carried on the slot events' `slot_name` field and persisted
-   * here by ingestion-driven discovery — the most recent non-empty sighting
-   * wins, and a sighting with no name never blanks a stored one. `null`
-   * when no sighting has named the slot. Distinct from the Playbook's
-   * authored `placement_slots[].label`, which it never feeds.
-   */
-  slot_name: z11.string().min(1).max(SURFACE_SLOT_NAME_MAX_LENGTH).nullable().optional().meta({ ...Unrestricted4, readOnly: true }),
-  /**
-   * Authored (ST-9989): the Playbook's label for the slot, its
-   * `placement_slots[].label`. A slot is defined by the customer's app and
-   * discovered; this is an annotation on it, not its configuration, and is
-   * distinct from discovery's `slot_name`, which it never overwrites.
-   * `null` when the Playbook has not labelled the slot.
-   */
-  label: z11.string().min(1).max(SURFACE_SLOT_LABEL_MAX_LENGTH).nullable().optional().meta(Unrestricted4),
-  /**
-   * Authored (ST-9989): the Playbook's description of the slot, its
-   * `placement_slots[].description`. An annotation, like `label`. `null`
-   * when the Playbook has not described the slot.
-   */
-  description: z11.string().max(SURFACE_SLOT_DESCRIPTION_MAX_LENGTH).nullable().optional().meta(Unrestricted4),
-  status: SurfaceSlotStatusSchema.default("idle").meta(Unrestricted4),
-  placement_count: z11.number().int().min(0).default(0).meta({ ...Unrestricted4, readOnly: true })
-}).meta(
-  {
-    id: "SurfaceSlot",
-    "x-revturbine-schema-persistence": Persisted3,
-    "x-revturbine-schema-exposure": External4,
-    ...DISCOVERED_PLAYBOOK_FACETS,
-    ...namedIdentity("surface_slot_handle")
-  }
-);
-var PlacementWriteSchema = toWritableSchema(PlacementSchema);
-var PayloadWriteSchema = toWritableSchema(PlacementPayloadSchema);
-var placementPaths = {
-  "/api/config/placement-moments": {
-    get: operation({
-      operationId: "listDiscoveredPlacementMoments",
-      summary: "List observed presentation moments and placements using them in the current Playbook",
-      tags: ["placements"],
-      requestParams: { query: z11.object({ environment_id: ProductKeyEnvironmentIdSchema.optional() }) },
-      responses: {
-        "200": { description: "Moments in the selected environment with shared Playbook usage.", content: { "application/json": { schema: DiscoveredPlacementMomentsSchema } } },
-        default: { description: "Error response", content: { "application/json": { schema: ErrorEnvelope } } }
-      },
-      "x-revturbine-operation": { exposure: "internal", resource: "placement-moments", schemaName: "DiscoveredPlacementMoments" }
-    })
-  },
-  "/api/placement-anchors": {
-    get: operation({
-      operationId: "listPlacementAnchors",
-      requestParams: { query: ListQueryParamsSchema },
-      summary: "List placement anchors (identity registry)",
-      tags: ["placements"],
-      responses: {
-        "200": { description: "Placement anchor list", content: { "application/json": { schema: ListEnvelope(PlacementAnchorSchema) } } },
-        default: { description: "Error response", content: { "application/json": { schema: ErrorEnvelope } } }
-      },
-      "x-revturbine-operation": { exposure: "internal", resource: "placement-anchors", persistence: { table: "placements", mode: "list" } }
-    })
-  },
-  "/api/placements": {
-    get: operation({
-      operationId: "listPlacements",
-      requestParams: { query: ListQueryParamsSchema },
-      summary: "List placements",
-      tags: ["placements"],
-      responses: { "200": { description: "Placement list", content: { "application/json": { schema: ListEnvelope(PlacementSchema) } } } },
-      "x-revturbine-operation": { exposure: "external", resource: "placements", persistence: { table: "placementVersions", mode: "list" } }
-    }),
-    post: operation({
-      operationId: "createPlacement",
-      summary: "Create placement",
-      tags: ["placements"],
-      requestBody: { required: true, content: { "application/json": { schema: toCreateSchema(PlacementSchema) } } },
-      responses: { "201": { description: "Created", content: { "application/json": { schema: PlacementWriteResponseSchema } } } },
-      "x-revturbine-operation": { exposure: "external", resource: "placements", persistence: { table: "placementVersions", mode: "create" } }
-    })
-  },
-  "/api/placements/{placementId}": {
-    get: operation({
-      operationId: "getPlacement",
-      requestParams: { path: z11.object({ placementId: z11.string() }) },
-      summary: "Get placement",
-      tags: ["placements"],
-      responses: { "200": { description: "Placement detail", content: { "application/json": { schema: PlacementSchema } } } },
-      "x-revturbine-operation": { exposure: "external", resource: "placements", persistence: { table: "placementVersions", mode: "get" } }
-    }),
-    patch: operation({
-      operationId: "updatePlacement",
-      requestParams: { path: z11.object({ placementId: z11.string() }) },
-      summary: "Update placement",
-      tags: ["placements"],
-      requestBody: { required: true, content: { "application/json": { schema: PlacementWriteSchema } } },
-      responses: { "200": { description: "Updated", content: { "application/json": { schema: PlacementWriteResponseSchema } } } },
-      "x-revturbine-operation": { exposure: "external", resource: "placements", persistence: { table: "placementVersions", mode: "update" } }
-    }),
-    delete: operation({
-      operationId: "deletePlacement",
-      requestParams: { path: z11.object({ placementId: z11.string() }) },
-      summary: "Delete placement",
-      tags: ["placements"],
-      responses: { "204": { description: "Deleted" }, default: { description: "Error", content: { "application/json": { schema: ErrorEnvelope } } } },
-      "x-revturbine-operation": { exposure: "external", resource: "placements", persistence: { table: "placementVersions", mode: "delete" } }
-    })
-  },
-  "/api/placements/{placementId}/duplicate": {
-    post: operation({
-      operationId: "duplicatePlacement",
-      requestParams: { path: z11.object({ placementId: z11.string() }) },
-      summary: "Duplicate placement",
-      tags: ["placements"],
-      responses: { "201": { description: "Duplicated", content: { "application/json": { schema: PlacementSchema } } } },
-      "x-revturbine-operation": { exposure: "external", resource: "placements", persistence: { table: "placementVersions", mode: "duplicate" } }
-    })
-  },
-  "/api/placements/reorder": {
-    post: operation({
-      operationId: "reorderPlacements",
-      summary: "Reorder placements within category",
-      tags: ["placements"],
-      requestBody: { required: true, content: { "application/json": { schema: z11.object({ category: PlacementCategorySchema, ids: z11.array(z11.string()) }) } } },
-      responses: { "200": { description: "Reordered" } },
-      "x-revturbine-operation": { exposure: "external", resource: "placements", persistence: { table: "placementVersions", mode: "reorder" } }
-    })
-  },
-  "/api/placement-payload-anchors": {
-    get: operation({
-      operationId: "listPlacementPayloadAnchors",
-      requestParams: { query: ListQueryParamsSchema },
-      summary: "List placement payload anchors (identity registry)",
-      tags: ["placements"],
-      responses: {
-        "200": { description: "Placement payload anchor list", content: { "application/json": { schema: ListEnvelope(PlacementPayloadAnchorSchema) } } },
-        default: { description: "Error response", content: { "application/json": { schema: ErrorEnvelope } } }
-      },
-      "x-revturbine-operation": { exposure: "internal", resource: "placement-payload-anchors", persistence: { table: "placementPayloads", mode: "list" } }
-    })
-  },
-  "/api/placements/{placementId}/payloads": {
-    get: operation({
-      operationId: "listPlacementPayloads",
-      requestParams: { path: z11.object({ placementId: z11.string() }), query: ListQueryParamsSchema },
-      summary: "List placement payloads",
-      tags: ["placements"],
-      responses: { "200": { description: "Payload list", content: { "application/json": { schema: ListEnvelope(PlacementPayloadSchema) } } } },
-      "x-revturbine-operation": { exposure: "external", resource: "placement-payloads", persistence: { table: "placementPayloadVersions", mode: "list" } }
-    }),
-    post: operation({
-      operationId: "createPlacementPayload",
-      requestParams: { path: z11.object({ placementId: z11.string() }) },
-      summary: "Create placement payload",
-      tags: ["placements"],
-      requestBody: { required: true, content: { "application/json": { schema: toCreateSchema(PlacementPayloadSchema) } } },
-      responses: { "201": { description: "Created", content: { "application/json": { schema: PlacementPayloadSchema } } } },
-      "x-revturbine-operation": { exposure: "external", resource: "placement-payloads", persistence: { table: "placementPayloadVersions", mode: "create" } }
-    })
-  },
-  "/api/placement-payloads/{payloadId}": {
-    patch: operation({
-      operationId: "updatePlacementPayload",
-      requestParams: { path: z11.object({ payloadId: z11.string() }) },
-      summary: "Update placement payload",
-      tags: ["placements"],
-      requestBody: { required: true, content: { "application/json": { schema: PayloadWriteSchema } } },
-      responses: { "200": { description: "Updated", content: { "application/json": { schema: PlacementPayloadSchema } } } },
-      "x-revturbine-operation": { exposure: "external", resource: "placement-payloads", persistence: { table: "placementPayloadVersions", mode: "update" } }
-    }),
-    delete: operation({
-      operationId: "deletePlacementPayload",
-      requestParams: { path: z11.object({ payloadId: z11.string() }) },
-      summary: "Delete placement payload",
-      tags: ["placements"],
-      responses: { "204": { description: "Deleted" } },
-      "x-revturbine-operation": { exposure: "external", resource: "placement-payloads", persistence: { table: "placementPayloadVersions", mode: "delete" } }
-    })
-  },
-  "/api/surface-slots": {
-    get: operation({
-      operationId: "listSurfaceSlots",
-      requestParams: { query: ListQueryParamsSchema },
-      summary: "List auto-discovered surface slots",
-      tags: ["placements"],
-      responses: { "200": { description: "Surface slot list", content: { "application/json": { schema: ListEnvelope(SurfaceSlotSchema) } } } },
-      "x-revturbine-operation": { exposure: "external", resource: "surface-slots", persistence: { table: "surfaceSlots", mode: "list" } }
-    })
-  }
-};
 
 // scaffold/src/config/models/schema.ts
 import { z as z17 } from "zod";
