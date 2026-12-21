@@ -3077,27 +3077,32 @@ function placementSlotId(placement) {
   if (isRecord(trigger) && typeof trigger.slot_id === "string" && trigger.slot_id) return trigger.slot_id;
   return typeof placement.surface_slot_id === "string" && placement.surface_slot_id ? placement.surface_slot_id : void 0;
 }
-function placementTemplateIds(graph, placement) {
-  const ids = /* @__PURE__ */ new Set();
-  const add = (payload) => {
-    if (!isRecord(payload) || !Array.isArray(payload.surfaces)) return;
-    for (const surface of payload.surfaces) {
-      if (isRecord(surface) && typeof surface.template_id === "string" && surface.template_id) ids.add(surface.template_id);
+function slotDefaultPayloadTemplates(graph) {
+  const byPlacement = /* @__PURE__ */ new Map();
+  for (const { payload, placement } of placementPayloads(graph)) {
+    if (!placement || placement.slot_default !== true) continue;
+    const slotId = placementSlotId(placement);
+    const targets = payload.surface_slot_ids;
+    if (!slotId || Array.isArray(targets) && targets.length > 0 && !targets.includes(slotId)) continue;
+    const templates = Array.isArray(payload.surfaces) ? payload.surfaces.filter(isRecord).map((surface) => surface.template_id) : [payload.surface_template_id];
+    const ids = byPlacement.get(placement) ?? /* @__PURE__ */ new Set();
+    for (const template of templates) {
+      if (typeof template === "string" && template) ids.add(template);
     }
-  };
-  if (Array.isArray(placement.payloads)) placement.payloads.forEach(add);
-  const keys = [placement.handle, placement.id].filter((k) => typeof k === "string" && k.length > 0);
-  for (const payload of graph.placement_payloads ?? []) {
-    if (typeof payload.placement_id === "string" && keys.includes(payload.placement_id)) add(payload);
+    byPlacement.set(placement, ids);
   }
-  return ids;
+  return byPlacement;
 }
 function checkSlotDefaults(graph) {
   const findings = [];
-  const slotTemplates = /* @__PURE__ */ new Map();
-  for (const slot of graph.placement_slots ?? []) {
-    if (typeof slot.id === "string" && typeof slot.template === "string" && slot.template) slotTemplates.set(slot.id, slot.template);
+  const acceptedTemplatesBySlot = /* @__PURE__ */ new Map();
+  for (const slot of graph.placement_slots ?? graph.surface_slots ?? []) {
+    const slotId = slot.surface_slot_handle ?? slot.id;
+    if (typeof slotId !== "string" || !slotId) continue;
+    const templates = typeof slot.template === "string" && slot.template ? [slot.template] : Array.isArray(slot.surface_template_ids) ? slot.surface_template_ids.filter((id) => typeof id === "string" && id.length > 0) : [];
+    if (templates.length > 0) acceptedTemplatesBySlot.set(slotId, templates);
   }
+  const templatesByPlacement = slotDefaultPayloadTemplates(graph);
   const bySlot = /* @__PURE__ */ new Map();
   for (const [index, placement] of (graph.placements ?? []).entries()) {
     if (placement.slot_default !== true) continue;
@@ -3117,13 +3122,15 @@ function checkSlotDefaults(graph) {
         detail: "Clear the slot default, or target an inline slot."
       }));
     } else {
-      const slotTemplate = slotTemplates.get(slotId);
-      const templates = placementTemplateIds(graph, placement);
-      if (slotTemplate && templates.size > 0) {
-        const accepted = new Set(templateIdEquivalents(slotTemplate));
+      const slotTemplates = acceptedTemplatesBySlot.get(slotId);
+      const templates = templatesByPlacement.get(placement);
+      if (slotTemplates && templates?.size) {
+        const accepted = new Set(slotTemplates.flatMap(templateIdEquivalents));
         if (![...templates].some((t) => accepted.has(t))) {
+          const slotTemplateList = slotTemplates.map((template) => `'${template}'`).join(", ");
+          const slotTemplateText = slotTemplates.length === 1 ? `the slot's template ${slotTemplateList}` : `among the slot's templates ${slotTemplateList}`;
           findings.push(finding2("VAL-PLC-17", target, {
-            message: `Placement '${id}' is the slot default for '${slotId}', but none of its payload templates is the slot's template '${slotTemplate}', so it never shows there.`,
+            message: `Placement '${id}' is the slot default for '${slotId}', but none of its payload templates is ${slotTemplateText}, so it never shows there.`,
             detail: `Payload templates: ${[...templates].sort().map((t) => `'${t}'`).join(", ")}.`
           }));
         }
@@ -3170,17 +3177,21 @@ function checkCatchAllGate(graph) {
 function checkRepeatedOverlayMessages(graph) {
   const findings = [];
   const templates = customTemplates(graph);
+  const storedTemplates = [...templates, ...templates.flatMap((template) => typeof template.handle === "string" && template.handle !== template.id ? [{ ...template, id: template.handle }] : [])];
   const messages = /* @__PURE__ */ new Map();
   for (const { payload, placement, category, path } of placementPayloads(graph)) {
-    if (!placement || !Array.isArray(payload.surfaces) || typeof category === "string" && categoryBucket(category) === 0) continue;
+    if (!placement || typeof category === "string" && categoryBucket(category) === 0) continue;
+    const storedTemplateId = path[0] === "placement_payloads" && typeof payload.surface_template_id === "string" && ("content_fields" in payload || !Array.isArray(payload.surfaces)) ? payload.surface_template_id : void 0;
     const listedSlots = payload.surface_slot_ids;
     const triggerSlot = placementSlotId(placement);
-    if (Array.isArray(listedSlots) && listedSlots.length > 0 ? !listedSlots.includes(OVERLAY_SLOT) : triggerSlot && triggerSlot !== OVERLAY_SLOT) continue;
+    const legacyOverlay = storedTemplateId !== void 0 && triggerSlot === "ss_overlay";
+    if (Array.isArray(listedSlots) && listedSlots.length > 0 ? !listedSlots.includes(OVERLAY_SLOT) : triggerSlot && triggerSlot !== OVERLAY_SLOT && !legacyOverlay) continue;
+    const surfaces = storedTemplateId !== void 0 ? [{ template_id: storedTemplateId, fields: payload.content_fields }] : Array.isArray(payload.surfaces) ? payload.surfaces : [];
     const placedMessages = messages.get(placement) ?? /* @__PURE__ */ new Map();
     messages.set(placement, placedMessages);
-    payload.surfaces.forEach((surface, index) => {
+    surfaces.forEach((surface, index) => {
       if (!isRecord(surface) || typeof surface.template_id !== "string") return;
-      const lane = templateComponentType(surface.template_id, templates);
+      const lane = templateComponentType(surface.template_id, storedTemplateId !== void 0 ? storedTemplates : templates);
       if (lane !== "banner" && lane !== "modal" && lane !== "toast") return;
       const fields = isRecord(surface.fields) ? surface.fields : {};
       const text = [fields.header ?? fields.title, fields.body ?? fields.message].filter((value) => typeof value === "string").map((value) => value.trim()).filter(Boolean);
@@ -3194,8 +3205,8 @@ function checkRepeatedOverlayMessages(graph) {
         findings.push(finding2("VAL-PLC-22", {
           object_type: "placement_payload",
           object_id: String(payload.payload_id ?? payload.id ?? ""),
-          field: "template_id",
-          path: [...path, "surfaces", index, "template_id"],
+          field: storedTemplateId !== void 0 ? "surface_template_id" : "template_id",
+          path: storedTemplateId !== void 0 ? [...path, "surface_template_id"] : [...path, "surfaces", index, "template_id"],
           studio: "placements"
         }));
       }
