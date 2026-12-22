@@ -1287,6 +1287,8 @@ var SurfaceSlotSchema = IdField.merge(TimestampFields).merge(TenantIdField).merg
   // The old field is still present in released SDK read contracts.
   surface_slot_category: z10.enum(["fixed", "gated", "triggered"]).default("fixed").meta(Unrestricted3),
   slot_kind: SurfaceSlotKindSchema.nullable().optional().meta({ ...Unrestricted3, readOnly: true }),
+  /** Timestamp of the evidence that set the kind, separate from the latest slot activity. */
+  slot_kind_seen_at: z10.string().datetime().nullable().optional().meta({ ...Unrestricted3, readOnly: true }),
   /** Authored email slot configuration. In-app discovery never sets this field. */
   channel: PlaybookEmailChannelSlotSchema.nullable().optional().meta(Unrestricted3),
   first_seen: z10.string().datetime().meta({ ...Unrestricted3, readOnly: true }),
