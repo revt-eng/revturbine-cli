@@ -295,6 +295,12 @@ var CATALOG = {
     message: "An Open RT placement button must target a Fixed dialog placement on the overlay.",
     specRef: "config-validation.md CHK-37"
   },
+  "VAL-PLC-26": {
+    id: "VAL-PLC-26",
+    severity: "warning",
+    message: "An action-only Gate needs a modal payload for a denial and a toast for a limited warning.",
+    specRef: "config-validation.md CHK-31"
+  },
   "VAL-PLC-CHANNEL-01": {
     id: "VAL-PLC-CHANNEL-01",
     severity: "error_draft",
@@ -2618,6 +2624,7 @@ var SEMANTIC_RULE_CODES = [
   "VAL-PLC-23",
   "VAL-PLC-24",
   "VAL-PLC-25",
+  "VAL-PLC-26",
   "VAL-PLC-CHANNEL-01",
   "VAL-PLC-CHANNEL-02",
   "VAL-PLC-CHANNEL-03",
@@ -2667,6 +2674,7 @@ function runSemanticRules(graph, opts = {}) {
     ...checkPlacementAuthoring(graph),
     ...checkSlotDefaults(graph),
     ...checkCatchAllGate(graph),
+    ...checkActionOnlyGates(graph, opts.actionGateAudit),
     ...checkRepeatedOverlayMessages(graph),
     ...checkPlacementChains(graph),
     ...checkEmailChannelSlots(graph),
@@ -3173,6 +3181,73 @@ function checkCatchAllGate(graph) {
     path: ["placements"],
     studio: "placements"
   })];
+}
+function checkActionOnlyGates(graph, audit) {
+  if (!audit || audit.inventory.coverage !== "complete") return [];
+  const { expectedScope, inventory } = audit;
+  const { scope, calls, outcomes } = inventory;
+  const matchesScope = ["appId", "appRevision", "environment", "playbookVersionId"].every((key) => expectedScope[key].trim().length > 0 && expectedScope[key] === scope[key]);
+  if (!matchesScope) return [];
+  const action = /* @__PURE__ */ new Set();
+  const content = /* @__PURE__ */ new Set();
+  for (const call of calls) {
+    if (call.kind === "unresolved" || !call.entitlement.trim()) return [];
+    (call.kind === "action" ? action : content).add(call.entitlement);
+  }
+  if (action.size === 0 || outcomes.length === 0) return [];
+  const placements = [...(graph.placements ?? []).entries()];
+  const payloads = [...placementPayloads(graph)];
+  const templates = customTemplates(graph);
+  const surfaceTypes = (payload) => {
+    const surfaces = payload.surfaces;
+    if (!Array.isArray(surfaces) || surfaces.length === 0) {
+      return payload.content_link || payload.source_mode === "content_linked" ? [void 0] : [];
+    }
+    return surfaces.map((surface) => isRecord(surface) && typeof surface.template_id === "string" ? templateComponentType(surface.template_id, templates) : void 0);
+  };
+  const findings = [];
+  const seenOutcomes = /* @__PURE__ */ new Set();
+  for (const outcome of outcomes) {
+    const outcomeKey = JSON.stringify([
+      outcome.outcome,
+      outcome.placementId,
+      outcome.outcome === "limited" ? outcome.payloadId : null
+    ]);
+    if (seenOutcomes.has(outcomeKey)) continue;
+    seenOutcomes.add(outcomeKey);
+    const matches = placements.filter(([, row]) => (row.handle ?? row.id) === outcome.placementId);
+    if (matches.length !== 1) continue;
+    const [index, placement] = matches[0];
+    const trigger = isRecord(placement.trigger) ? placement.trigger : void 0;
+    const type = trigger?.type ?? placement.trigger_type;
+    const entitlement = trigger?.entitlement_handle ?? trigger?.entitlement_id ?? placement.entitlement_id;
+    if (typeof placement.category !== "string" || categoryBucket(placement.category) !== 0 || type !== "entitlement_gate" || typeof entitlement !== "string" || entitlement === "all" || !action.has(entitlement) || content.has(entitlement)) continue;
+    const owned = payloads.filter((row) => row.placement === placement);
+    if (outcome.outcome === "denied") {
+      const components = owned.flatMap((row) => surfaceTypes(row.payload));
+      if (components.includes("modal") || components.includes(void 0)) continue;
+      findings.push(finding2("VAL-PLC-26", {
+        object_type: "placement",
+        object_id: outcome.placementId,
+        field: "payloads",
+        path: ["placements", index, "payloads"],
+        studio: "placements"
+      }, { message: `Action-only Gate '${outcome.placementId}' has no modal payload for a denial. Add a modal payload.` }));
+    } else {
+      const reviewed = owned.filter((row) => (row.payload.payload_id ?? row.payload.id) === outcome.payloadId);
+      if (reviewed.length !== 1) continue;
+      const components = surfaceTypes(reviewed[0].payload);
+      if (components.length === 0 || components.includes(void 0) || components.every((component) => component === "toast")) continue;
+      findings.push(finding2("VAL-PLC-26", {
+        object_type: "placement_payload",
+        object_id: outcome.payloadId,
+        field: "surfaces",
+        path: [...reviewed[0].path, "surfaces"],
+        studio: "placements"
+      }, { message: `Action-only Gate limited payload '${outcome.payloadId}' uses a non-toast surface. Use a toast for a limited warning.` }));
+    }
+  }
+  return findings;
 }
 function checkRepeatedOverlayMessages(graph) {
   const findings = [];
