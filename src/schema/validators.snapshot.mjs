@@ -3251,6 +3251,27 @@ function checkActionOnlyGates(graph, audit) {
   }
   return findings;
 }
+function sortedAudienceSelections(value) {
+  if (!Array.isArray(value) || !value.every((selection) => typeof selection === "string")) return value;
+  return [...new Set(value)].sort();
+}
+function overlayMessageAudience(payload) {
+  const target = payload.target;
+  if (isRecord(target)) {
+    const { plan_ids, segment_chips, billing_cadences, ...extra } = target;
+    return {
+      ...extra,
+      plan_ids: sortedAudienceSelections(plan_ids),
+      segment_chips: sortedAudienceSelections(segment_chips),
+      billing_cadences: sortedAudienceSelections(billing_cadences ?? [])
+    };
+  }
+  return target ?? [
+    payload.target_plan_ids ?? [],
+    payload.target_segments ?? [],
+    payload.target_plan_billing_cadences ?? []
+  ].map(sortedAudienceSelections);
+}
 function checkRepeatedOverlayMessages(graph) {
   const findings = [];
   const templates = customTemplates(graph);
@@ -3274,8 +3295,7 @@ function checkRepeatedOverlayMessages(graph) {
       const text = [fields.header ?? fields.title, fields.body ?? fields.message].filter((value) => typeof value === "string").map((value) => value.trim()).filter(Boolean);
       const block = isRecord(payload.content_link) ? payload.content_link.message_block_id : void 0;
       if (!text.length && typeof block !== "string") return;
-      const audience = payload.target ?? [payload.target_plan_ids ?? [], payload.target_segments ?? [], payload.target_plan_billing_cadences ?? []];
-      const key = JSON.stringify([audience, block, text]);
+      const key = JSON.stringify([overlayMessageAudience(payload), block, text]);
       const firstLane = placedMessages.get(key);
       if (!firstLane) placedMessages.set(key, lane);
       else if (firstLane !== lane) {
