@@ -1,5 +1,5 @@
 // GENERATED — do not edit by hand.
-// Vendored ExportedConfigSchema snapshot bundled from @revt-eng/schema@0.1.566
+// Vendored ExportedConfigSchema snapshot bundled from @revt-eng/schema@0.1.567
 // Canonical Playbook and feedback schemas. Regenerate with:
 //   node scripts/generate-schema-snapshot.mjs
 
@@ -1090,7 +1090,13 @@ function dimension(key, name, legacyAbbr, values, opts = {}) {
       legacyPickerId: `${legacyPrefix}${legacyValue ?? value}`
     })),
     ...opts.fallback !== void 0 ? { fallback: opts.fallback } : {},
-    legacyPrefix
+    legacyPrefix,
+    retiredValues: (opts.retired ?? []).map(([value, valueName, readsAs]) => ({
+      value,
+      name: valueName,
+      legacyPickerId: `${legacyPrefix}${value}`,
+      readsAs
+    }))
   };
 }
 var BUILTIN_DIMENSIONS = [
@@ -1145,10 +1151,12 @@ var BUILTIN_DIMENSIONS = [
     "email",
     [
       ["business", "Business email"],
-      ["personal", "Personal email"],
-      ["unknown", "Unknown"]
+      ["personal", "Personal email"]
     ],
-    { fallback: "unknown" }
+    // ST-1810 (Kent, 2026-12-29): "Unknown shouldn't be allowed, default is
+    // business." `unknown` left the vocabulary; where it is still stored or
+    // delivered it reads as `business`.
+    { fallback: "business", retired: [["unknown", "Unknown", "business"]] }
   ),
   dimension(
     "billing_health",
@@ -1191,7 +1199,11 @@ function builtinSegmentHandle(key, value) {
 }
 var LEGACY_BY_ID = new Map(
   BUILTIN_DIMENSIONS.flatMap(
-    (d) => d.values.map((v) => [v.legacyPickerId, builtinSegmentHandle(d.key, v.value)])
+    (d) => (
+      // Retired values keep their mapping: a stored legacy id must still resolve
+      // to the (retired, never-matching) handle rather than vanish.
+      [...d.values, ...d.retiredValues].map((v) => [v.legacyPickerId, builtinSegmentHandle(d.key, v.value)])
+    )
   )
 );
 
@@ -2928,6 +2940,7 @@ var SeatTypeSchema = IdField.merge(TimestampFields).merge(TenantIdField).merge(A
   { id: "SeatType", "x-revturbine-schema-persistence": Persisted6, "x-revturbine-schema-exposure": Internal5, ...PENDING_PLAYBOOK_FACETS3, ...namedIdentity() }
 );
 var SeatTypeAnchorSchema = makeAnchor("SeatTypeAnchor");
+var PERSONALIZATION_TOKEN_FALLBACK_MAX_LENGTH = 200;
 var PersonalizationTokenSchema = IdField.merge(TimestampFields).merge(TenantIdField).merge(AnchorFields).merge(VersionFields).extend({
   anchor_id: z16.string().min(1).meta({ ...Unrestricted7, readOnly: true }),
   handle: HandleField.meta(Unrestricted7),
@@ -2938,6 +2951,20 @@ var PersonalizationTokenSchema = IdField.merge(TimestampFields).merge(TenantIdFi
   example_value: z16.string().nullable().default(null).meta(Unrestricted7),
   value_map: z16.record(z16.string(), z16.string()).default({}).meta(Unrestricted7),
   format: z16.enum(["string", "number", "currency", "percentage", "date"]).nullable().default(null).meta(Unrestricted7),
+  /**
+   * What a message shows when this variable has no usable value: missing, or
+   * older than its freshness window (ST-11960). `null` (the default) is
+   * WITHHOLD: the message is not shown or sent. A string is shown in the
+   * variable's place. Plain text; the renderer escapes it like any value.
+   */
+  fallback: z16.string().max(PERSONALIZATION_TOKEN_FALLBACK_MAX_LENGTH).nullable().default(null).meta(Unrestricted7),
+  /**
+   * The oldest a server-held value may be and still fill this variable, in
+   * seconds (ST-1818). It tightens the slot's own freshness window, never
+   * loosens it: the stricter window applies. `null` (the default) is the
+   * slot's window alone.
+   */
+  max_age_seconds: z16.number().int().positive().nullable().default(null).meta(Unrestricted7),
   metadata: MetadataField.meta(Unrestricted7)
 }).meta(
   { id: "PersonalizationToken", "x-revturbine-schema-persistence": Persisted6, "x-revturbine-schema-exposure": Internal5, ...PENDING_PLAYBOOK_FACETS3, ...namedIdentity() }
@@ -3414,7 +3441,19 @@ var RevTurbineConfigPersonalizationTokensItemSchema = z16.object({
   data_source: z16.string().optional().meta(Unrestricted7),
   example_value: z16.string().optional().meta(Unrestricted7),
   value_map: z16.record(z16.string(), z16.string()).optional().meta(Unrestricted7),
-  format: z16.enum(["string", "number", "currency", "percentage", "date"]).optional().meta(Unrestricted7)
+  format: z16.enum(["string", "number", "currency", "percentage", "date"]).optional().meta(Unrestricted7),
+  /**
+   * Shown in the variable's place when it has no usable value (ST-11960).
+   * Absent is WITHHOLD: the message is not shown or sent. Absent on every
+   * existing Playbook, whose bytes and content address do not change.
+   */
+  fallback: z16.string().max(PERSONALIZATION_TOKEN_FALLBACK_MAX_LENGTH).optional().meta(Unrestricted7),
+  /**
+   * The oldest a server-held value may be and still fill this variable, in
+   * seconds (ST-1818); the stricter of this and the slot's window applies.
+   * Absent is the slot's window alone.
+   */
+  max_age_seconds: z16.number().int().positive().optional().meta(Unrestricted7)
 }).meta(
   { id: "RevTurbineConfigPersonalizationTokensItem", "x-revturbine-schema-persistence": Transient7, "x-revturbine-schema-exposure": External6, ...PLAYBOOK_SDK_FACETS5 }
 );
