@@ -5,8 +5,17 @@ name: Publish on main
 # RECORD of what shipped. Releasing is still "merge a version bump" — the
 # credential dependency is gone:
 #
+# Authentication is npm trusted publishing (OIDC): the `publish` job's
+# `id-token: write` lets npm exchange the run's GitHub identity for a
+# short-lived publish credential. There is no npm token in this repo, and none
+# may be added. The trusted publisher configured on npmjs.com for
+# `@revturbine/cli` names THIS FILE (org `revt-eng`, repo `revturbine-cli`,
+# workflow `publish-on-main.yml`, no environment): renaming or moving it, or
+# publishing from any other workflow, breaks publishing until the publisher is
+# changed on npmjs.com to match.
+#
 # The previous design (auto-tag-release.yml) tagged first and let the tag fire
-# release.yml. That cross-workflow trigger required a PAT — tags pushed by the
+# a separate tag-triggered release workflow. That cross-workflow trigger required a PAT — tags pushed by the
 # default GITHUB_TOKEN do not trigger other workflows — and this repo is
 # public, where the org REVTURBINE_GIT_TOKEN is withheld BY DESIGN. The token
 # gate "skipped cleanly", so 0.15.0–0.16.2 sat merged-but-unpublished until
@@ -17,8 +26,10 @@ name: Publish on main
 # Idempotent against the REGISTRY, not the tag list: a re-run — or an
 # unrelated package.json edit (dependency bump, script change) — that finds
 # the version already on npm publishes nothing and only self-heals a missing
-# tag. release.yml (tag-triggered) remains the manual escape hatch: hand-push
-# a `v<version>` tag to publish a version missing from npm.
+# tag. The manual recovery path for a version missing from npm is to re-run
+# this workflow on main (`workflow_dispatch`), never a hand-pushed tag: the
+# tag-triggered release.yml was removed, because it published with a token and
+# is not the trusted publisher.
 #
 # The checks are the PR gate's, not a second copy. The push that starts this
 # workflow starts pr-gate.yml on the same commit, and it used to run `npm run
@@ -30,8 +41,8 @@ name: Publish on main
 #            `verify` and every `Packed CLI smoke` job green. A gate that ran
 #            and failed (`failure`), or is still running after the wait
 #            (`pending`), fails this job and publishes nothing: fix the gate (or
-#            re-run its failed jobs) and re-run this workflow; release.yml stays
-#            the escape hatch that runs its own verify.
+#            re-run its failed jobs) and re-run this workflow. There is no
+#            other publish path.
 #   fallback-verify, fallback-smoke
 #            only when the gate never judged the commit: `cancelled` (the gate's
 #            jobs share one concurrency group per branch, and GitHub keeps one
@@ -182,7 +193,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write # tag push
-      id-token: write # npm provenance
+      id-token: write # npm trusted publishing (OIDC) and provenance
     env:
       VERSION: ${{ needs.gate.outputs.version }}
       PUBLISHED: ${{ needs.gate.outputs.published }}
@@ -207,11 +218,10 @@ jobs:
         run: npm ci
       - if: env.PUBLISHED == 'false'
         run: npm run build
+      # No token: npm authenticates by trusted publishing (see the header).
       - name: Publish to public npm
         if: env.PUBLISHED == 'false'
         run: npm publish --access public --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Tag the shipped version (record only)
         run: |
           set -euo pipefail

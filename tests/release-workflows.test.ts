@@ -5,7 +5,7 @@
  * promote fast-forwards main and dispatches publish-on-main. The behaviour runs
  * in GitHub Actions; this pins the wiring so a refactor cannot silently cut it.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const workflow = (name: string) =>
@@ -114,6 +114,30 @@ describe('publish-on-main reuses the PR gate on the same commit', () => {
   it('bounds every job', () => {
     expect(job(publish, 'gate')).toMatch(/^ {4}timeout-minutes: 45$/m);
     expect(job(publish, 'publish')).toMatch(/^ {4}timeout-minutes: 15$/m);
-    expect(workflow('release.yml')).toMatch(/^ {4}timeout-minutes: 20$/m);
+  });
+});
+
+describe('publish-on-main is the only publisher, by npm trusted publishing', () => {
+  const directory = new URL('../.github/workflows/', import.meta.url);
+  const code = (text: string) => text.split('\n').filter(line => !/^\s*#/.test(line)).join('\n');
+
+  it('publishes with the run\'s OIDC identity and no npm token', () => {
+    const publish = workflow('publish-on-main.yml');
+    const start = publish.indexOf('\n  publish:\n');
+    expect(start).toBeGreaterThan(-1);
+    const ship = publish.slice(start);
+    expect(ship).toMatch(/^ {6}id-token: write/m);
+    expect(ship).toContain('npm publish --access public --provenance');
+    expect(code(publish)).not.toMatch(/secrets\.|NPM_TOKEN|NODE_AUTH_TOKEN/);
+  });
+
+  it('is the one workflow that publishes: the trusted publisher on npmjs.com names this file', () => {
+    // The tag-triggered release.yml published with a token; it is gone and must not come back.
+    expect(existsSync(new URL('release.yml', directory))).toBe(false);
+    const publishers = readdirSync(directory)
+      .filter(name => /\.ya?ml$/.test(name))
+      .filter(name => /\bnpm publish\b/.test(code(workflow(name))));
+    expect(publishers).toEqual(['publish-on-main.yml']);
+    for (const name of readdirSync(directory)) expect(code(workflow(name)), name).not.toContain('NPM_TOKEN');
   });
 });
