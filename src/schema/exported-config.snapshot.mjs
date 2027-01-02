@@ -1,5 +1,5 @@
 // GENERATED — do not edit by hand.
-// Vendored ExportedConfigSchema snapshot bundled from @revt-eng/schema@0.1.567
+// Vendored ExportedConfigSchema snapshot bundled from @revt-eng/schema@0.1.568
 // Canonical Playbook and feedback schemas. Regenerate with:
 //   node scripts/generate-schema-snapshot.mjs
 
